@@ -228,3 +228,10 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 ### Pembaruan v4.1
 - Perbaikan: menu biru (sidebar) kini bisa di-scroll bila menunya panjang / layar pendek.
 - Fitur: tombol **Unduh semua (ZIP)** di Manajemen dokumen. Isi ZIP berfolder `Lembaga/Kode - Jenis surat/Nomor surat.pdf` plus `daftar-dokumen.csv`. Mengikuti filter yang aktif, opsional hanya yang terverifikasi, melewati dokumen yang masih menunggu ACC tembusan (maks. 300 PDF per unduhan).
+
+### Pembaruan v4.2 (UI/UX)
+- Notifikasi toast (sukses/peringatan/gagal) menggantikan `alert()`; dialog konfirmasi menggantikan `confirm()`.
+- Manajemen dokumen: menu "Ekspor / Unduh", bilah progres ZIP + tombol Batal, chip filter aktif, empty state.
+- Pengaturan Super Admin dibagi tab (Footer QR, WhatsApp, Daftar tembusan).
+- Detail dokumen: banner "PDF terkunci" berisi progres ACC dan nama tembusan yang belum ACC.
+- Navigasi HP: backdrop, tutup dengan Esc; skeleton loading; fokus keyboard terlihat; target sentuh 40px; kontras teks redup diperbaiki.

@@ -255,6 +255,16 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
           <div className="detail-preview">
             {doc.file_path ? (
               <>
+                {locked && (
+                  <div className="lock-banner" role="status">
+                    <Lock size={18} />
+                    <div>
+                      <b>PDF terkunci: menunggu ACC tembusan ({ccDone}/{ccs.length})</b>
+                      <p>Belum ACC: {ccs.filter((c) => c.status !== 'approved').map((c) => c.name).join(', ')}. Kirim pengingat lewat tombol WhatsApp di bagian Tembusan.</p>
+                      <div className="zip-bar"><i style={{ width: `${ccs.length ? Math.round((ccDone / ccs.length) * 100) : 0}%` }} /></div>
+                    </div>
+                  </div>
+                )}
                 <PdfViewer data={bytes} page={page} onPageChange={setPage} />
                 {!bytes && !fileErr && <p className="muted">Memuat pratinjau…</p>}
                 {fileErr && <p className="error">{fileErr}</p>}

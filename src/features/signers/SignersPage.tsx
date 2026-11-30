@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, FileSpreadsheet, FileText, FileUp, Pencil, Power, Search, Trash2, Upload } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import { useToast } from '../../components/Toast';
 import EditSignerDialog from './EditSignerDialog';
 import ImportSignersDialog from './ImportSignersDialog';
 import { downloadCsv, downloadXlsx, stamp } from '../../lib/exporter';
@@ -25,6 +26,7 @@ type StatusF = 'active' | 'inactive' | 'archived' | 'all';
 const STATUS_LABEL: Record<string, string> = { active: 'Aktif', inactive: 'Nonaktif', archived: 'Diarsipkan' };
 
 export default function SignersPage({ signers, docs = [], reload, user, isAdmin = false, signaturesOnly = false }: Props) {
+  const { notify } = useToast();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   useEffect(() => {
     if (!supabase || !isAdmin) return;
@@ -79,7 +81,7 @@ export default function SignersPage({ signers, docs = [], reload, user, isAdmin 
   // ---- tambah ----
   async function add(e: React.FormEvent) {
     e.preventDefault();
-    if (!supabase || !user) { alert('Login admin diperlukan.'); return; }
+    if (!supabase || !user) { notify('Login admin diperlukan.', 'error'); return; }
     setBusy(true);
     try {
       let path: string | null = null;
@@ -93,8 +95,8 @@ export default function SignersPage({ signers, docs = [], reload, user, isAdmin 
       if (r.error) { if (path) await supabase.storage.from('signature-files').remove([path]); throw r.error; }
       setName(''); setNim(''); setPosition(''); setDepartment(''); setPhone(''); setFile(null);
       await reload();
-      alert('Data berhasil disimpan.');
-    } catch (e: any) { alert(e.message || 'Gagal menyimpan data'); } finally { setBusy(false); }
+      notify('Data berhasil disimpan.', 'success');
+    } catch (e: any) { notify(e.message || 'Gagal menyimpan data', 'error'); } finally { setBusy(false); }
   }
 
   // ---- hapus ----
@@ -323,10 +325,11 @@ export default function SignersPage({ signers, docs = [], reload, user, isAdmin 
 }
 
 function AccountLink({ signer, profiles, reload }: { signer: Signer; profiles: Profile[]; reload: () => void | Promise<void> }) {
+  const { notify } = useToast();
   async function change(v: string) {
     if (!supabase) return;
     const r = await supabase.from('signature_owners').update({ user_id: v || null }).eq('id', signer.id);
-    if (r.error) { alert(r.error.message.includes('duplicate') ? 'Akun tersebut sudah terhubung ke pengurus lain.' : r.error.message); return; }
+    if (r.error) { notify(r.error.message.includes('duplicate') ? 'Akun tersebut sudah terhubung ke pengurus lain.' : r.error.message, 'error'); return; }
     await reload();
   }
   return (

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Pencil, Plus, Save, Trash2 } from 'lucide-react';
+import { Mail, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { DEFAULT_CC_TEMPLATE, ccMessage } from '../../lib/appUrl';
+import { useToast } from '../../components/Toast';
+import { useConfirm } from '../../components/useConfirm';
 import type { AppSettings, CcRecipient, Profile } from '../../types';
 
 type Props = { settings: AppSettings; ccRecipients: CcRecipient[]; user: any; onSaved: () => void };
@@ -19,6 +21,9 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [edit, setEdit] = useState<Partial<CcRecipient> | null>(null);
   const [rMsg, setRMsg] = useState('');
+  const [tab, setTab] = useState<'footer' | 'wa' | 'cc'>('footer');
+  const { notify } = useToast();
+  const { ask, dialog: confirmDialog } = useConfirm();
 
   useEffect(() => { setHeight(String(settings.footer_height_cm)); setCc(settings.wa_country_code); setTpl(settings.wa_cc_template || DEFAULT_CC_TEMPLATE); }, [settings]);
   useEffect(() => {
@@ -42,6 +47,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
     setBusy(false);
     if (r.error) { setMsg({ kind: 'error', text: friendly(r.error.message) }); return; }
     setMsg({ kind: 'ok', text: 'Pengaturan Super Admin disimpan.' });
+    notify('Pengaturan Super Admin disimpan.', 'success');
     onSaved();
   }
 
@@ -53,13 +59,15 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
     const r = edit.id ? await sb.from('cc_recipients').update(row).eq('id', edit.id) : await sb.from('cc_recipients').insert(row);
     if (r.error) { setRMsg(friendly(r.error.message)); return; }
     setEdit(null);
+    notify('Tembusan disimpan.', 'success');
     onSaved();
   }
 
   async function removeRecipient(c: CcRecipient) {
-    if (!window.confirm(`Hapus tembusan "${c.name}" dari daftar?\nDokumen yang sudah memakainya tetap menyimpan nama dan statusnya.`)) return;
+    if (!(await ask({ title: 'Hapus tembusan?', body: <p><b>{c.name}</b> akan dihapus dari daftar. Dokumen yang sudah memakainya tetap menyimpan nama dan statusnya.</p> }))) return;
     const r = await sb.from('cc_recipients').delete().eq('id', c.id);
     if (r.error) { setRMsg(friendly(r.error.message)); return; }
+    notify('Tembusan dihapus.', 'success');
     onSaved();
   }
 
@@ -67,23 +75,33 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
 
   return (
     <>
+      {confirmDialog}
       <section className="panel">
-        <div className="panel-head"><div><h3>Pengaturan Super Admin</h3><p>Hanya Super Admin yang dapat mengubah bagian ini.</p></div></div>
-        <form className="acc-form wide-form" onSubmit={saveGeneral}>
+        <div className="panel-head"><div><h3>Pengaturan Super Admin</h3><p>Hanya Super Admin yang dapat mengubah bagian ini. Daftar lembaga diatur di Manajemen Dokumen → Kelola lembaga.</p></div></div>
+        <div className="tabs" role="tablist" aria-label="Bagian pengaturan">
+          <button type="button" role="tab" aria-selected={tab === 'footer'} className={`tab ${tab === 'footer' ? 'on' : ''}`} onClick={() => setTab('footer')}>Footer QR</button>
+          <button type="button" role="tab" aria-selected={tab === 'wa'} className={`tab ${tab === 'wa' ? 'on' : ''}`} onClick={() => setTab('wa')}>WhatsApp</button>
+          <button type="button" role="tab" aria-selected={tab === 'cc'} className={`tab ${tab === 'cc' ? 'on' : ''}`} onClick={() => setTab('cc')}>Daftar tembusan <b>{ccRecipients.length}</b></button>
+        </div>
+        <form className="acc-form wide-form" onSubmit={saveGeneral} hidden={tab === 'cc'}>
+          <div hidden={tab !== 'footer'}>
           <h4>Footer QR</h4>
           <label>Tinggi footer bawaan (cm)<input type="number" step="0.1" min={1} max={10} value={height} onChange={(e) => setHeight(e.target.value)} /></label>
           <p className="muted small">Lebar bawaan tetap 17 cm. Tinggi ini dipakai setiap kali dokumen baru dibuka di menu Penandatanganan; pengguna masih dapat menyesuaikannya per dokumen.</p>
+          </div>
+          <div hidden={tab !== 'wa'}>
           <h4>Pesan WhatsApp ke tembusan</h4>
           <label>Kode negara nomor HP<input value={cc} inputMode="numeric" maxLength={4} onChange={(e) => setCc(e.target.value)} /></label>
           <label>Templat pesan<textarea className="footer-text" rows={8} maxLength={1200} value={tpl} onChange={(e) => setTpl(e.target.value)} /></label>
           <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {lembaga} {tautan}'}</span>. Pesan dibuka lewat WhatsApp (tombol WhatsApp di Detail dokumen), nomor diambil dari daftar tembusan di bawah.</p>
           <div className="notice"><b>Contoh pesan:</b><pre style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0', font: 'inherit' }}>{sample}</pre></div>
+          </div>
           <button className="button primary" disabled={busy}><Save size={15} />{busy ? 'Menyimpan…' : 'Simpan pengaturan'}</button>
           {msg && <p className={msg.kind === 'ok' ? 'ok' : 'error'} role="status">{msg.text}</p>}
         </form>
       </section>
 
-      <section className="panel">
+      <section className="panel" hidden={tab !== 'cc'}>
         <div className="panel-head">
           <div><h3>Daftar tembusan</h3><p>Penerima tembusan dokumen. Dokumen yang sudah ditandatangani baru dapat diunduh setelah semua tembusannya meng-ACC. Hubungkan ke akun agar penerima dapat meng-ACC sendiri di menu Tembusan.</p></div>
           <button type="button" className="button primary sm" onClick={() => setEdit({ name: '', position: '', phone: '', user_id: null, is_default: false, active: true })}><Plus size={14} />Tambah</button>
@@ -121,7 +139,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
               </span>
             </div>
           ))}
-          {!ccRecipients.length && <p className="muted">Belum ada tembusan.</p>}
+          {!ccRecipients.length && <div className="empty-state"><Mail size={26} /><b>Belum ada tembusan</b><p>Tambahkan penerima tembusan agar dokumen bertanda tangan bisa di-ACC sebelum diunduh.</p></div>}
         </div>
       </section>
     </>

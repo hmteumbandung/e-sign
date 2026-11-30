@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Camera, Download, Eye, ShieldCheck, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { useToast } from '../../components/Toast';
 import { sha256Hex } from '../esign/pdfStamp';
 import PdfViewer from '../esign/PdfViewer';
 
@@ -23,6 +24,7 @@ export function extractKey(text: string) {
 }
 
 export default function VerifyPage() {
+  const { notify } = useToast();
   const [params] = useSearchParams();
   const [id, setId] = useState(params.get('id') || '');
   const [file, setFile] = useState<File | null>(null);
@@ -37,7 +39,7 @@ export default function VerifyPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   async function run(raw: string, pdf: File | null, method: 'qr' | 'manual' | 'kamera' | 'unggah') {
-    if (!supabase) { alert('Supabase belum dikonfigurasi.'); return; }
+    if (!supabase) { notify('Supabase belum dikonfigurasi.', 'error'); return; }
     setBusy(true); setOut(null); setPreview(null); setPreviewErr(''); setPage(1);
     try {
       const r = await supabase.rpc('verify_document', { p_key: raw.trim(), p_method: pdf ? 'unggah' : method });

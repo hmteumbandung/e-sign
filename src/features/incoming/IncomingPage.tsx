@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Eye, FileSpreadsheet, FileText, Inbox, Plus, Search, Trash2, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import { useConfirm } from '../../components/useConfirm';
 import { downloadCsv, downloadXlsx, stamp, type Cell } from '../../lib/exporter';
 import type { Signer } from '../../types';
 
@@ -195,6 +196,7 @@ function AddLetter({ userId, nextAgenda, onClose, onSaved }: { userId: string; n
 }
 
 function LetterDetail({ letter, disps, signers, staff, userId, onClose, onChanged }: { letter: Letter; disps: Disp[]; signers: Signer[]; staff: boolean; userId: string; onClose: () => void; onChanged: () => void | Promise<void> }) {
+  const { ask, dialog: confirmDialog } = useConfirm();
   const [toId, setToId] = useState('');
   const [toName, setToName] = useState('');
   const [instr, setInstr] = useState('');
@@ -233,7 +235,7 @@ function LetterDetail({ letter, disps, signers, staff, userId, onClose, onChange
     await onChanged();
   }
   async function delDisp(d: Disp) {
-    if (!supabase || !window.confirm('Hapus disposisi ini?')) return;
+    if (!supabase || !(await ask({ title: 'Hapus disposisi?', body: <p>Disposisi ini akan dihapus dari surat masuk.</p> }))) return;
     const r = await supabase.from('dispositions').delete().eq('id', d.id);
     if (r.error) setMsg(r.error.message); else await onChanged();
   }
@@ -241,6 +243,7 @@ function LetterDetail({ letter, disps, signers, staff, userId, onClose, onChange
   return (
     <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="dlg wide" role="dialog" aria-modal="true" aria-labelledby="ld-title">
+        {confirmDialog}
         <div className="dlg-head"><h3 id="ld-title">{letter.subject}</h3><button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose}><X size={17} /></button></div>
         <dl className="kv">
           <dt>No. agenda</dt><dd>{letter.agenda_no || '—'}</dd>

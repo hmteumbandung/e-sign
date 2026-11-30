@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Building2, Eye, FileSpreadsheet, FileText, FolderCog, FolderInput, List, Lock, Search, Trash2, UploadCloud } from 'lucide-react';
+import { X, ChevronDown, Archive, Building2, Eye, FileSpreadsheet, FileText, FolderCog, FolderInput, List, Lock, Search, Trash2, UploadCloud } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import { useToast } from '../../components/Toast';
+import { useConfirm } from '../../components/useConfirm';
 import DocTable, { GroupChip, hashFile, statusLabel } from './DocTable';
 import EditDocumentPanel, { EDITABLE_STATUSES } from './EditDocumentPanel';
 import DocumentDetail from './DocumentDetail';
@@ -59,7 +61,11 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   const [manageGroups, setManageGroups] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkGroup, setBulkGroup] = useState('');
-  const [bulkMsg, setBulkMsg] = useState('');
+  const { notify } = useToast();
+  const { ask, dialog: confirmDialog } = useConfirm();
+  const setBulkMsg = (t: string) => { if (t) notify(t); };
+  const cancelZip = useRef(false);
+  const [zipPct, setZipPct] = useState(0);
   const [zipBusy, setZipBusy] = useState('');
   const [onlyVerified, setOnlyVerified] = useState(true);
   const [purging, setPurging] = useState<Doc | null>(null);
@@ -139,10 +145,10 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   // ---- aksi ----
   async function removeUnsigned(d: Doc) {
     if (!supabase) return;
-    if (!window.confirm(`Hapus dokumen "${d.title}" (${d.document_number})?\nFile PDF-nya juga akan dihapus. Tindakan ini tidak dapat dibatalkan.`)) return;
+    if (!(await ask({ title: 'Hapus dokumen?', confirmLabel: 'Hapus', body: <p><b>{d.document_number}</b> — {d.title}<br />File PDF-nya juga akan dihapus. Tindakan ini tidak dapat dibatalkan.</p> }))) return;
     const r = await supabase.from('documents').delete().eq('id', d.id).in('status', EDITABLE_STATUSES).select('id');
-    if (r.error) { alert(r.error.message); return; }
-    if (!r.data?.length) { alert('Dokumen tidak dapat dihapus. Dokumen yang sudah ditandatangani dihapus oleh admin lewat "Hapus permanen".'); return; }
+    if (r.error) { notify(r.error.message); return; }
+    if (!r.data?.length) { notify('Dokumen tidak dapat dihapus. Dokumen yang sudah ditandatangani dihapus oleh admin lewat "Hapus permanen".'); return; }
     const paths = [d.file_path, d.original_file_path, ...(stepsOf.get(d.id) || []).map((s) => (s as any).file_path)].filter(Boolean) as string[];
     if (paths.length) await supabase.storage.from('documents').remove([...new Set(paths)]);
     if (editing?.id === d.id) setEditing(null);
@@ -167,9 +173,9 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
 
   async function openFile(d: Doc) {
     if (!supabase || !d.file_path) return;
-    if (isLocked(d)) { alert('Dokumen belum dapat diunduh: menunggu ACC tembusan.'); return; }
+    if (isLocked(d)) { notify('Dokumen belum dapat diunduh: menunggu ACC tembusan.'); return; }
     const r = await supabase.storage.from('documents').createSignedUrl(d.file_path, 120);
-    if (r.error) { alert(r.error.message); return; }
+    if (r.error) { notify(r.error.message); return; }
     window.open(r.data.signedUrl, '_blank', 'noopener');
   }
 
@@ -178,15 +184,15 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     const reason = window.prompt(`Cabut dokumen ${d.document_number}? Tindakan ini permanen.\nTulis alasan pencabutan:`);
     if (!reason || !reason.trim()) return;
     const r = await supabase.from('documents').update({ status: 'revoked', revoked_reason: reason.trim() }).eq('id', d.id).select('id');
-    if (r.error) { alert(r.error.message); return; }
-    if (!r.data?.length) { alert('Dokumen tidak dapat dicabut.'); return; }
+    if (r.error) { notify(r.error.message); return; }
+    if (!r.data?.length) { notify('Dokumen tidak dapat dicabut.'); return; }
     await reload();
   }
 
   async function setGroup(ids: string[], groupId: string | null) {
     if (!supabase || !ids.length) return false;
     const r = await supabase.from('documents').update({ group_id: groupId }).in('id', ids).select('id');
-    if (r.error) { alert(/group_id|schema cache/i.test(r.error.message) ? 'Fitur kelompok belum aktif di database. Jalankan supabase/features-setup.sql.' : r.error.message); return false; }
+    if (r.error) { notify(/group_id|schema cache/i.test(r.error.message) ? 'Fitur kelompok belum aktif di database. Jalankan supabase/features-setup.sql.' : r.error.message); return false; }
     if ((r.data?.length || 0) < ids.length) setBulkMsg(`${r.data?.length || 0} dari ${ids.length} surat diperbarui; sisanya tidak dapat diubah oleh akun Anda.`); else setBulkMsg('');
     await reload();
     return true;
@@ -196,7 +202,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   async function setLetterType(ids: string[], code: string | null) {
     if (!supabase || !isAdmin || !ids.length) return false;
     const r = await supabase.from('documents').update({ letter_type: code }).in('id', ids).select('id');
-    if (r.error) { alert(/letter_type|schema cache/i.test(r.error.message) ? 'Fitur jenis surat belum aktif di database. Jalankan supabase/instansi-setup.sql.' : r.error.message); return false; }
+    if (r.error) { notify(/letter_type|schema cache/i.test(r.error.message) ? 'Fitur jenis surat belum aktif di database. Jalankan supabase/instansi-setup.sql.' : r.error.message); return false; }
     setBulkMsg((r.data?.length || 0) < ids.length ? `${r.data?.length || 0} dari ${ids.length} surat diperbarui.` : '');
     await reload();
     return true;
@@ -259,18 +265,20 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     });
     const results: (Uint8Array | null)[] = new Array(list.length).fill(null);
     let next = 0, done = 0;
+    cancelZip.current = false; setZipPct(0);
     setZipBusy(`Mengunduh 0/${list.length}…`);
     const worker = async () => {
-      while (next < list.length) {
+      while (next < list.length && !cancelZip.current) {
         const i = next++;
         const r = await supabase!.storage.from('documents').download(list[i].file_path!);
         if (r.error) failed.push(`${list[i].document_number}: ${r.error.message}`);
         else results[i] = new Uint8Array(await r.data.arrayBuffer());
-        setZipBusy(`Mengunduh ${++done}/${list.length}…`);
+        setZipBusy(`Mengunduh ${++done}/${list.length}…`); setZipPct(Math.round((done / list.length) * 100));
       }
     };
     try {
       await Promise.all([worker(), worker(), worker(), worker()]);
+      if (cancelZip.current) { notify('Unduhan dibatalkan.', 'info'); return; }
       list.forEach((d, i) => {
         const data = results[i];
         if (!data) return;
@@ -298,9 +306,11 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     setBulkMsg('');
     const entries: { name: string; data: Uint8Array }[] = [];
     const used = new Set<string>();
+    cancelZip.current = false; setZipPct(0);
     try {
       for (let i = 0; i < list.length; i++) {
-        setZipBusy(`Mengunduh ${i + 1}/${list.length}…`);
+        setZipBusy(`Mengunduh ${i + 1}/${list.length}…`); setZipPct(Math.round((i / list.length) * 100));
+        if (cancelZip.current) { notify('Unduhan dibatalkan.', 'info'); return; }
         const d = list[i];
         const r = await supabase.storage.from('documents').download(d.file_path!);
         if (r.error) throw new Error(`${d.document_number}: ${r.error.message}`);
@@ -310,7 +320,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         entries.push({ name: `${name}.pdf`, data: new Uint8Array(await r.data.arrayBuffer()) });
       }
       downloadZip(`dokumen-${stamp()}.zip`, entries);
-      if (list.length < withFile.length) setBulkMsg(`${withFile.length - list.length} surat dilewati karena menunggu ACC tembusan.`);
+      setBulkMsg(list.length < withFile.length ? `${list.length} PDF diunduh, ${withFile.length - list.length} dilewati karena menunggu ACC tembusan.` : `${list.length} PDF diunduh.`);
     } catch (e: any) { setBulkMsg(e?.message || 'Gagal mengunduh.'); } finally { setZipBusy(''); }
   }
 
@@ -427,10 +437,15 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
           <div><h3>Manajemen dokumen</h3><p>Unggah arsip PDF, atur penandatangan, kelompokkan surat per lembaga, dan pantau statusnya.</p></div>
           <div className="head-actions">
             <span className="badge">{filtersOn ? `${visible.length} dari ${docs.length}` : `${docs.length}`} dokumen</span>
-            <button type="button" className="button ghost sm" onClick={exportXlsx} disabled={!exportList.length}><FileSpreadsheet size={14} />Excel</button>
-            <button type="button" className="button ghost sm" onClick={exportCsv} disabled={!exportList.length}><FileText size={14} />CSV</button>
-            <label className="check small" title="Hanya dokumen berstatus Terverifikasi"><input type="checkbox" checked={onlyVerified} onChange={(e) => setOnlyVerified(e.target.checked)} />Hanya terverifikasi</label>
-            <button type="button" className="button ghost sm" onClick={downloadAllZip} disabled={Boolean(zipBusy)} title="ZIP berisi folder per lembaga dan jenis surat (mengikuti filter yang aktif)"><Archive size={14} />{zipBusy || 'Unduh semua (ZIP)'}</button>
+            <details className="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) e.currentTarget.open = false; }}>
+              <summary className="button ghost sm"><Archive size={14} />Ekspor / Unduh<ChevronDown size={14} /></summary>
+              <div className="menu-pop" role="menu">
+                <button type="button" role="menuitem" onClick={exportXlsx} disabled={!exportList.length}><FileSpreadsheet size={15} />Daftar surat (Excel)</button>
+                <button type="button" role="menuitem" onClick={exportCsv} disabled={!exportList.length}><FileText size={15} />Daftar surat (CSV)</button>
+                <button type="button" role="menuitem" onClick={downloadAllZip} disabled={Boolean(zipBusy)} title="Folder per lembaga dan jenis surat, mengikuti filter aktif"><Archive size={15} />Semua PDF (ZIP per folder)</button>
+                <label className="menu-check"><input type="checkbox" checked={onlyVerified} onChange={(e) => setOnlyVerified(e.target.checked)} />ZIP: hanya yang terverifikasi</label>
+              </div>
+            </details>
             {isSuperAdmin && groupsReady && <button type="button" className="button ghost sm" onClick={() => setManageGroups((v) => !v)}><FolderCog size={14} />Kelola lembaga</button>}
           </div>
         </div>
@@ -513,7 +528,24 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
             <button type="button" className="button ghost sm" onClick={() => setSelected(new Set())}>Batal pilih</button>
           </div>
         )}
-        {bulkMsg && <p className="error">{bulkMsg}</p>}
+        {zipBusy && (
+          <div className="zip-progress" role="status">
+            <div className="zip-bar"><i style={{ width: `${zipPct}%` }} /></div>
+            <span>{zipBusy}</span>
+            <button type="button" className="button ghost sm" onClick={() => { cancelZip.current = true; }}>Batal</button>
+          </div>
+        )}
+        {filtersOn && (
+          <div className="chips" aria-label="Filter aktif">
+            {q && <button type="button" className="chip" onClick={() => setQ('')}>Cari: “{q}” <X size={12} /></button>}
+            {filter !== 'all' && <button type="button" className="chip" onClick={() => setFilter('all')}>Lembaga: {filter === 'none' ? 'Tanpa lembaga' : groups.find((g) => g.id === filter)?.name || '—'} <X size={12} /></button>}
+            {statusF && <button type="button" className="chip" onClick={() => setStatusF('')}>Status: {statusLabel[statusF] || statusF} <X size={12} /></button>}
+            {typeF && <button type="button" className="chip" onClick={() => setTypeF('')}>Jenis: {jenisLabel(typeF)} <X size={12} /></button>}
+            {signerF && <button type="button" className="chip" onClick={() => setSignerF('')}>TTE: {signerF} <X size={12} /></button>}
+            {from && <button type="button" className="chip" onClick={() => setFrom('')}>Dari {from} <X size={12} /></button>}
+            {to && <button type="button" className="chip" onClick={() => setTo('')}>Sampai {to} <X size={12} /></button>}
+          </div>
+        )}
 
         {showGrouped ? (
           <div className="inst-sections">
@@ -604,6 +636,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         />
       )}
 
+      {confirmDialog}
       {purging && (
         <ConfirmDialog title="Hapus permanen dokumen bertanda tangan?" confirmLabel="Hapus permanen" requireText="HAPUS" askReason reasonLabel="Alasan penghapusan (tercatat di Riwayat Aktivitas)" onConfirm={purge} onClose={() => setPurging(null)}>
           <p><b>{purging.document_number}</b> — {purging.title} <span className={`status ${purging.status === 'verified' ? 'good' : 'bad'}`}>{statusLabel[purging.status]}</span></p>

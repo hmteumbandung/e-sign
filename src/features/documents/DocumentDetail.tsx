@@ -1,16 +1,26 @@
 import { useEffect, useState } from 'react';
-import { Copy, Download, Eye, Mail, MessageCircle, X } from 'lucide-react';
+import { CheckCircle2, Copy, Download, Eye, Lock, Mail, MessageCircle, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import PdfViewer from '../esign/PdfViewer';
 import { statusLabel } from './DocTable';
-import { mailLink, signLink, signRequestText, verifyLink, waLink } from '../../lib/appUrl';
-import type { Doc, DocSigner, Signer } from '../../types';
+import { EDITABLE_STATUSES } from './EditDocumentPanel';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import { ccMessage, mailLink, signLink, signRequestText, tembusanLink, verifyLink, waLink } from '../../lib/appUrl';
+import type { AppSettings, CcRecipient, Doc, DocCc, DocGroup, DocSigner, Signer } from '../../types';
 
 type Props = {
   doc: Doc;
   steps: DocSigner[];
   owners: Signer[];
   canManage: boolean;
+  isAdmin?: boolean;
+  isSuperAdmin?: boolean;
+  groups?: DocGroup[];
+  settings?: AppSettings;
+  docCc?: DocCc[];
+  ccRecipients?: CcRecipient[];
+  /** true = menunggu ACC tembusan, PDF belum boleh diunduh */
+  locked?: boolean;
   onClose: () => void;
   onChanged: () => void | Promise<void>;
 };
@@ -19,7 +29,7 @@ const fmtDT = (s?: string | null) => (s ? new Date(s).toLocaleString('id-ID', { 
 const stepLabel: Record<string, string> = { signed: 'Sudah tanda tangan', pending: 'Menunggu', waiting: 'Belum giliran', rejected: 'Menolak' };
 
 /** Rincian dokumen: pratinjau PDF, alur penandatangan, tautan permintaan TTD (WhatsApp/email), dan riwayat verifikasi. */
-export default function DocumentDetail({ doc, steps, owners, canManage, onClose, onChanged }: Props) {
+export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin = false, isSuperAdmin = false, groups = [], settings, docCc = [], ccRecipients = [], locked = false, onClose, onChanged }: Props) {
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const [page, setPage] = useState(1);
   const [fileErr, setFileErr] = useState('');
@@ -28,6 +38,14 @@ export default function DocumentDetail({ doc, steps, owners, canManage, onClose,
   const [pub, setPub] = useState(doc.public_access !== false);
   const [copied, setCopied] = useState('');
   const [msg, setMsg] = useState('');
+  const [ccEdit, setCcEdit] = useState(false);
+  const [ccPick, setCcPick] = useState<Set<string>>(new Set());
+  const [ccBusy, setCcBusy] = useState(false);
+  const [approving, setApproving] = useState<DocCc | null>(null);
+  const [numEdit, setNumEdit] = useState(false);
+  const [newNum, setNewNum] = useState(doc.document_number);
+  const [numReason, setNumReason] = useState('');
+  const [numBusy, setNumBusy] = useState(false);
 
   useEffect(() => {
     let off = false;
@@ -48,6 +66,7 @@ export default function DocumentDetail({ doc, steps, owners, canManage, onClose,
 
   async function download() {
     if (!supabase || !doc.file_path) return;
+    if (locked) { setMsg('Dokumen belum dapat diunduh: menunggu ACC tembusan.'); return; }
     const r = await supabase.storage.from('documents').createSignedUrl(doc.file_path, 120, { download: `${doc.document_number.replace(/[^\w.-]+/g, '_')}.pdf` });
     if (r.error) { setMsg(r.error.message); return; }
     window.open(r.data.signedUrl, '_blank', 'noopener');
@@ -63,6 +82,40 @@ export default function DocumentDetail({ doc, steps, owners, canManage, onClose,
 
   async function copy(label: string, text: string) {
     try { await navigator.clipboard.writeText(text); setCopied(label); window.setTimeout(() => setCopied(''), 1500); } catch { /* clipboard tidak tersedia */ }
+  }
+
+  const ccs = docCc.filter((c) => c.document_id === doc.id);
+  const ccDone = ccs.filter((c) => c.status === 'approved').length;
+  const groupName = groups.find((g) => g.id === doc.group_id)?.name;
+  const canEditCc = canManage && doc.status !== 'revoked' && (doc.status !== 'verified' || isAdmin);
+  const ccText = (c: DocCc) => ccMessage(settings?.wa_cc_template, { name: c.name, number: doc.document_number, title: doc.title, group: groupName, url: tembusanLink(doc.id) });
+  const friendlyDb = (m: string) => (/function|schema cache|relation/i.test(m) ? 'Fitur belum aktif di database. Jalankan supabase/update-v4.sql.' : m);
+
+  function startCcEdit() { setCcPick(new Set(ccs.map((c) => c.recipient_id).filter(Boolean) as string[])); setCcEdit(true); setMsg(''); }
+  async function saveCc() {
+    if (!supabase) return;
+    setCcBusy(true); setMsg('');
+    const r = await supabase.rpc('set_document_cc', { p_doc: doc.id, p_recipients: [...ccPick] });
+    setCcBusy(false);
+    if (r.error) { setMsg(friendlyDb(r.error.message)); return; }
+    setCcEdit(false);
+    await onChanged();
+  }
+  async function approveCc({ reason }: { reason: string }) {
+    if (!supabase || !approving) return;
+    const r = await supabase.rpc('approve_document_cc', { p_cc: approving.id, p_note: reason || null });
+    if (r.error) throw new Error(friendlyDb(r.error.message));
+    setApproving(null);
+    await onChanged();
+  }
+  async function saveNumber() {
+    if (!supabase) return;
+    setNumBusy(true); setMsg('');
+    const r = await supabase.rpc('admin_update_document_number', { p_doc: doc.id, p_number: newNum.trim(), p_reason: numReason.trim() });
+    setNumBusy(false);
+    if (r.error) { setMsg(friendlyDb(r.error.message)); return; }
+    setNumEdit(false); setNumReason('');
+    await onChanged();
   }
 
   const pendingSteps = steps.filter((s) => s.status === 'pending');
@@ -100,6 +153,68 @@ export default function DocumentDetail({ doc, steps, owners, canManage, onClose,
               ))}
               {!steps.length && <li className="muted">Belum ada penandatangan.</li>}
             </ol>
+
+            {isSuperAdmin && !EDITABLE_STATUSES.includes(doc.status) && (
+              <div className="share-box">
+                <h4>Nomor surat (Super Admin)</h4>
+                {!numEdit ? (
+                  <button type="button" className="button ghost sm" onClick={() => { setNewNum(doc.document_number); setNumEdit(true); setMsg(''); }}>Ubah nomor surat</button>
+                ) : (
+                  <div className="cc-share">
+                    <label className="field">Nomor baru<input value={newNum} maxLength={80} onChange={(e) => setNewNum(e.target.value)} /></label>
+                    <label className="field">Alasan (wajib)<input value={numReason} maxLength={200} onChange={(e) => setNumReason(e.target.value)} placeholder="Mis. salah ketik nomor urut" /></label>
+                    <p className="muted small">Perubahan tercatat di Riwayat Aktivitas. Nomor yang sudah tercetak di dalam PDF yang telah ditandatangani tidak ikut berubah.</p>
+                    <span className="row-actions">
+                      <button type="button" className="button primary sm" disabled={numBusy || !newNum.trim() || numReason.trim().length < 3 || newNum.trim() === doc.document_number} onClick={saveNumber}>{numBusy ? 'Menyimpan…' : 'Simpan nomor'}</button>
+                      <button type="button" className="button ghost sm" onClick={() => setNumEdit(false)}>Batal</button>
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {(ccs.length > 0 || canEditCc) && (
+              <div className="share-box">
+                <h4>Tembusan{ccs.length ? ` · ACC ${ccDone}/${ccs.length}` : ''}</h4>
+                {locked && <p className="muted small"><Lock size={12} /> PDF belum dapat diunduh sampai seluruh tembusan meng-ACC.</p>}
+                {ccs.map((c) => (
+                  <div key={c.id} className="share-row">
+                    <span>{c.name}{c.position ? <small className="muted"> — {c.position}</small> : null}
+                      {c.status === 'approved' ? <small className="ok"> · <CheckCircle2 size={11} /> ACC {fmtDT(c.approved_at)}</small> : <small className="muted"> · menunggu ACC{c.phone ? '' : ' · nomor HP belum diisi'}</small>}
+                    </span>
+                    {c.status !== 'approved' && doc.status === 'verified' && (
+                      <span className="row-actions">
+                        {c.phone && <a className="button ghost sm" href={waLink(c.phone, ccText(c), settings?.wa_country_code)} target="_blank" rel="noopener noreferrer"><MessageCircle size={13} />WhatsApp</a>}
+                        {isAdmin && <button type="button" className="button ghost sm" onClick={() => setApproving(c)}>ACC atas nama</button>}
+                      </span>
+                    )}
+                  </div>
+                ))}
+                {!ccs.length && <p className="muted small">Belum ada tembusan.</p>}
+                {canEditCc && !ccEdit && <button type="button" className="button ghost sm" onClick={startCcEdit}>Atur tembusan</button>}
+                {ccEdit && (
+                  <div className="cc-share">
+                    <div className="cc-pick">
+                      {ccRecipients.filter((r) => r.active || ccPick.has(r.id)).map((r) => {
+                        const fixed = ccs.some((c) => c.recipient_id === r.id && c.status === 'approved');
+                        return (
+                          <label key={r.id} className="check">
+                            <input type="checkbox" checked={ccPick.has(r.id)} disabled={fixed} onChange={(e) => setCcPick((p) => { const n = new Set(p); e.target.checked ? n.add(r.id) : n.delete(r.id); return n; })} />
+                            {r.name}{r.position ? ` — ${r.position}` : ''}{fixed ? ' (sudah ACC)' : ''}
+                          </label>
+                        );
+                      })}
+                      {!ccRecipients.length && <p className="muted small">Daftar tembusan kosong. Super Admin mengisinya di Pengaturan → Tembusan.</p>}
+                    </div>
+                    <span className="row-actions">
+                      <button type="button" className="button primary sm" disabled={ccBusy} onClick={saveCc}>{ccBusy ? 'Menyimpan…' : 'Simpan tembusan'}</button>
+                      <button type="button" className="button ghost sm" onClick={() => setCcEdit(false)}>Batal</button>
+                    </span>
+                  </div>
+                )}
+                <p className="muted small">Tembusan meng-ACC lewat menu Tembusan setelah dokumen ditandatangani. Tombol WhatsApp membuka pesan siap kirim (templat diatur Super Admin).</p>
+              </div>
+            )}
 
             {doc.status === 'pending' && canManage && pendingSteps.length > 0 && (
               <div className="share-box">
@@ -141,12 +256,17 @@ export default function DocumentDetail({ doc, steps, owners, canManage, onClose,
                 <PdfViewer data={bytes} page={page} onPageChange={setPage} />
                 {!bytes && !fileErr && <p className="muted">Memuat pratinjau…</p>}
                 {fileErr && <p className="error">{fileErr}</p>}
-                <button type="button" className="button primary" onClick={download}><Download size={15} />Unduh PDF</button>
+                <button type="button" className="button primary" onClick={download} disabled={locked} title={locked ? 'Menunggu ACC tembusan' : undefined}>{locked ? <Lock size={15} /> : <Download size={15} />}{locked ? 'Terkunci: menunggu ACC tembusan' : 'Unduh PDF'}</button>
               </>
             ) : <p className="muted">Dokumen belum memiliki file.</p>}
           </div>
         </div>
       </div>
+      {approving && (
+        <ConfirmDialog title="ACC atas nama tembusan?" confirmLabel="ACC dokumen" danger={false} askReason reasonLabel="Catatan (wajib, min. 3 karakter)" onConfirm={approveCc} onClose={() => setApproving(null)}>
+          <p>Anda meng-ACC <b>{doc.document_number}</b> atas nama <b>{approving.name}</b>. Tindakan ini tercatat di Riwayat Aktivitas.</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

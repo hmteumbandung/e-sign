@@ -9,7 +9,7 @@ type VSigner = { step: number; name: string; position: string | null; status: st
 type VDoc = {
   found: boolean; ambiguous?: boolean; document_number: string; title: string; status: string; issued_at: string | null; signed_at: string | null;
   revoked_reason: string | null; revoked_at: string | null; sha256: string | null; original_sha256: string | null; verification_id: string; short_code: string | null;
-  signers: VSigner[]; downloadable: boolean; file_path: string | null;
+  signers: VSigner[]; downloadable: boolean; file_path: string | null; cc_pending?: boolean; cc_total?: number; cc_approved?: number;
 };
 type Outcome = { doc?: VDoc; message?: string; match?: boolean | null; isOriginal?: boolean };
 
@@ -173,7 +173,7 @@ export default function VerifyPage() {
                   <button type="button" className="button primary" onClick={() => download(d)}><Download size={15} />Unduh dokumen asli</button>
                 </div>
               )}
-              {d.status === 'verified' && !d.downloadable && <small className="muted">Pratinjau dan unduhan publik dinonaktifkan untuk dokumen ini.</small>}
+              {d.status === 'verified' && !d.downloadable && <small className="muted">{d.cc_pending ? `Pratinjau dan unduhan tersedia setelah seluruh tembusan meng-ACC (${d.cc_approved ?? 0}/${d.cc_total ?? 0}).` : 'Pratinjau dan unduhan publik dinonaktifkan untuk dokumen ini.'}</small>}
               {previewErr && <p className="error">{previewErr}</p>}
               {preview && <div className="verify-preview"><PdfViewer data={preview} page={page} onPageChange={setPage} /></div>}
               <small>Catatan: ID yang ditemukan membuktikan dokumen tercatat di sistem HMTE, bukan sertifikat elektronik tersertifikasi. Status final mengikuti status dokumen dan kecocokan hash file.</small>

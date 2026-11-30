@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, degrees, type PDFImage, type PDFPage } from 'pdf-lib';
+import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import QRCode from 'qrcode';
 
 export type Placement = {
@@ -11,6 +11,11 @@ export type Placement = {
   qrAllPages?: boolean;
   /** rasio tinggi / lebar blok footer (bawaan: 2 cm / 17 cm) */
   qrAspect?: number;
+  /**
+   * Halaman tempat tanda tangan utama dibubuhkan pada posisi (pecahan) yang sama.
+   * Kosong = hanya `page`. Tiap halaman memakai ukuran/rotasinya sendiri.
+   */
+  sigPages?: number[];
   /** tanda tangan/paraf tambahan pada halaman lain (atau halaman yang sama) */
   extras?: { page: number; x: number; y: number; w: number }[];
 };
@@ -83,70 +88,126 @@ export function resolveFooterText(template: string | undefined, info: StampInfo)
 export const QR_DEFAULT_W_CM = 17;
 export const QR_DEFAULT_H_CM = 2;
 export const QR_BLOCK_ASPECT = QR_DEFAULT_H_CM / QR_DEFAULT_W_CM;
-const BLOCK_W = 1600; // piksel kanvas
+const BLOCK_W = 1600; // satuan tata letak (lebar blok)
 
-function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
+/**
+ * Teks footer ditulis sebagai TEKS VEKTOR (Helvetica standar PDF) dan QR sebagai kotak vektor, bukan gambar hasil
+ * kanvas peramban. Dengan begitu tampilan footer identik di PC, laptop, maupun ponsel (kanvas memakai font bawaan
+ * perangkat, sehingga dulu hasilnya berbeda-beda), tetap tajam saat diperbesar, dan teksnya dapat dicari/disalin.
+ */
+const FOOTER_FONT = StandardFonts.Helvetica;
+let metricsFont: Promise<PDFFont> | null = null;
+function getMetricsFont() {
+  if (!metricsFont) metricsFont = PDFDocument.create().then((d) => d.embedFont(FOOTER_FONT));
+  return metricsFont;
+}
+
+const TYPO: Record<string, string> = { '–': '-', '—': '-', '‘': "'", '’': "'", '“': '"', '”': '"', '…': '...', ' ': ' ', '•': '*', '\t': ' ' };
+/** Hanya karakter yang dapat dikodekan WinAnsi/Latin-1 (batasan font standar PDF); lainnya menjadi "?". */
+export const pdfSafe = (t: string) => t.replace(/[–—‘’“”… •\t]/g, (m) => TYPO[m]).replace(/[^\x20-\x7E\xA1-\xFF]/g, '?');
+
+export type FooterModel = {
+  /** ukuran blok dalam satuan tata letak; y dihitung dari ATAS blok */
+  W: number;
+  H: number;
+  qr: { x: number; y: number; size: number; n: number; cells: Uint8Array };
+  code: { text: string; size: number; cx: number; baseline: number };
+  lines: { text: string; cx: number; baseline: number }[];
+  fontSize: number;
+};
+
+function wrapLines(font: PDFFont, size: number, text: string, maxWidth: number) {
   const lines: string[] = [];
   for (const para of text.split(/\r?\n/)) {
     let line = '';
-    for (const word of para.split(/\s+/).filter(Boolean)) {
+    for (const word of pdfSafe(para).split(/\s+/).filter(Boolean)) {
       const test = line ? `${line} ${word}` : word;
-      if (line && ctx.measureText(test).width > maxWidth) { lines.push(line); line = word; } else line = test;
+      if (line && font.widthOfTextAtSize(test, size) > maxWidth) { lines.push(line); line = word; } else line = test;
     }
     lines.push(line);
   }
   return lines;
 }
 
-/**
- * Menggambar blok verifikasi footer: QR + kode singkat di kiri, teks keterangan (dapat diubah) di kanan.
- * Latar transparan, sehingga menyatu dengan kertas. Ukuran huruf mengecil otomatis agar teks muat.
- */
-export async function renderQrBlock(info: StampInfo, aspect: number = QR_BLOCK_ASPECT): Promise<{ bytes: Uint8Array; dataUrl: string }> {
+/** Tata letak footer: QR + kode singkat di kiri, teks keterangan rata tengah di kanan; huruf mengecil otomatis agar muat. */
+export async function layoutFooter(info: StampInfo, aspect: number = QR_BLOCK_ASPECT): Promise<FooterModel> {
+  const font = await getMetricsFont();
   const W = BLOCK_W, H = Math.max(110, Math.round(BLOCK_W * aspect));
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d')!;
-  ctx.clearRect(0, 0, W, H);
-
-  // Kolom kiri: QR + kode di bawahnya. Ukuran menyesuaikan tinggi blok.
   const codeFont = Math.max(16, Math.min(30, Math.round(H * 0.14)));
   const codeH = codeFont + 10;
   const qrSize = Math.max(60, Math.min(H - codeH - 8, Math.round(W * 0.28)));
   const qrX = 10, qrY = 4;
-  const qrCanvas = document.createElement('canvas');
-  await QRCode.toCanvas(qrCanvas, info.verifyUrl, { errorCorrectionLevel: 'M', margin: 1, width: qrSize, color: { dark: '#000000', light: '#ffffff' } });
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(qrX, qrY, qrSize, qrSize);
-  ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
-  ctx.fillStyle = '#000000';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  ctx.font = `400 ${codeFont}px Arial, "DM Sans", sans-serif`;
-  ctx.fillText(shortCode(info.verificationId), qrX + qrSize / 2, qrY + qrSize + codeFont + 2);
 
-  // Kolom kanan: teks keterangan rata tengah; huruf mengecil otomatis agar muat.
+  const qr = (QRCode as any).create(info.verifyUrl, { errorCorrectionLevel: 'M' });
+  const n: number = qr.modules.size;
+  const cells = new Uint8Array(n * n);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) cells[r * n + c] = qr.modules.get(r, c) ? 1 : 0;
+
   const tx = qrX + qrSize + 56;
   const tw = W - tx - 24;
   const text = resolveFooterText(info.footerText, info);
   const pad = 8;
   let size = Math.min(44, Math.round(H * 0.22)), lines: string[] = [];
   for (; size >= 11; size--) {
-    ctx.font = `400 ${size}px Arial, "DM Sans", sans-serif`;
-    lines = wrapLines(ctx, text, tw);
+    lines = wrapLines(font, size, text, tw);
     if (lines.length * size * 1.35 <= H - pad * 2) break;
   }
   const lh = size * 1.35;
   let y = (H - lines.length * lh) / 2 + size * 1.02;
-  ctx.fillStyle = '#000000';
-  for (const l of lines) { ctx.fillText(l, tx + tw / 2, y); y += lh; }
+  const cx = tx + tw / 2;
+  const out = lines.map((l) => { const o = { text: l, cx, baseline: y }; y += lh; return o; });
 
-  const dataUrl = canvas.toDataURL('image/png');
-  const bin = atob(dataUrl.split(',')[1]);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return { bytes, dataUrl };
+  return {
+    W, H,
+    qr: { x: qrX, y: qrY, size: qrSize, n, cells },
+    code: { text: shortCode(info.verificationId), size: codeFont, cx: qrX + qrSize / 2, baseline: qrY + qrSize + codeFont + 2 },
+    lines: out,
+    fontSize: size,
+  };
+}
+
+/** Baris-baris kotak gelap QR (digabung per baris agar ringkas): [kolom awal, panjang, baris]. */
+function qrRuns(m: FooterModel['qr']) {
+  const runs: [number, number, number][] = [];
+  for (let r = 0; r < m.n; r++) {
+    let c = 0;
+    while (c < m.n) {
+      if (!m.cells[r * m.n + c]) { c++; continue; }
+      const s = c;
+      while (c < m.n && m.cells[r * m.n + c]) c++;
+      runs.push([s, c - s, r]);
+    }
+  }
+  return runs;
+}
+
+/** Pratinjau footer di kanvas (hanya untuk tampilan di layar; hasil akhir PDF memakai vektor dengan tata letak yang sama). */
+export function footerDataUrl(m: FooterModel): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = m.W;
+  canvas.height = m.H;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, m.W, m.H);
+  const { qr } = m;
+  const mod = qr.size / (qr.n + 2); // margin 1 kotak
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(qr.x, qr.y, qr.size, qr.size);
+  ctx.fillStyle = '#000000';
+  for (const [c, len, r] of qrRuns(qr)) ctx.fillRect(qr.x + (c + 1) * mod - 0.25, qr.y + (r + 1) * mod - 0.25, len * mod + 0.5, mod + 0.5);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  const stack = 'Helvetica, Arial, "Liberation Sans", "Nimbus Sans", sans-serif';
+  ctx.font = `400 ${m.code.size}px ${stack}`;
+  ctx.fillText(m.code.text, m.code.cx, m.code.baseline);
+  ctx.font = `400 ${m.fontSize}px ${stack}`;
+  for (const l of m.lines) ctx.fillText(l.text, l.cx, l.baseline);
+  return canvas.toDataURL('image/png');
+}
+
+/** Pratinjau blok verifikasi footer. `model` dipakai stampPdf untuk menggambar versi vektornya. */
+export async function renderQrBlock(info: StampInfo, aspect: number = QR_BLOCK_ASPECT): Promise<{ model: FooterModel; dataUrl: string }> {
+  const model = await layoutFooter(info, aspect);
+  return { model, dataUrl: footerDataUrl(model) };
 }
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -167,7 +228,7 @@ export type StampResult = { bytes: Uint8Array; sha256: string; pageCount: number
 export async function stampPdf(
   original: Uint8Array,
   signature: { bytes: Uint8Array; width: number; height: number },
-  qrBlock: { bytes: Uint8Array } | null,
+  qrBlock: { model: FooterModel } | null,
   placement: Placement,
   info: StampInfo,
 ): Promise<StampResult> {
@@ -205,31 +266,61 @@ export async function stampPdf(
   };
 
   const sigAspect = signature.height / signature.width;
-  await draw(mainPage, signature.bytes, placement.sig, sigAspect);
+  // Tanda tangan utama: halaman utama + halaman lain yang dipilih (posisi pecahan sama, tiap halaman memakai ukurannya sendiri)
+  const sigPages = placement.sigPages?.length ? [...new Set(placement.sigPages)] : [placement.page];
+  for (const n of sigPages) {
+    const pg = pages[n - 1];
+    if (pg) await draw(pg, signature.bytes, placement.sig, sigAspect);
+  }
   for (const ex of placement.extras ?? []) {
     const pg = pages[ex.page - 1];
     if (pg) await draw(pg, signature.bytes, ex, sigAspect);
   }
 
   if (qrBlock && placement.qr) {
-    const font = await pdf.embedFont(StandardFonts.Helvetica);
-    const safe = (t: string) => t.replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
-    const footer = safe(resolveFooterText(info.footerText, info));
-    const textLines: string[] = [];
-    for (let i = 0; i < footer.length; i += 110) textLines.push(footer.slice(i, i + 110));
-    textLines.push(
-      safe(`Kode: ${shortCode(info.verificationId)}`),
-      safe(`ID Verifikasi: ${info.verificationId}`),
-      safe(`SHA-256 dokumen asli: ${info.originalSha256}`),
-    );
+    const font = await pdf.embedFont(FOOTER_FONT);
+    const m = qrBlock.model;
+    const hidden = [
+      `Kode: ${shortCode(info.verificationId)}`,
+      `ID Verifikasi: ${info.verificationId}`,
+      `SHA-256 dokumen asli: ${info.originalSha256}`,
+    ].map(pdfSafe);
     const targets = placement.qrAllPages ? pages : [mainPage];
     for (const pg of targets) {
-      const q = await draw(pg, qrBlock.bytes, placement.qr, placement.qrAspect ?? QR_BLOCK_ASPECT);
-      // Lapisan teks tak kasatmata supaya isi blok dapat dicari/disalin dan dibaca pembaca layar.
-      const c = Math.cos((q.rot * Math.PI) / 180), sn = Math.sin((q.rot * Math.PI) / 180);
-      textLines.forEach((text, i) => {
-        const dx = q.w * 0.2, dy = q.h * 0.9 - i * 6; // koordinat lokal (kanan, atas) dari pojok kiri-bawah blok
-        pg.drawText(text, { x: q.origin.x + dx * c - dy * sn, y: q.origin.y + dx * sn + dy * c, size: 5, font, opacity: 0, rotate: degrees(q.rot) });
+      const { rot, box, visW, visH } = geometry(pg);
+      const aspect = placement.qrAspect ?? QR_BLOCK_ASPECT;
+      const w = placement.qr.w * visW;
+      const h = w * aspect;
+      const k = w / m.W; // satuan tata letak -> poin PDF
+      const origin = visualToPdf(placement.qr.x * visW, placement.qr.y * visH + h, rot, box); // pojok kiri-bawah blok
+      const c = Math.cos((rot * Math.PI) / 180), sn = Math.sin((rot * Math.PI) / 180);
+      /** koordinat lokal blok (kanan, atas dari pojok kiri-bawah; poin) -> ruang halaman PDF */
+      const at = (lx: number, ly: number) => ({ x: origin.x + lx * c - ly * sn, y: origin.y + lx * sn + ly * c });
+      const rect = (lx: number, ly: number, rw: number, rh: number, color: ReturnType<typeof rgb>) => {
+        const p = at(lx, ly);
+        pg.drawRectangle({ x: p.x, y: p.y, width: rw, height: rh, color, borderWidth: 0, rotate: degrees(rot) });
+      };
+      const topY = (y: number, hh = 0) => (m.H - y - hh) * k; // y tata letak (dari atas) -> lokal (dari bawah)
+
+      // Kotak QR: latar putih (zona tenang) + kotak gelap vektor, sedikit saling menimpa agar tanpa garis celah
+      const q = m.qr, mod = q.size / (q.n + 2);
+      rect(q.x * k, topY(q.y, q.size), q.size * k, q.size * k, rgb(1, 1, 1));
+      for (const [col, len, row] of qrRuns(q)) {
+        rect((q.x + (col + 1) * mod) * k - 0.12, topY(q.y + (row + 2) * mod) - 0.12, len * mod * k + 0.24, mod * k + 0.24, rgb(0, 0, 0));
+      }
+      // Kode singkat dan teks keterangan: teks vektor Helvetica
+      const put = (text: string, size: number, cx: number, baseline: number) => {
+        if (!text) return;
+        const tw = font.widthOfTextAtSize(text, size);
+        const p = at((cx - tw / 2) * k, topY(baseline));
+        pg.drawText(text, { x: p.x, y: p.y, size: size * k, font, color: rgb(0, 0, 0), rotate: degrees(rot) });
+      };
+      put(m.code.text, m.code.size, m.code.cx, m.code.baseline);
+      for (const l of m.lines) put(l.text, m.fontSize, l.cx, l.baseline);
+      // Lapisan teks tak kasatmata (ID penuh & hash) agar dapat dicari/disalin.
+      hidden.forEach((text, i) => {
+        const p = at(w * 0.2, h * 0.9 - i * 6);
+        pg.drawText(text, { x: p.x, y: p.y, size: 5, font, opacity: 0, rotate: degrees(rot) });
       });
     }
   }

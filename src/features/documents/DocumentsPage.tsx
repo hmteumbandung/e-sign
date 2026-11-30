@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Building2, Eye, FileSpreadsheet, FileText, FolderCog, FolderInput, List, Search, Trash2, UploadCloud } from 'lucide-react';
+import { Archive, Building2, Eye, FileSpreadsheet, FileText, FolderCog, FolderInput, List, Lock, Search, Trash2, UploadCloud } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import DocTable, { GroupChip, hashFile, statusLabel } from './DocTable';
@@ -7,9 +7,9 @@ import EditDocumentPanel, { EDITABLE_STATUSES } from './EditDocumentPanel';
 import DocumentDetail from './DocumentDetail';
 import GroupManager from './GroupManager';
 import SignerListEditor, { type SignMode } from './SignerListEditor';
-import { INSTANSI, JENIS_SURAT, jenisLabel, jenisOf, missingInstansi } from '../../lib/instansi';
+import { INSTANSI, JENIS_SURAT, jenisLabel, jenisOf } from '../../lib/instansi';
 import { downloadCsv, downloadXlsx, downloadZip, stamp, type Cell } from '../../lib/exporter';
-import type { AppSettings, Doc, DocGroup, DocSigner, Signer } from '../../types';
+import type { AppSettings, CcRecipient, Doc, DocCc, DocGroup, DocSigner, Signer } from '../../types';
 
 type Props = {
   docs: Doc[];
@@ -23,6 +23,10 @@ type Props = {
   /** akun yang boleh mengelola dokumen (admin / sekretaris aktif); null bila tidak */
   user: any;
   isAdmin?: boolean;
+  /** hanya Super Admin yang mengelola daftar lembaga */
+  isSuperAdmin?: boolean;
+  docCc?: DocCc[];
+  ccRecipients?: CcRecipient[];
 };
 
 type Filter = 'all' | 'none' | string;
@@ -30,7 +34,7 @@ const dayMs = 86400000;
 const docDate = (d: Doc) => d.issued_at || (d.created_at || '').slice(0, 10);
 const fmtDT = (s?: string | null) => (s ? new Date(s).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) : '');
 
-export default function DocumentsPage({ docs, steps, signers, groups, groupsReady, settings, reload, user, isAdmin = false }: Props) {
+export default function DocumentsPage({ docs, steps, signers, groups, groupsReady, settings, reload, user, isAdmin = false, isSuperAdmin = false, docCc = [], ccRecipients = [] }: Props) {
   const [number, setNumber] = useState('');
   const [numTouched, setNumTouched] = useState(false);
   const autoNum = useRef('');
@@ -64,6 +68,13 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   const [seedMsg, setSeedMsg] = useState('');
 
   const canManage = Boolean(user);
+  /** progres ACC tembusan per dokumen; dokumen terverifikasi dengan tembusan belum ACC = terkunci (tidak bisa diunduh) */
+  const ccOf = useMemo(() => {
+    const m = new Map<string, { total: number; approved: number }>();
+    for (const c of docCc) { const x = m.get(c.document_id) || { total: 0, approved: 0 }; x.total++; if (c.status === 'approved') x.approved++; m.set(c.document_id, x); }
+    return m;
+  }, [docCc]);
+  const isLocked = (d: Doc) => { const x = ccOf.get(d.id); return d.status === 'verified' && Boolean(x && x.approved < x.total); };
   const owners = signers;
   const activeOwners = useMemo(() => signers.filter((s) => (s.status ?? 'active') === 'active'), [signers]);
 
@@ -114,15 +125,13 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     return () => { off = true; };
   }, [upGroup, upType, canManage, numTouched, docs.length]);
 
-  const missing = useMemo(() => missingInstansi(groups), [groups]);
-
-  /** Buat instansi bawaan yang belum ada (tanpa perlu membuka SQL Editor). */
+  /** Super Admin: isi daftar lembaga dengan contoh awal bila masih kosong (selanjutnya dapat diubah/dihapus bebas). */
   async function seedInstansi() {
-    if (!supabase || !user || !missing.length) return;
+    if (!supabase || !user || !isSuperAdmin || groups.length) return;
     setSeedBusy(true); setSeedMsg('');
-    const r = await supabase.from('document_groups').insert(missing.map((i) => ({ name: i.name, color: i.color, code: i.code, description: `Surat ${i.name}`, created_by: user.id }))).select('id');
+    const r = await supabase.from('document_groups').insert(INSTANSI.map((i) => ({ name: i.name, color: i.color, code: i.code, description: `Surat ${i.name}`, created_by: user.id }))).select('id');
     setSeedBusy(false);
-    if (r.error) { setSeedMsg(/duplicate|unique/i.test(r.error.message) ? 'Sebagian instansi sudah ada. Muat ulang halaman.' : r.error.message); return; }
+    if (r.error) { setSeedMsg(/duplicate|unique/i.test(r.error.message) ? 'Sebagian lembaga sudah ada. Muat ulang halaman.' : r.error.message); return; }
     await reload();
   }
 
@@ -157,6 +166,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
 
   async function openFile(d: Doc) {
     if (!supabase || !d.file_path) return;
+    if (isLocked(d)) { alert('Dokumen belum dapat diunduh: menunggu ACC tembusan.'); return; }
     const r = await supabase.storage.from('documents').createSignedUrl(d.file_path, 120);
     if (r.error) { alert(r.error.message); return; }
     window.open(r.data.signedUrl, '_blank', 'noopener');
@@ -206,7 +216,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   // ---- ekspor & unduh massal ----
   const groupName = (d: Doc) => groups.find((g) => g.id === d.group_id)?.name || '';
   function exportRows(list: Doc[]): Cell[][] {
-    const head = ['Nomor surat', 'Perihal', 'Instansi', 'Jenis surat', 'Penandatangan', 'Status', 'Tanggal surat', 'Waktu tanda tangan', 'Kode singkat', 'Verification ID', 'SHA-256', 'Revisi', 'Catatan penolakan'];
+    const head = ['Nomor surat', 'Perihal', 'Lembaga', 'Jenis surat', 'Penandatangan', 'Status', 'Tanggal surat', 'Waktu tanda tangan', 'Kode singkat', 'Verification ID', 'SHA-256', 'Revisi', 'Catatan penolakan'];
     return [head, ...list.map((d) => {
       const sg = (stepsOf.get(d.id) || []).map((s) => `${s.step}. ${s.signer_name}${s.status === 'signed' ? ' ✓' : ''}`).join('; ') || d.signer_name || '';
       return [d.document_number, d.title, groupName(d), jenisLabel(d.letter_type), sg, statusLabel[d.status] || d.status, docDate(d), fmtDT(d.signed_at), d.short_code || '', d.verification_id, d.sha256 || '', d.revision || 1, d.reject_reason || ''];
@@ -218,8 +228,9 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
 
   async function downloadZipSelected() {
     if (!supabase) return;
-    const list = selectedVisible.filter((d) => d.file_path);
-    if (!list.length) { setBulkMsg('Surat terpilih tidak memiliki file PDF.'); return; }
+    const withFile = selectedVisible.filter((d) => d.file_path);
+    const list = withFile.filter((d) => !isLocked(d));
+    if (!list.length) { setBulkMsg(withFile.length ? 'Surat terpilih masih menunggu ACC tembusan, belum dapat diunduh.' : 'Surat terpilih tidak memiliki file PDF.'); return; }
     if (list.length > 60) { setBulkMsg('Maksimal 60 PDF sekali unduh. Kurangi pilihan.'); return; }
     setBulkMsg('');
     const entries: { name: string; data: Uint8Array }[] = [];
@@ -236,6 +247,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         entries.push({ name: `${name}.pdf`, data: new Uint8Array(await r.data.arrayBuffer()) });
       }
       downloadZip(`dokumen-${stamp()}.zip`, entries);
+      if (list.length < withFile.length) setBulkMsg(`${withFile.length - list.length} surat dilewati karena menunggu ACC tembusan.`);
     } catch (e: any) { setBulkMsg(e?.message || 'Gagal mengunduh.'); } finally { setZipBusy(''); }
   }
 
@@ -295,6 +307,8 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
       return <div className="schips">{st.map((s) => <span key={s.id} className={`schip ${s.status}`} title={s.signer_position || ''}>{s.step}. {s.signer_name}</span>)}</div>;
     }}
     statusExtra={(d) => {
+      const cc = ccOf.get(d.id);
+      if (isLocked(d) && cc) return <span className="status pending" title="Belum dapat diunduh sampai seluruh tembusan meng-ACC">Menunggu ACC tembusan {cc.approved}/{cc.total}</span>;
       if (d.status !== 'pending' || !d.created_at) return null;
       const age = Math.floor((Date.now() - new Date(d.created_at).getTime()) / dayMs);
       return age >= settings.reminder_days ? <span className="status attn" title="Menunggu tanda tangan cukup lama">Tertunda {age} hari</span> : null;
@@ -306,7 +320,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
       </select>
     ) : undefined}
     renderGroup={canManage ? (d) => (
-      <select className="group-select" aria-label={`Kelompok untuk ${d.document_number}`} value={d.group_id && groups.some((g) => g.id === d.group_id) ? d.group_id : ''} onChange={(e) => setGroup([d.id], e.target.value || null)}>
+      <select className="group-select" aria-label={`Lembaga untuk ${d.document_number}`} value={d.group_id && groups.some((g) => g.id === d.group_id) ? d.group_id : ''} onChange={(e) => setGroup([d.id], e.target.value || null)}>
         <option value="">—</option>
         {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
       </select>
@@ -314,7 +328,9 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     actions={user ? (d) => (
       <div className="row-actions">
         <button className="button ghost sm" onClick={() => setDetail(d)}><Eye size={13} />Detail</button>
-        {d.file_path && <button className="button ghost sm" onClick={() => openFile(d)}>Unduh</button>}
+        {d.file_path && (isLocked(d)
+          ? <button className="button ghost sm" disabled title="Menunggu ACC tembusan"><Lock size={13} />Terkunci</button>
+          : <button className="button ghost sm" onClick={() => openFile(d)}>Unduh</button>)}
         {EDITABLE_STATUSES.includes(d.status) && <button className="button ghost sm" onClick={() => setEditing(d)}>{d.status === 'rejected' ? 'Revisi' : 'Edit'}</button>}
         {EDITABLE_STATUSES.includes(d.status) && <button className="button danger sm" onClick={() => removeUnsigned(d)}>Hapus</button>}
         {isAdmin && d.status === 'verified' && <button className="button danger sm" onClick={() => revoke(d)}>Cabut</button>}
@@ -345,37 +361,38 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     <>
       <section className="panel">
         <div className="panel-head">
-          <div><h3>Manajemen dokumen</h3><p>Unggah arsip PDF, atur penandatangan, kelompokkan surat, dan pantau statusnya.</p></div>
+          <div><h3>Manajemen dokumen</h3><p>Unggah arsip PDF, atur penandatangan, kelompokkan surat per lembaga, dan pantau statusnya.</p></div>
           <div className="head-actions">
             <span className="badge">{filtersOn ? `${visible.length} dari ${docs.length}` : `${docs.length}`} dokumen</span>
             <button type="button" className="button ghost sm" onClick={exportXlsx} disabled={!exportList.length}><FileSpreadsheet size={14} />Excel</button>
             <button type="button" className="button ghost sm" onClick={exportCsv} disabled={!exportList.length}><FileText size={14} />CSV</button>
-            {canManage && groupsReady && <button type="button" className="button ghost sm" onClick={() => setManageGroups((v) => !v)}><FolderCog size={14} />Kelola kelompok</button>}
+            {isSuperAdmin && groupsReady && <button type="button" className="button ghost sm" onClick={() => setManageGroups((v) => !v)}><FolderCog size={14} />Kelola lembaga</button>}
           </div>
         </div>
 
         {!groupsReady && <p className="notice">Pengelompokan surat belum aktif. Jalankan <code>supabase/features-setup.sql</code> di Supabase SQL Editor.</p>}
-        {groupsReady && canManage && missing.length > 0 && (
+        {groupsReady && isSuperAdmin && groups.length === 0 && (
           <div className="notice seed-notice">
-            <span>{missing.length === INSTANSI.length ? 'Instansi/lembaga belum dibuat.' : `${missing.length} instansi belum ada: ${missing.map((m) => m.name).join(', ')}.`}</span>
-            <button type="button" className="button primary sm" disabled={seedBusy} onClick={seedInstansi}><Building2 size={14} />{seedBusy ? 'Membuat…' : missing.length === INSTANSI.length ? 'Buat 6 instansi' : 'Lengkapi instansi'}</button>
+            <span>Daftar lembaga masih kosong. Tambahkan lewat “Kelola lembaga”, atau isi dengan contoh awal.</span>
+            <button type="button" className="button primary sm" disabled={seedBusy} onClick={seedInstansi}><Building2 size={14} />{seedBusy ? 'Membuat…' : 'Isi lembaga contoh'}</button>
             {seedMsg && <span className="error">{seedMsg}</span>}
           </div>
         )}
+        {groupsReady && !isSuperAdmin && groups.length === 0 && <p className="notice">Daftar lembaga belum diatur. Hubungi Super Admin.</p>}
 
         {groupsReady && (
-          <div className="gbar" role="tablist" aria-label="Kelompok surat">
+          <div className="gbar" role="tablist" aria-label="Lembaga">
             <button type="button" role="tab" aria-selected={filter === 'all'} className={`gtab ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>Semua <b>{docs.length}</b></button>
             {groups.map((g) => (
               <button type="button" role="tab" aria-selected={filter === g.id} key={g.id} className={`gtab ${filter === g.id ? 'on' : ''}`} style={{ ['--gc' as any]: g.color }} onClick={() => setFilter(g.id)}><i />{g.name} <b>{counts.m.get(g.id) || 0}</b></button>
             ))}
-            <button type="button" role="tab" aria-selected={filter === 'none'} className={`gtab ${filter === 'none' ? 'on' : ''}`} onClick={() => setFilter('none')}>Tanpa kelompok <b>{counts.none}</b></button>
+            <button type="button" role="tab" aria-selected={filter === 'none'} className={`gtab ${filter === 'none' ? 'on' : ''}`} onClick={() => setFilter('none')}>Tanpa lembaga <b>{counts.none}</b></button>
           </div>
         )}
 
         {groupsReady && groups.length > 0 && (
           <div className="view-toggle" role="group" aria-label="Tampilan daftar surat">
-            <button type="button" className={`button ghost sm ${view === 'grouped' ? 'on' : ''}`} aria-pressed={view === 'grouped'} onClick={() => setView('grouped')}><Building2 size={14} />Per instansi</button>
+            <button type="button" className={`button ghost sm ${view === 'grouped' ? 'on' : ''}`} aria-pressed={view === 'grouped'} onClick={() => setView('grouped')}><Building2 size={14} />Per lembaga</button>
             <button type="button" className={`button ghost sm ${view === 'list' ? 'on' : ''}`} aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={14} />Daftar biasa</button>
           </div>
         )}
@@ -409,10 +426,10 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
             <b>{selectedVisible.length} surat dipilih</b>
             {groupsReady && (
               <>
-                <select value={bulkGroup} onChange={(e) => setBulkGroup(e.target.value)} aria-label="Pindahkan ke kelompok">
-                  <option value="">Pindahkan ke kelompok…</option>
+                <select value={bulkGroup} onChange={(e) => setBulkGroup(e.target.value)} aria-label="Pindahkan ke lembaga">
+                  <option value="">Pindahkan ke lembaga…</option>
                   {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                  <option value="__none">Tanpa kelompok</option>
+                  <option value="__none">Tanpa lembaga</option>
                 </select>
                 <button type="button" className="button primary sm" disabled={!bulkGroup} onClick={applyBulk}><FolderInput size={14} />Terapkan</button>
               </>
@@ -438,7 +455,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
             {sections.map((sec) => (
               <details className="inst-section" key={`${sec.id}-${narrowed}`} open={narrowed || undefined} style={{ ['--gc' as any]: sec.group?.color || '#64748B' }}>
                 <summary>
-                  {sec.group ? <span className="gchip" style={{ ['--gc' as any]: sec.group.color }}><i />{sec.group.name}</span> : <span className="gchip" style={{ ['--gc' as any]: '#64748B' }}><i />Tanpa instansi</span>}
+                  {sec.group ? <span className="gchip" style={{ ['--gc' as any]: sec.group.color }}><i />{sec.group.name}</span> : <span className="gchip" style={{ ['--gc' as any]: '#64748B' }}><i />Tanpa lembaga</span>}
                   {sec.group?.code && <small className="mono code-sm">{sec.group.code}</small>}
                   <b className="inst-count">{sec.list.length} surat</b>
                 </summary>
@@ -454,7 +471,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
                         </details>
                       ))}
                   </div>
-                ) : <p className="muted small inst-empty">Belum ada surat untuk instansi ini.</p>}
+                ) : <p className="muted small inst-empty">Belum ada surat untuk lembaga ini.</p>}
               </details>
             ))}
           </div>
@@ -462,7 +479,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         {visible.length === 0 && docs.length > 0 && <p className="muted">Tidak ada surat yang cocok dengan filter.</p>}
       </section>
 
-      {manageGroups && canManage && groupsReady && (
+      {manageGroups && isSuperAdmin && groupsReady && (
         <GroupManager groups={groups} docs={docs} userId={user.id} onChanged={() => reload()} onClose={() => setManageGroups(false)} />
       )}
 
@@ -485,9 +502,9 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
               </select>
             </label>
             {groupsReady && (
-              <label>Instansi / lembaga
+              <label>Lembaga
                 <select required value={upGroup} onChange={(e) => setUpGroup(e.target.value)}>
-                  <option value="">Pilih instansi / lembaga…</option>
+                  <option value="">Pilih lembaga…</option>
                   {groups.map((g) => <option value={g.id} key={g.id}>{g.name}</option>)}
                 </select>
               </label>
@@ -510,6 +527,13 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
           steps={stepsOf.get(detail.id) || []}
           owners={owners}
           canManage={canManage}
+          isAdmin={isAdmin}
+          isSuperAdmin={isSuperAdmin}
+          groups={groups}
+          settings={settings}
+          docCc={docCc}
+          ccRecipients={ccRecipients}
+          locked={isLocked(detail)}
           onClose={() => setDetail(null)}
           onChanged={() => reload()}
         />

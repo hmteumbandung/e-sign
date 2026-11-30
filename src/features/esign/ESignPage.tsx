@@ -9,10 +9,10 @@ import { processPngBytes, processUploadedPng, type SignatureAsset } from './sign
 import { DEFAULT_FOOTER_TEXT, QR_DEFAULT_H_CM, QR_DEFAULT_W_CM, buildVerifyUrl, formatSignedAt, renderQrBlock, sha256Hex, shortCode, stampPdf } from './pdfStamp';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { CM } from '../../lib/appUrl';
-import type { AppSettings, DocGroup, DocSigner } from '../../types';
+import type { AppSettings, CcRecipient, DocCc, DocGroup, DocSigner } from '../../types';
 
 type Signer = { id: string; full_name: string; position: string; signature_path: string | null; user_id?: string | null; status?: string };
-type Props = { signers: Signer[]; groups?: DocGroup[]; settings?: AppSettings; onSettingsSaved?: () => void; user: any; role: string | null; reload: () => void };
+type Props = { signers: Signer[]; groups?: DocGroup[]; settings?: AppSettings; ccRecipients?: CcRecipient[]; docCc?: DocCc[]; onSettingsSaved?: () => void; user: any; role: string | null; reload: () => void };
 type PendingDoc = { id: string; document_number: string; title: string; signer_name: string | null; signer_user_id?: string | null; verification_id: string; sha256: string | null; file_path: string | null; group_id?: string | null; letter_type?: string | null; sign_mode?: string; revision?: number; original_sha256?: string | null };
 type Extra = { id: string; page: number; x: number; y: number; w: number };
 type Pos = { x: number; y: number; w: number };
@@ -25,7 +25,7 @@ type Result = {
   signedAt: Date;
   originalSha256: string;
   qrDataUrl: string;
-  placement: { page: number; sig: Pos; qr: Pos | null; qrAllPages: boolean; qrAspect: number; extras: { page: number; x: number; y: number; w: number }[] };
+  placement: { page: number; sig: Pos; sigPages: number[]; qr: Pos | null; qrAllPages: boolean; qrAspect: number; extras: { page: number; x: number; y: number; w: number }[] };
 };
 
 const SIG_MIN = 0.08, SIG_MAX = 0.6;
@@ -34,9 +34,21 @@ const FOOTER_KEY = 'sh-footer-text';
 const loadFooterText = () => { try { return localStorage.getItem(FOOTER_KEY) || ''; } catch { return ''; } };
 const short = (h: string) => `${h.slice(0, 12)}…${h.slice(-8)}`;
 const fmtSize = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+/** "1,3-5" -> [1,3,4,5] (hanya halaman yang ada, tanpa duplikat, terurut). */
+function parsePages(text: string, max: number): number[] {
+  const out = new Set<number>();
+  for (const tok of text.split(/[,;\s]+/).filter(Boolean)) {
+    const m = tok.match(/^(\d+)(?:-(\d+))?$/);
+    if (!m) continue;
+    let a = Number(m[1]), b = m[2] ? Number(m[2]) : a;
+    if (a > b) [a, b] = [b, a];
+    for (let n = Math.max(1, a); n <= Math.min(max, b); n++) out.add(n);
+  }
+  return [...out].sort((x, y) => x - y);
+}
 const wibDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(d);
 
-export default function ESignPage({ signers, groups = [], settings, onSettingsSaved, user, role, reload }: Props) {
+export default function ESignPage({ signers, groups = [], settings, ccRecipients = [], docCc = [], onSettingsSaved, user, role, reload }: Props) {
   const isAdmin = role === 'super_admin' || role === 'admin';
   const canShareFooter = isAdmin || role === 'secretary';
   const isSigner = role === 'signer';
@@ -61,7 +73,10 @@ export default function ESignPage({ signers, groups = [], settings, onSettingsSa
   const [sigPos, setSigPos] = useState<Pos>({ x: 0.56, y: 0.66, w: 0.28 });
   const [qrPos, setQrPos] = useState<{ x: number; y: number }>({ x: 0.095, y: 0.87 });
   const [qrWcm, setQrWcm] = useState(QR_DEFAULT_W_CM);
-  const [qrHcm, setQrHcm] = useState(QR_DEFAULT_H_CM);
+  const defH = Math.min(10, Math.max(1, Number(settings?.footer_height_cm) || QR_DEFAULT_H_CM)); // tinggi footer bawaan (diatur Super Admin)
+  const [qrHcm, setQrHcm] = useState(defH);
+  const [sigScope, setSigScope] = useState<'one' | 'all' | 'custom'>('one');
+  const [sigPagesText, setSigPagesText] = useState('');
   const [pageWpt, setPageWpt] = useState(595.28);
   const snapped = useRef(true);
   const [footerText, setFooterText] = useState<string>(() => loadFooterText() || DEFAULT_FOOTER_TEXT);
@@ -107,16 +122,23 @@ export default function ESignPage({ signers, groups = [], settings, onSettingsSa
   const activeSigners = useMemo(() => signers.filter((s) => (s.status ?? 'active') === 'active'), [signers]);
 
   const [wDraft, setWDraft] = useState('17');
-  const [hDraft, setHDraft] = useState('2');
+  const [hDraft, setHDraft] = useState(String(defH));
   useEffect(() => { setWDraft(String(qrWcm)); setHDraft(String(qrHcm)); }, [qrWcm, qrHcm]);
   const qrAspect = qrHcm / qrWcm;
   const qrW = Math.min(1, (qrWcm * CM) / pageWpt);
+  const sigPageList = useMemo(() => {
+    if (sigScope === 'all') return Array.from({ length: numPages || 1 }, (_, i) => i + 1);
+    if (sigScope === 'custom') { const l = parsePages(sigPagesText, numPages || 1); return l.length ? l : [stampPage]; }
+    return [stampPage];
+  }, [sigScope, sigPagesText, numPages, stampPage]);
   const docSteps = sourceDoc ? stepsByDoc[sourceDoc.id] || [] : [];
   const mySteps = docSteps.filter((st) => st.status === 'pending' && (isAdmin || (user && st.user_id === user.id)));
   const activeStep = docSteps.find((st) => st.id === activeStepId) || mySteps[0] || null;
   // Footer QR (verifikasi) dipasang oleh penandatangan TERAKHIR; langkah lain hanya membubuhkan tanda tangan.
   const isFinal = sourceDoc ? (activeStep ? docSteps.every((st) => st.id === activeStep.id || st.status === 'signed') : false) : true;
 
+  // Dokumen akhir yang memiliki tembusan tidak boleh diunduh sebelum seluruh tembusan meng-ACC (diatur di Manajemen Dokumen / Tembusan).
+  const ccHeld = isFinal && (sourceDoc ? docCc.some((c) => c.document_id === sourceDoc.id && c.status !== 'approved') : ccRecipients.some((r) => r.is_default && r.active));
   useEffect(() => { if (!footerTouched.current && settings?.footer_text) setFooterText(settings.footer_text); }, [settings?.footer_text]);
   useEffect(() => {
     if (!activeStep) return;
@@ -142,6 +164,7 @@ export default function ESignPage({ signers, groups = [], settings, onSettingsSa
     setPendingOk('');
     autoNum.current = '';
     setExtras([]);
+    setSigScope('one'); setSigPagesText('');
     setPdf({ name: file.name, size: file.size, bytes, sha256 });
     setResult(null);
     setViewResult(false);
@@ -203,6 +226,7 @@ export default function ESignPage({ signers, groups = [], settings, onSettingsSa
       needSnap.current = true;
       setGroupId(d.group_id || ''); setLetterType(d.letter_type || '');
       setExtras([]);
+      setSigScope('one'); setSigPagesText('');
       setResult(null);
       setViewResult(false);
       setSaveState('idle');
@@ -245,7 +269,7 @@ export default function ESignPage({ signers, groups = [], settings, onSettingsSa
     setQrPos((p) => (snapped.current ? { x: (1 - fw) / 2, y: Math.max(0, 1 - fw * (h / w) * pageRatio.current - 0.015) } : { ...p, x: Math.min(p.x, 1 - fw) }));
   }
   function snapFooter() { snapped.current = true; applyQrSize(qrWcm, qrHcm); }
-  function resetQrSize() { snapped.current = true; applyQrSize(QR_DEFAULT_W_CM, QR_DEFAULT_H_CM); }
+  function resetQrSize() { snapped.current = true; applyQrSize(QR_DEFAULT_W_CM, defH); }
   function onAspect(ratio: number, wPt: number) {
     pageRatio.current = ratio;
     setPageWpt(wPt);
@@ -253,7 +277,7 @@ export default function ESignPage({ signers, groups = [], settings, onSettingsSa
       needSnap.current = false;
       snapped.current = true;
       const wCm = Math.min(QR_DEFAULT_W_CM, wPt / CM - 1);
-      const hCm = (wCm * QR_DEFAULT_H_CM) / QR_DEFAULT_W_CM;
+      const hCm = (wCm * defH) / QR_DEFAULT_W_CM;
       const fw = (wCm * CM) / wPt;
       setQrWcm(r2(wCm));
       setQrHcm(r2(hCm));
@@ -335,7 +359,7 @@ export default function ESignPage({ signers, groups = [], settings, onSettingsSa
   const items: OverlayItem[] = [];
   if (pdf && signature) {
     const aspect = signature.height / signature.width;
-    items.push({ id: 'sig', page: stampPage, label: 'Tanda tangan', src: signature.dataUrl, aspect, ...sigPos, minW: SIG_MIN, maxW: SIG_MAX });
+    for (const pg of sigPageList) items.push({ id: `sig@${pg}`, page: pg, label: 'Tanda tangan', src: signature.dataUrl, aspect, ...sigPos, minW: SIG_MIN, maxW: SIG_MAX });
     extras.forEach((ex, i) => items.push({ id: ex.id, page: ex.page, label: `Paraf ${i + 1}`, src: signature.dataUrl, aspect, x: ex.x, y: ex.y, w: ex.w, minW: SIG_MIN, maxW: SIG_MAX }));
   }
   if (pdf && qrPreview && isFinal) {
@@ -343,7 +367,7 @@ export default function ESignPage({ signers, groups = [], settings, onSettingsSa
   }
 
   function onItemChange(id: string, patch: Partial<Pos>) {
-    if (id === 'sig') setSigPos((p) => ({ ...p, ...patch }));
+    if (id.startsWith('sig@')) setSigPos((p) => ({ ...p, ...patch })); // semua salinan tanda tangan bergerak bersama
     else if (id === 'qr') {
       snapped.current = false;
       if (patch.w !== undefined) { const nw = r2((patch.w * pageWpt) / CM); setQrWcm(nw); setQrHcm(r2(nw * qrAspect)); }
@@ -387,7 +411,7 @@ export default function ESignPage({ signers, groups = [], settings, onSettingsSa
         signers: docSteps.length > 1 ? docSteps.map((st) => ({ name: st.signer_name, position: st.signer_position || '' })) : undefined,
       };
       const qr = isFinal ? await renderQrBlock(info, qrAspect) : null;
-      const placement = { page: stampPage, sig: sigPos, qr: qr ? { x: qrPos.x, y: qrPos.y, w: qrW } : null, qrAllPages: qrAllPages && Boolean(qr), qrAspect, extras: extras.map(({ page: pg, x, y, w }) => ({ page: pg, x, y, w })) };
+      const placement = { page: stampPage, sig: sigPos, sigPages: sigPageList, qr: qr ? { x: qrPos.x, y: qrPos.y, w: qrW } : null, qrAllPages: qrAllPages && Boolean(qr), qrAspect, extras: extras.map(({ page: pg, x, y, w }) => ({ page: pg, x, y, w })) };
       const out = await stampPdf(pdf.bytes, signature, qr, placement, info);
       setResult({ bytes: out.bytes, sha256: out.sha256, verificationId: id, verifyUrl: info.verifyUrl, signedAt, originalSha256: info.originalSha256, qrDataUrl: qr?.dataUrl ?? '', placement });
       setViewResult(true);
@@ -644,11 +668,24 @@ export default function ESignPage({ signers, groups = [], settings, onSettingsSa
 
         <Step n={3} title="Posisi & footer QR" done={Boolean(pdf && signature)}>
           <div className="stack">
-            <label className="field">Halaman tanda tangan
+            <label className="field">Halaman footer QR{sigScope === 'one' ? ' & tanda tangan' : ''}
               <select value={stampPage} disabled={!numPages} onChange={(e) => changeStampPage(Number(e.target.value))}>
                 {Array.from({ length: numPages || 1 }, (_, i) => <option key={i + 1} value={i + 1}>Halaman {i + 1}</option>)}
               </select>
             </label>
+            <label className="field">Tanda tangan dibubuhkan di
+              <select value={sigScope} disabled={!numPages} onChange={(e) => setSigScope(e.target.value as 'one' | 'all' | 'custom')}>
+                <option value="one">Satu halaman saja</option>
+                <option value="all">Semua halaman</option>
+                <option value="custom">Halaman tertentu…</option>
+              </select>
+            </label>
+            {sigScope === 'custom' && (
+              <label className="field">Nomor halaman
+                <input value={sigPagesText} inputMode="numeric" placeholder="Contoh: 1,3-5" onChange={(e) => setSigPagesText(e.target.value)} />
+              </label>
+            )}
+            {sigScope !== 'one' && <p className="muted small">Tanda tangan dibubuhkan di {sigPageList.length} halaman ({sigPageList.length > 12 ? `${sigPageList.slice(0, 12).join(', ')}, …` : sigPageList.join(', ')}) pada posisi yang sama. Menggeser atau mengubah ukurannya di satu halaman berlaku untuk semua.</p>}
             <label className="field">Ukuran tanda tangan
               <input type="range" min={SIG_MIN} max={SIG_MAX} step={0.01} value={sigPos.w} disabled={!signature} onChange={(e) => setSigPos((p) => ({ ...p, w: Number(e.target.value) }))} />
             </label>
@@ -666,9 +703,9 @@ export default function ESignPage({ signers, groups = [], settings, onSettingsSa
                 </div>
                 <div className="btn-row">
                   <button type="button" className="button ghost sm" disabled={!pdf} onClick={snapFooter}><AlignVerticalJustifyEnd size={14} />Rapatkan ke bawah</button>
-                  <button type="button" className="button ghost sm" disabled={!pdf} onClick={resetQrSize}><RotateCcw size={13} />Bawaan {QR_DEFAULT_W_CM} × {QR_DEFAULT_H_CM} cm</button>
+                  <button type="button" className="button ghost sm" disabled={!pdf} onClick={resetQrSize}><RotateCcw size={13} />Bawaan {QR_DEFAULT_W_CM} × {defH} cm</button>
                 </div>
-                <p className="muted small">Bawaan {QR_DEFAULT_W_CM} × {QR_DEFAULT_H_CM} cm di tengah bawah halaman (halaman ini {r2(pageWpt / CM)} cm lebar). Footer juga dapat diseret dan ditarik sudutnya. Bila QR sulit dipindai setelah dicetak, tambah tinggi footer (±2,5–3 cm).</p>
+                <p className="muted small">Bawaan {QR_DEFAULT_W_CM} × {defH} cm (tinggi diatur Super Admin) di tengah bawah halaman (halaman ini {r2(pageWpt / CM)} cm lebar). Footer juga dapat diseret dan ditarik sudutnya. Bila QR sulit dipindai setelah dicetak, tambah tinggi footer (±2,5–3 cm).</p>
                 <label className="check"><input type="checkbox" checked={qrAllPages} onChange={(e) => setQrAllPages(e.target.checked)} />Pasang footer QR di semua halaman</label>
                 <label className="field">Teks footer (dapat diubah)
                   <textarea className="footer-text" rows={5} value={footerText} maxLength={600} onChange={(e) => { footerTouched.current = true; setFooterText(e.target.value); }} />
@@ -705,9 +742,9 @@ export default function ESignPage({ signers, groups = [], settings, onSettingsSa
             {!sourceDoc && isAdmin && <button type="button" className="button ghost sm" onClick={fillAutoNumber}>Isi nomor otomatis</button>}
             <label className="field">Perihal<input value={docTitle} readOnly={lockMeta} onChange={(e) => setDocTitle(e.target.value)} placeholder="Surat Undangan Rapat" /></label>
             {groups.length > 0 && isAdmin && (
-              <label className="field">Instansi / lembaga
+              <label className="field">Lembaga
                 <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-                  <option value="">Tanpa kelompok</option>
+                  <option value="">Tanpa lembaga</option>
                   {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </select>
               </label>
@@ -747,11 +784,12 @@ export default function ESignPage({ signers, groups = [], settings, onSettingsSa
               <dt><QrCode size={12} />Tautan QR</dt><dd className="break small">{result.verifyUrl}</dd>
             </dl>
             <div className="btn-row">
-              <button type="button" className="button primary" onClick={download}><Download size={16} />Unduh PDF</button>
+              <button type="button" className="button primary" onClick={download} disabled={ccHeld} title={ccHeld ? 'Menunggu ACC tembusan' : undefined}><Download size={16} />Unduh PDF</button>
               <button type="button" className="button dark" onClick={archive} disabled={!canArchive || saveState !== 'idle'}>
                 {saveState === 'saved' ? <CheckCircle2 size={16} /> : <Save size={16} />}{saveState === 'saving' ? 'Menyimpan…' : saveState === 'saved' ? 'Tersimpan' : 'Simpan ke arsip'}
               </button>
             </div>
+            {ccHeld && <p className="notice">Dokumen ini memiliki tembusan, jadi belum dapat diunduh. Simpan ke arsip; tembusan meng-ACC di menu Tembusan, lalu dokumen dapat diunduh dari Manajemen Dokumen.</p>}
             {saveState !== 'saved' && !canArchive && <p className="notice">Dokumen baru dapat diverifikasi setelah dokumen diarsipkan. {archiveBlockReason}</p>}
             {saveMsg && <p className={saveState === 'saved' ? 'ok' : 'error'}>{saveMsg}</p>}
           </section>

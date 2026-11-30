@@ -5,6 +5,21 @@ import { ChevronLeft, ChevronRight, Move } from 'lucide-react';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
+/**
+ * Font PDF yang tidak ditanam (Arial, Times, Calibri, dst.) sebelumnya diganti dengan font bawaan perangkat, sehingga
+ * tampilan di PC dan HP berbeda. Sekarang font pengganti dibundel (public/pdfjs, disalin oleh scripts/copy-pdfjs-assets.mjs)
+ * dan font sistem dimatikan, jadi hasil render sama di semua perangkat.
+ */
+const PDFJS_BASE = `${import.meta.env.BASE_URL}pdfjs/`;
+const PDFJS_ASSETS = {
+  standardFontDataUrl: `${PDFJS_BASE}standard_fonts/`,
+  cMapUrl: `${PDFJS_BASE}cmaps/`,
+  cMapPacked: true,
+  iccUrl: `${PDFJS_BASE}iccs/`,
+  wasmUrl: `${PDFJS_BASE}wasm/`,
+  useSystemFonts: false,
+};
+
 export type OverlayItem = {
   id: string;
   /** halaman tempat item tampil */
@@ -65,7 +80,7 @@ export default function PdfViewer({ data, page, onPageChange, onLoaded, onAspect
     if (!data) { setDoc(null); setNumPages(0); return; }
     let cancelled = false;
     setLoading(true);
-    const task = pdfjs.getDocument({ data: data.slice() });
+    const task = pdfjs.getDocument({ data: data.slice(), ...PDFJS_ASSETS });
     task.promise.then(
       (d) => {
         if (cancelled) return;

@@ -209,3 +209,18 @@ Halaman Verifikasi kini memakai fungsi `verify_document`, sehingga tabel dokumen
 - **Ekspor Excel/CSV** untuk dokumen, pengurus, surat masuk, dan riwayat aktivitas; **unduh banyak PDF sebagai ZIP** (centang dokumen).
 - **Footer QR:** bawaan 17 × 2 cm di tengah bawah halaman; lebar dan tinggi dapat diatur dalam cm. Teks footer dapat disimpan sebagai **default tim** (admin/sekretaris).
 - **Dashboard:** grafik surat per bulan dan daftar dokumen yang menunggu terlalu lama. perbaikan tampilan ponsel.
+
+## Pembaruan v4
+
+**Wajib dijalankan (sekali, aman diulang, tidak mengubah data lama):** `supabase/update-v4.sql` di Supabase SQL Editor, setelah `workflow-setup.sql` dan `instansi-setup.sql`. Bila salah satu file lama dijalankan ulang, jalankan `update-v4.sql` lagi.
+
+Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`. Skrip `scripts/copy-pdfjs-assets.mjs` berjalan otomatis (prebuild/predev) dan menyalin font standar pdf.js ke `public/pdfjs`.
+
+- **Bug font PC vs HP**: (1) font pengganti pdf.js kini dibundel dan font perangkat dimatikan, sehingga pratinjau identik di semua perangkat; (2) teks footer QR kini teks vektor Helvetica dan QR berupa kotak vektor, bukan gambar kanvas yang bergantung font perangkat. PDF yang fontnya tidak ditanam oleh pembuatnya tetap ditampilkan pembaca PDF dengan font penggantinya sendiri; itu sifat file PDF, bukan aplikasi.
+- **Tanda tangan multi-halaman**: di Penandatanganan pilih "Satu halaman", "Semua halaman", atau "Halaman tertentu" (mis. `1,3-5`).
+- **Nomor surat**: Super Admin dapat mengubahnya di Detail dokumen (juga dokumen terverifikasi), wajib alasan, tercatat di Riwayat Aktivitas. Nomor yang sudah tercetak di PDF tidak berubah.
+- **Tembusan**: daftar tembusan dikelola Super Admin (Pengaturan). Dokumen yang sudah ditandatangani dengan tembusan belum ACC terkunci (tidak bisa diunduh di Manajemen Dokumen, ZIP, maupun halaman verifikasi publik) sampai semua tembusan meng-ACC di menu Tembusan. Dokumen lama tidak terkunci.
+- **WhatsApp tembusan**: templat pesan dan kode negara diatur Super Admin; tombol WhatsApp di Detail dokumen membuka pesan siap kirim.
+- **Lembaga**: daftar lembaga dikelola Super Admin (tambah/ubah/hapus bebas); label "Instansi/kelompok" diganti "Lembaga".
+- **Tinggi footer bawaan**: diatur Super Admin (Pengaturan).
+- **Jenis surat**: 20 jenis (kode 01–20), singkatan ikut token `{singkatan}`.

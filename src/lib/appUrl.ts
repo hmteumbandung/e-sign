@@ -9,17 +9,19 @@ export const signLink = (docId: string) => `${appBaseUrl()}#/penandatanganan?doc
 export const verifyLink = (verificationId: string) => `${appBaseUrl()}#/verifikasi?id=${encodeURIComponent(verificationId)}`;
 
 /** Normalisasi nomor telepon Indonesia ke format internasional tanpa "+" untuk wa.me. */
-export function waNumber(phone?: string | null) {
+export function waNumber(phone?: string | null, country = '62') {
+  const cc = (country || '62').replace(/[^0-9]/g, '') || '62';
   const d = (phone || '').replace(/[^0-9]/g, '');
   if (!d) return '';
-  if (d.startsWith('62')) return d;
-  if (d.startsWith('0')) return '62' + d.slice(1);
-  if (d.startsWith('8')) return '62' + d;
+  if (d.startsWith(cc)) return d;
+  if (d.startsWith('00')) return d.slice(2);
+  if (d.startsWith('0')) return cc + d.slice(1);
+  if (cc === '62' && d.startsWith('8')) return cc + d;
   return d;
 }
 
-export function waLink(phone: string | null | undefined, text: string) {
-  const n = waNumber(phone);
+export function waLink(phone: string | null | undefined, text: string, country = '62') {
+  const n = waNumber(phone, country);
   return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
 }
 
@@ -29,6 +31,22 @@ export function mailLink(to: string | null | undefined, subject: string, body: s
 
 export function signRequestText(opts: { name?: string | null; number: string; title: string; url: string }) {
   return `Yth. ${opts.name || 'Bapak/Ibu'},\n\nMohon tanda tangan elektronik untuk dokumen:\n${opts.number} - ${opts.title}\n\nBuka tautan berikut (login terlebih dahulu):\n${opts.url}\n\nTerima kasih.\nSIGNATURE HUB HMTE UMBandung`;
+}
+
+export const tembusanLink = (docId?: string) => `${appBaseUrl()}#/tembusan${docId ? `?doc=${encodeURIComponent(docId)}` : ''}`;
+
+export const DEFAULT_CC_TEMPLATE =
+  'Yth. {nama},\n\nDokumen berikut telah ditandatangani secara elektronik dan menunggu ACC Anda sebagai tembusan:\n{nomor} - {perihal}\nLembaga: {lembaga}\n\nBuka tautan berikut (login terlebih dahulu) untuk melihat dan meng-ACC:\n{tautan}\n\nDokumen baru dapat diunduh setelah seluruh tembusan meng-ACC.\n\nTerima kasih.\nSIGNATURE HUB HMTE UMBandung';
+
+/** Mengisi templat pesan WhatsApp tembusan. Placeholder: {nama} {nomor} {perihal} {lembaga} {tautan} */
+export function ccMessage(template: string | undefined, v: { name?: string | null; number: string; title: string; group?: string | null; url: string }) {
+  const t = template && template.trim() ? template : DEFAULT_CC_TEMPLATE;
+  return t
+    .replace(/\{nama\}/gi, v.name || 'Bapak/Ibu')
+    .replace(/\{nomor\}/gi, v.number)
+    .replace(/\{perihal\}/gi, v.title)
+    .replace(/\{lembaga\}/gi, v.group || '-')
+    .replace(/\{tautan\}/gi, v.url);
 }
 
 export const CM = 28.3465; // poin PDF per sentimeter

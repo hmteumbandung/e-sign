@@ -1,6 +1,6 @@
 import type { DocGroup } from '../types';
 
-/** 6 instansi/lembaga bawaan. Urutan di sini = urutan tampil di Manajemen Dokumen. */
+/** Contoh lembaga awal (hanya untuk tombol "Isi lembaga contoh" milik Super Admin saat daftar masih kosong). Daftar lembaga sebenarnya diatur Super Admin. */
 export const INSTANSI = [
   { name: 'Himpunan Mahasiswa Teknik Elektro', code: 'HMTE', color: '#2563EB' },
   { name: 'Badan Pengurus Harian', code: 'BPH', color: '#14213D' },
@@ -13,10 +13,7 @@ export const INSTANSI = [
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 const order = new Map<string, number>(INSTANSI.map((i, n) => [norm(i.name), n]));
 
-/** true bila kelompok ini salah satu dari 6 instansi bawaan */
-export const isInstansi = (g: Pick<DocGroup, 'name'>) => order.has(norm(g.name));
-
-/** Urutkan: 6 instansi dulu (sesuai urutan resmi), kelompok lain sesudahnya menurut abjad. */
+/** Urutkan: lembaga contoh awal mengikuti urutan resmi, lainnya menurut abjad. */
 export function sortGroups(list: DocGroup[]): DocGroup[] {
   return [...list].sort((a, b) => {
     const ia = order.get(norm(a.name)), ib = order.get(norm(b.name));
@@ -27,10 +24,7 @@ export function sortGroups(list: DocGroup[]): DocGroup[] {
   });
 }
 
-/** Instansi bawaan yang belum ada di database. */
-export const missingInstansi = (groups: DocGroup[]) => INSTANSI.filter((i) => !groups.some((g) => norm(g.name) === norm(i.name)));
-
-/** 10 jenis surat; berlaku untuk setiap instansi. Kode (01-10) dipakai token {jenis} pada nomor surat. */
+/** 20 jenis surat; berlaku untuk setiap lembaga. Kode (01-20) dipakai token {jenis} pada nomor surat. */
 export const JENIS_SURAT = [
   { code: '01', abbr: 'SK', name: 'Surat Ketetapan' },
   { code: '02', abbr: 'Skep', name: 'Surat Keputusan' },
@@ -42,6 +36,16 @@ export const JENIS_SURAT = [
   { code: '08', abbr: 'Spm', name: 'Surat Permohonan' },
   { code: '09', abbr: 'SP', name: 'Surat Peringatan' },
   { code: '10', abbr: 'SPem', name: 'Surat Pemberitahuan' },
+  { code: '11', abbr: 'SPp', name: 'Surat Peminjaman' },
+  { code: '12', abbr: 'SPn', name: 'Surat Pernyataan' },
+  { code: '13', abbr: 'Sket', name: 'Surat Keterangan' },
+  { code: '14', abbr: 'SPg', name: 'Surat Pemanggilan' },
+  { code: '15', abbr: 'SB', name: 'Surat Balasan' },
+  { code: '16', abbr: 'SRT', name: 'Sertifikat' },
+  { code: '17', abbr: 'Pro', name: 'Proposal' },
+  { code: '18', abbr: 'LPJ', name: 'Laporan Pertanggungjawaban' },
+  { code: '19', abbr: 'BA', name: 'Berita Acara' },
+  { code: '20', abbr: 'Not', name: 'Notulensi' },
 ] as const;
 
 export const jenisOf = (code?: string | null) => JENIS_SURAT.find((j) => j.code === code);

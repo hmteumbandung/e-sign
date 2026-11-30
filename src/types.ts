@@ -78,8 +78,40 @@ export type AppSettings = {
   number_reset: 'month' | 'year' | 'never';
   number_pad: string;
   reminder_days: number;
+  /** tinggi footer QR bawaan (cm); diatur Super Admin */
+  footer_height_cm: number;
+  /** kode negara nomor WhatsApp tembusan (bawaan 62) */
+  wa_country_code: string;
+  /** templat pesan WhatsApp ke tembusan; kosong = templat bawaan */
+  wa_cc_template: string;
 };
-export const DEFAULT_SETTINGS: AppSettings = { footer_text: '', number_format: '{no}/HMTE/{bulan_romawi}/{tahun}', number_reset: 'month', number_pad: '3', reminder_days: 3 };
+export const DEFAULT_SETTINGS: AppSettings = { footer_text: '', number_format: '{no}/HMTE/{bulan_romawi}/{tahun}', number_reset: 'month', number_pad: '3', reminder_days: 3, footer_height_cm: 2, wa_country_code: '62', wa_cc_template: '' };
+
+/** Daftar tembusan (master) yang dikelola Super Admin. */
+export type CcRecipient = {
+  id: string;
+  name: string;
+  position: string | null;
+  phone: string | null;
+  user_id: string | null;
+  is_default: boolean;
+  active: boolean;
+};
+
+/** Tembusan pada satu dokumen. Dokumen terverifikasi terkunci (tidak dapat diunduh) selama masih ada yang 'pending'. */
+export type DocCc = {
+  id: string;
+  document_id: string;
+  recipient_id: string | null;
+  name: string;
+  position: string | null;
+  phone: string | null;
+  user_id: string | null;
+  status: 'pending' | 'approved';
+  approved_at: string | null;
+  approved_by: string | null;
+  note: string | null;
+};
 
 export const ROLE_LABEL: Record<Role, string> = {
   super_admin: 'Super Admin',

@@ -23,7 +23,7 @@ where not exists (
 -- * Surat lama tidak dipindahkan otomatis; pindahkan lewat dropdown "Kelompok" atau centang beberapa surat.
 
 ------------------------------------------------------------------
--- Jenis surat (10 jenis, berlaku untuk tiap instansi)
+-- Jenis surat (20 jenis, berlaku untuk tiap lembaga; 11-20 ada di update-v4.sql)
 --   01 Surat Ketetapan (SK)      06 Surat Mandat (SM)
 --   02 Surat Keputusan (Skep)    07 Surat Izin (SI)
 --   03 Surat Rekomendasi (SR)    08 Surat Permohonan (Spm)
@@ -36,7 +36,7 @@ where not exists (
 alter table public.documents add column if not exists letter_type text;
 alter table public.documents drop constraint if exists documents_letter_type_check;
 alter table public.documents add constraint documents_letter_type_check
-  check (letter_type is null or letter_type in ('01','02','03','04','05','06','07','08','09','10'));
+  check (letter_type is null or letter_type in ('01','02','03','04','05','06','07','08','09','10','11','12','13','14','15','16','17','18','19','20'));
 create index if not exists documents_letter_type_idx on public.documents(letter_type);
 
 -- Ganti fungsi penomoran lama (tanpa jenis) dengan versi yang mengenal jenis surat
@@ -65,7 +65,9 @@ begin
   f := coalesce(nullif(g.number_format, ''), public._setting('number_format', '{no}/HMTE/{bulan_romawi}/{tahun}'));
   pad := coalesce(nullif(public._setting('number_pad', '3'), '')::int, 3);
   abbr := case p_type when '01' then 'SK' when '02' then 'Skep' when '03' then 'SR' when '04' then 'SU' when '05' then 'ST'
-                      when '06' then 'SM' when '07' then 'SI' when '08' then 'Spm' when '09' then 'SP' when '10' then 'SPem' else '' end;
+                      when '06' then 'SM' when '07' then 'SI' when '08' then 'Spm' when '09' then 'SP' when '10' then 'SPem'
+                      when '11' then 'SPp' when '12' then 'SPn' when '13' then 'Sket' when '14' then 'SPg' when '15' then 'SB'
+                      when '16' then 'SRT' when '17' then 'Pro' when '18' then 'LPJ' when '19' then 'BA' when '20' then 'Not' else '' end;
   f := replace(f, '{no}', lpad(p_no::text, pad, '0'));
   f := replace(f, '{bulan_romawi}', roman[extract(month from p_date)::int]);
   f := replace(f, '{bulan}', to_char(p_date, 'MM'));

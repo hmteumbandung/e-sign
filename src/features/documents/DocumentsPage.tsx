@@ -61,6 +61,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   const [bulkGroup, setBulkGroup] = useState('');
   const [bulkMsg, setBulkMsg] = useState('');
   const [zipBusy, setZipBusy] = useState('');
+  const [onlyVerified, setOnlyVerified] = useState(true);
   const [purging, setPurging] = useState<Doc | null>(null);
   const [view, setView] = useState<'grouped' | 'list'>('grouped');
   const [bulkType, setBulkType] = useState('');
@@ -226,6 +227,68 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   const exportXlsx = () => downloadXlsx(`dokumen-${stamp()}.xlsx`, [{ name: 'Dokumen', rows: exportRows(exportList) }]);
   const exportCsv = () => downloadCsv(`dokumen-${stamp()}.csv`, exportRows(exportList));
 
+  /**
+   * Unduh semua dokumen (sesuai filter/pencarian yang sedang aktif) sebagai satu ZIP dengan folder:
+   *   <Lembaga>/<kode - Jenis surat>/<nomor surat>.pdf   (+ daftar-dokumen.csv)
+   * Dokumen yang masih terkunci menunggu ACC tembusan dilewati.
+   */
+  async function downloadAllZip() {
+    if (!supabase || zipBusy) return;
+    const safe = (t: string, max = 80) => t.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').replace(/^[.\s-]+|[.\s]+$/g, '').slice(0, max) || 'tanpa-nama';
+    const pool = visible.filter((d) => d.file_path && (!onlyVerified || d.status === 'verified'));
+    const list = pool.filter((d) => !isLocked(d));
+    const locked = pool.length - list.length;
+    if (!list.length) { setBulkMsg(pool.length ? 'Semua dokumen yang dipilih masih menunggu ACC tembusan.' : 'Tidak ada dokumen ber-PDF yang cocok dengan filter saat ini.'); return; }
+    if (list.length > 300) { setBulkMsg(`Maksimal 300 PDF sekali unduh (ada ${list.length}). Persempit dengan filter lembaga, jenis, atau tanggal.`); return; }
+    setBulkMsg('');
+    const used = new Set<string>();
+    const entries: { name: string; data: Uint8Array }[] = [];
+    const failed: string[] = [];
+    const idx: string[][] = [['Lembaga', 'Jenis surat', 'Nomor surat', 'Perihal', 'Status', 'Tanggal surat', 'Berkas di ZIP']];
+    const folderOf = (d: Doc) => {
+      const g = groups.find((x) => x.id === d.group_id);
+      const j = jenisOf(d.letter_type);
+      return `${safe(g?.name || 'Tanpa Lembaga')}/${safe(j ? `${j.code} - ${j.name}` : 'Tanpa Jenis Surat')}`;
+    };
+    const paths = list.map((d) => {
+      const base = `${folderOf(d)}/${safe(d.document_number || d.id, 100)}`;
+      let path = `${base}.pdf`, n = 2;
+      while (used.has(path.toLowerCase())) path = `${base} (${n++}).pdf`;
+      used.add(path.toLowerCase());
+      return path;
+    });
+    const results: (Uint8Array | null)[] = new Array(list.length).fill(null);
+    let next = 0, done = 0;
+    setZipBusy(`Mengunduh 0/${list.length}…`);
+    const worker = async () => {
+      while (next < list.length) {
+        const i = next++;
+        const r = await supabase!.storage.from('documents').download(list[i].file_path!);
+        if (r.error) failed.push(`${list[i].document_number}: ${r.error.message}`);
+        else results[i] = new Uint8Array(await r.data.arrayBuffer());
+        setZipBusy(`Mengunduh ${++done}/${list.length}…`);
+      }
+    };
+    try {
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      list.forEach((d, i) => {
+        const data = results[i];
+        if (!data) return;
+        entries.push({ name: paths[i], data });
+        const g = groups.find((x) => x.id === d.group_id);
+        idx.push([g?.name || 'Tanpa Lembaga', jenisLabel(d.letter_type) || 'Tanpa jenis surat', d.document_number, d.title, statusLabel[d.status] || d.status, docDate(d), paths[i]]);
+      });
+      if (!entries.length) throw new Error(failed[0] || 'Tidak ada file yang berhasil diunduh.');
+      const csv = '\ufeff' + idx.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      entries.push({ name: 'daftar-dokumen.csv', data: new TextEncoder().encode(csv) });
+      downloadZip(`dokumen-per-lembaga-${stamp()}.zip`, entries);
+      const notes = [`${entries.length - 1} PDF diunduh.`];
+      if (locked) notes.push(`${locked} dilewati (menunggu ACC tembusan).`);
+      if (failed.length) notes.push(`${failed.length} gagal: ${failed.slice(0, 2).join('; ')}${failed.length > 2 ? '…' : ''}`);
+      setBulkMsg(notes.join(' '));
+    } catch (e: any) { setBulkMsg(e?.message || 'Gagal mengunduh.'); } finally { setZipBusy(''); }
+  }
+
   async function downloadZipSelected() {
     if (!supabase) return;
     const withFile = selectedVisible.filter((d) => d.file_path);
@@ -366,6 +429,8 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
             <span className="badge">{filtersOn ? `${visible.length} dari ${docs.length}` : `${docs.length}`} dokumen</span>
             <button type="button" className="button ghost sm" onClick={exportXlsx} disabled={!exportList.length}><FileSpreadsheet size={14} />Excel</button>
             <button type="button" className="button ghost sm" onClick={exportCsv} disabled={!exportList.length}><FileText size={14} />CSV</button>
+            <label className="check small" title="Hanya dokumen berstatus Terverifikasi"><input type="checkbox" checked={onlyVerified} onChange={(e) => setOnlyVerified(e.target.checked)} />Hanya terverifikasi</label>
+            <button type="button" className="button ghost sm" onClick={downloadAllZip} disabled={Boolean(zipBusy)} title="ZIP berisi folder per lembaga dan jenis surat (mengikuti filter yang aktif)"><Archive size={14} />{zipBusy || 'Unduh semua (ZIP)'}</button>
             {isSuperAdmin && groupsReady && <button type="button" className="button ghost sm" onClick={() => setManageGroups((v) => !v)}><FolderCog size={14} />Kelola lembaga</button>}
           </div>
         </div>

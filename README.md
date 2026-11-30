@@ -224,3 +224,7 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 - **Lembaga**: daftar lembaga dikelola Super Admin (tambah/ubah/hapus bebas); label "Instansi/kelompok" diganti "Lembaga".
 - **Tinggi footer bawaan**: diatur Super Admin (Pengaturan).
 - **Jenis surat**: 20 jenis (kode 01–20), singkatan ikut token `{singkatan}`.
+
+### Pembaruan v4.1
+- Perbaikan: menu biru (sidebar) kini bisa di-scroll bila menunya panjang / layar pendek.
+- Fitur: tombol **Unduh semua (ZIP)** di Manajemen dokumen. Isi ZIP berfolder `Lembaga/Kode - Jenis surat/Nomor surat.pdf` plus `daftar-dokumen.csv`. Mengikuti filter yang aktif, opsional hanya yang terverifikasi, melewati dokumen yang masih menunggu ACC tembusan (maks. 300 PDF per unduhan).

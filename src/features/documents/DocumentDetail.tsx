@@ -88,6 +88,8 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
   const ccDone = ccs.filter((c) => c.status === 'approved').length;
   const groupName = groups.find((g) => g.id === doc.group_id)?.name;
   const canEditCc = canManage && doc.status !== 'revoked' && (doc.status !== 'verified' || isAdmin);
+  /** nomor terbaru dari daftar tembusan (salinan di dokumen bisa kosong bila nomor baru diisi belakangan) */
+  const ccPhone = (c: DocCc) => ccRecipients.find((r) => r.id === c.recipient_id)?.phone || c.phone;
   const ccText = (c: DocCc) => ccMessage(settings?.wa_cc_template, { name: c.name, number: doc.document_number, title: doc.title, group: groupName, url: tembusanLink(doc.id) });
   const friendlyDb = (m: string) => (/function|schema cache|relation/i.test(m) ? 'Fitur belum aktif di database. Jalankan supabase/update-v4.sql.' : m);
 
@@ -180,11 +182,11 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
                 {ccs.map((c) => (
                   <div key={c.id} className="share-row">
                     <span>{c.name}{c.position ? <small className="muted"> — {c.position}</small> : null}
-                      {c.status === 'approved' ? <small className="ok"> · <CheckCircle2 size={11} /> ACC {fmtDT(c.approved_at)}</small> : <small className="muted"> · menunggu ACC{c.phone ? '' : ' · nomor HP belum diisi'}</small>}
+                      {c.status === 'approved' ? <small className="ok"> · <CheckCircle2 size={11} /> ACC {fmtDT(c.approved_at)}</small> : <small className="muted"> · menunggu ACC{ccPhone(c) ? '' : ' · nomor HP belum diisi'}</small>}
                     </span>
                     {c.status !== 'approved' && doc.status === 'verified' && (
                       <span className="row-actions">
-                        {c.phone && <a className="button ghost sm" href={waLink(c.phone, ccText(c), settings?.wa_country_code)} target="_blank" rel="noopener noreferrer"><MessageCircle size={13} />WhatsApp</a>}
+                        {ccPhone(c) && <a className="button ghost sm" href={waLink(ccPhone(c), ccText(c), settings?.wa_country_code)} target="_blank" rel="noopener noreferrer"><MessageCircle size={13} />WhatsApp</a>}
                         {isAdmin && <button type="button" className="button ghost sm" onClick={() => setApproving(c)}>ACC atas nama</button>}
                       </span>
                     )}

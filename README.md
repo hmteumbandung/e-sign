@@ -244,3 +244,6 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 ### Pembaruan v6
 - **Jalankan `supabase/update-v6.sql`** (sekali, aman diulang).
 - Pesan WhatsApp sekretaris/admin ke penandatangan: templat diatur Super Admin (Pengaturan → WhatsApp), catatan tambahan per dokumen, validasi nomor, Salin pesan, penanda "terkirim", dan tombol Ingatkan di Dashboard memakai templat yang sama.
+
+### Pembaruan v6.1
+- QR footer disederhanakan: kini berisi tautan pendek `…/#/v/KODE10` (46 karakter, ±29×29 kotak, sebelumnya ±37×37) dengan koreksi galat L, dan blok QR sedikit diperbesar, sehingga lebih mudah dipindai kamera HP. QR lama (tautan UUID) tetap berlaku.

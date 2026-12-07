@@ -41,13 +41,16 @@ export async function sha256Hex(data: ArrayBuffer | Uint8Array): Promise<string>
   return [...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-/** URL halaman verifikasi yang dikodekan ke dalam QR. VITE_PUBLIC_URL (opsional) menimpa origin saat ini. */
+/**
+ * URL pendek halaman verifikasi yang dikodekan ke dalam QR (…/#/v/KODE10). Sengaja pendek agar QR sederhana (sedikit kotak)
+ * dan mudah dipindai kamera HP. Tautan UUID lama tetap berlaku. VITE_PUBLIC_URL (opsional) menimpa origin saat ini.
+ */
 export function buildVerifyUrl(verificationId: string) {
   const configured = (import.meta.env.VITE_PUBLIC_URL as string | undefined)?.trim();
   const base = configured
     ? configured.replace(/\/+$/, '') + '/'
     : `${window.location.origin}${import.meta.env.BASE_URL}`;
-  return `${base}#/verifikasi?id=${encodeURIComponent(verificationId)}`;
+  return `${base}#/v/${shortCode(verificationId)}`;
 }
 
 export function formatSignedAt(d: Date) {
@@ -135,10 +138,10 @@ export async function layoutFooter(info: StampInfo, aspect: number = QR_BLOCK_AS
   const W = BLOCK_W, H = Math.max(110, Math.round(BLOCK_W * aspect));
   const codeFont = Math.max(16, Math.min(30, Math.round(H * 0.14)));
   const codeH = codeFont + 10;
-  const qrSize = Math.max(60, Math.min(H - codeH - 8, Math.round(W * 0.28)));
+  const qrSize = Math.max(60, Math.min(H - codeH - 8, Math.round(W * 0.3)));
   const qrX = 10, qrY = 4;
 
-  const qr = (QRCode as any).create(info.verifyUrl, { errorCorrectionLevel: 'M' });
+  const qr = (QRCode as any).create(info.verifyUrl, { errorCorrectionLevel: 'L' });
   const n: number = qr.modules.size;
   const cells = new Uint8Array(n * n);
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) cells[r * n + c] = qr.modules.get(r, c) ? 1 : 0;

@@ -1,14 +1,15 @@
 import { JENIS_SURAT } from '../../lib/instansi';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlignVerticalJustifyEnd, Ban, CheckCircle2, Copy, Download, FileUp, Hash, Image as ImageIcon, PenLine, QrCode, RotateCcw, Save, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import { AlignVerticalJustifyEnd, Ban, CheckCircle2, Copy, Download, FileUp, Hash, Image as ImageIcon, MessageCircle, PenLine, QrCode, RotateCcw, Save, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { isConfigured, supabase } from '../../lib/supabase';
 import PdfViewer, { type OverlayItem } from './PdfViewer';
 import SignaturePad from './SignaturePad';
 import { processPngBytes, processUploadedPng, type SignatureAsset } from './signatureImage';
 import { DEFAULT_FOOTER_TEXT, QR_DEFAULT_H_CM, QR_DEFAULT_W_CM, buildVerifyUrl, formatSignedAt, renderQrBlock, sha256Hex, shortCode, stampPdf } from './pdfStamp';
 import ConfirmDialog from '../../components/ConfirmDialog';
-import { CM } from '../../lib/appUrl';
+import CcWhatsApp from '../../components/CcWhatsApp';
+import { CM, ccMessage, tembusanLink, waLink, waValid } from '../../lib/appUrl';
 import type { AppSettings, CcRecipient, DocCc, DocGroup, DocSigner } from '../../types';
 
 type Signer = { id: string; full_name: string; position: string; signature_path: string | null; user_id?: string | null; status?: string };
@@ -109,6 +110,8 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   const [docTitle, setDocTitle] = useState('');
 
   const [result, setResult] = useState<Result | null>(null);
+  /** tembusan yang perlu diberi tahu lewat WhatsApp setelah dokumen selesai diarsipkan */
+  const [ccNotify, setCcNotify] = useState<{ docId: string; number: string; title: string; group: string; items: DocCc[] } | null>(null);
   const [viewResult, setViewResult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -460,6 +463,10 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
     if (result.bytes.length > 10 * 1024 * 1024) { setSaveMsg('Ukuran PDF melebihi batas arsip 10 MB. Unduh file secara lokal.'); return; }
     setSaveState('saving');
     setSaveMsg('');
+    setCcNotify(null);
+    // Buka tab kosong SEKARANG (dalam klik pengguna) agar tidak diblokir peramban; diarahkan ke WhatsApp tembusan setelah tersimpan.
+    let waTab: Window | null = null;
+    if (ccHeld) { try { waTab = window.open('about:blank', '_blank'); if (waTab) waTab.document.title = 'Membuka WhatsApp…'; } catch { waTab = null; } }
     const stepNo = activeStep?.step ?? 1;
     const path = sourceDoc ? `${result.verificationId}-s${stepNo}-${Date.now()}-signed.pdf` : `${result.verificationId}-signed.pdf`;
     let uploaded = false;
@@ -469,6 +476,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
       uploaded = true;
       let completed = true;
       let warn = '';
+      let savedId = sourceDoc?.id || '';
       if (sourceDoc && activeStep) {
         if (isAdmin) { // admin boleh merapikan metadata selama dokumen masih pending
           const patch: Record<string, unknown> = {};
@@ -503,6 +511,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
           signer_user_id: owner?.user_id ?? null, ...(groups.length && groupId ? { group_id: groupId } : {}), ...(letterType ? { letter_type: letterType } : {}),
         }).select('id').single();
         if (ins.error) throw ins.error;
+        savedId = ins.data.id;
         const sg = await supabase.from('document_signers').insert({
           document_id: ins.data.id, step: 1, owner_id: owner?.id ?? null, user_id: owner?.user_id ?? null, signer_name: signerName.trim(),
           signer_position: signerPosition.trim() || null, status: 'signed', signed_at: result.signedAt.toISOString(), file_path: path, sha256: result.sha256,
@@ -512,9 +521,29 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
       setSaveState('saved');
       setSaveMsg((completed ? 'Dokumen diarsipkan. QR pada dokumen sekarang dapat diverifikasi.' : 'Tanda tangan Anda tersimpan. Dokumen menunggu penandatangan berikutnya; QR dipasang oleh penandatangan terakhir.') + warn);
       reload();
+      // Setelah dokumen final: langsung arahkan ke WhatsApp tembusan
+      let opened = false;
+      if (completed && savedId) {
+        const cr = await supabase.from('document_cc').select('*').eq('document_id', savedId);
+        const pend = ((cr.data || []) as DocCc[]).filter((c) => c.status !== 'approved');
+        if (pend.length) {
+          const gname = groups.find((g) => g.id === (sourceDoc?.group_id ?? (groupId || null)))?.name || '';
+          const number = (docNumber.trim() || sourceDoc?.document_number || '');
+          setCcNotify({ docId: savedId, number, title: docTitle.trim(), group: gname, items: pend });
+          const phoneOf = (c: DocCc) => ccRecipients.find((r) => r.id === c.recipient_id)?.phone || c.phone;
+          const first = pend.find((c) => waValid(phoneOf(c), settings?.wa_country_code));
+          if (first && waTab) {
+            waTab.location.href = waLink(phoneOf(first), ccMessage(settings?.wa_cc_template, { name: first.name, number, title: docTitle.trim(), group: gname, url: tembusanLink(savedId) }), settings?.wa_country_code);
+            opened = true;
+            supabase.rpc('mark_document_cc_sent', { p_cc: first.id }).then(() => reload());
+          }
+        }
+      }
+      if (waTab && !opened) { try { waTab.close(); } catch { /* abaikan */ } }
       if (source === 'archive') refreshPending();
       if (docParam) setParams({}, { replace: true });
     } catch (e: any) {
+      try { waTab?.close(); } catch { /* abaikan */ }
       if (uploaded) await supabase.storage.from('documents').remove([path]); // dapat gagal bila tanpa izin hapus; tidak masalah
       setSaveState('idle');
       const m = String(e?.message || 'Gagal menyimpan dokumen.');
@@ -792,6 +821,19 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
             {ccHeld && <p className="notice">Dokumen ini memiliki tembusan, jadi belum dapat diunduh. Simpan ke arsip; tembusan meng-ACC di menu Tembusan, lalu dokumen dapat diunduh dari Manajemen Dokumen.</p>}
             {saveState !== 'saved' && !canArchive && <p className="notice">Dokumen baru dapat diverifikasi setelah dokumen diarsipkan. {archiveBlockReason}</p>}
             {saveMsg && <p className={saveState === 'saved' ? 'ok' : 'error'}>{saveMsg}</p>}
+            {saveState === 'saved' && ccNotify && (
+              <div className="cc-notify" role="region" aria-label="Kirim WhatsApp ke tembusan">
+                <h4><MessageCircle size={16} />Beri tahu tembusan lewat WhatsApp</h4>
+                <p className="muted small">Dokumen sudah final. Tembusan perlu meng-ACC sebelum dokumen dapat diunduh. Tab WhatsApp pertama dibuka otomatis; kirim sisanya di bawah.</p>
+                {ccNotify.items.map((c) => (
+                  <div key={c.id} className="share-row">
+                    <span>{c.name}{c.position ? <small className="muted"> — {c.position}</small> : null}</span>
+                    <CcWhatsApp cc={c} phone={ccRecipients.find((r) => r.id === c.recipient_id)?.phone || c.phone} country={settings?.wa_country_code} canMark onMarked={reload}
+                      text={ccMessage(settings?.wa_cc_template, { name: c.name, number: ccNotify.number, title: ccNotify.title, group: ccNotify.group, url: tembusanLink(ccNotify.docId) })} />
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         )}
       </div>

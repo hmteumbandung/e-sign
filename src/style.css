@@ -2164,3 +2164,6 @@ td.empty b { display: block; color: #475569; font-weight: 600; padding: 18px 0; 
 /* ===== WhatsApp tembusan ===== */
 .cc-wa { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .wa-warn { font-size: 11px; color: #a52b2b; background: #fdeaea; border-radius: 999px; padding: 4px 9px; }
+
+.cc-notify { margin-top: 12px; padding: 12px 14px; border: 1px solid #b7e0c4; background: #eaf7ef; border-radius: 12px; }
+.cc-notify h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; color: #146c3a; }

@@ -247,3 +247,6 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 
 ### Pembaruan v6.1
 - QR footer disederhanakan: kini berisi tautan pendek `…/#/v/KODE10` (46 karakter, ±29×29 kotak, sebelumnya ±37×37) dengan koreksi galat L, dan blok QR sedikit diperbesar, sehingga lebih mudah dipindai kamera HP. QR lama (tautan UUID) tetap berlaku.
+
+### Pembaruan v6.2
+- Setelah "Simpan ke arsip" pada langkah tanda tangan terakhir, aplikasi langsung membuka WhatsApp ke tembusan pertama yang punya nomor sah (tab dibuka saat klik agar tidak diblokir peramban). Tembusan lainnya muncul sebagai daftar tombol WhatsApp di kartu hasil. Tanpa SQL baru (penanda "terkirim" memakai update-v5.sql bila sudah dijalankan).

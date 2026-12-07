@@ -110,7 +110,9 @@ export type DocCc = {
   position: string | null;
   phone: string | null;
   user_id: string | null;
-  status: 'pending' | 'approved';
+  status: 'pending' | 'approved' | 'rejected';
+  /** waktu tembusan menolak / meminta revisi (alasan ada di `note`) */
+  rejected_at?: string | null;
   /** kapan pesan WhatsApp terakhir ditandai terkirim */
   wa_sent_at?: string | null;
   approved_at: string | null;

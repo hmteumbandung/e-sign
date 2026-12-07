@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Download, Eye, Lock } from 'lucide-react';
+import { CheckCircle2, Download, Eye, Lock, RotateCcw, XCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import CcWhatsApp from '../../components/CcWhatsApp';
@@ -9,12 +9,12 @@ import PdfViewer from '../esign/PdfViewer';
 import { GroupChip } from '../documents/DocTable';
 import type { AppSettings, CcRecipient, Doc, DocCc, DocGroup } from '../../types';
 
-type Props = { docs: Doc[]; docCc: DocCc[]; ccRecipients?: CcRecipient[]; groups: DocGroup[]; settings: AppSettings; user: any; isAdmin: boolean; reload: () => void | Promise<void> };
+type Props = { canStaff?: boolean; docs: Doc[]; docCc: DocCc[]; ccRecipients?: CcRecipient[]; groups: DocGroup[]; settings: AppSettings; user: any; isAdmin: boolean; reload: () => void | Promise<void> };
 
 const fmtDT = (s?: string | null) => (s ? new Date(s).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) + ' WIB' : '');
 
 /** Dokumen yang sudah ditandatangani dan menunggu ACC tembusan. Dokumen baru dapat diunduh setelah SEMUA tembusan meng-ACC. */
-export default function TembusanPage({ docs, docCc, ccRecipients = [], groups, settings, user, isAdmin, reload }: Props) {
+export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipients = [], groups, settings, user, isAdmin, reload }: Props) {
   const [params, setParams] = useSearchParams();
   const focus = params.get('doc');
   const [tab, setTab] = useState<'pending' | 'done'>('pending');
@@ -24,6 +24,7 @@ export default function TembusanPage({ docs, docCc, ccRecipients = [], groups, s
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [approving, setApproving] = useState<DocCc | null>(null);
+  const [rejecting, setRejecting] = useState<DocCc | null>(null);
 
   const byDoc = useMemo(() => {
     const m = new Map<string, DocCc[]>();
@@ -55,6 +56,23 @@ export default function TembusanPage({ docs, docCc, ccRecipients = [], groups, s
     const left = (r.data as any)?.remaining ?? 0;
     setApproving(null);
     setMsg(left === 0 ? 'Seluruh tembusan sudah meng-ACC. Dokumen kini dapat diunduh.' : `ACC tersimpan. Masih menunggu ${left} tembusan lain.`);
+    await reload();
+  }
+
+  const friendly = (m: string) => (/function|schema cache|constraint/i.test(m) ? 'Fitur tolak/revisi belum aktif. Jalankan supabase/update-v7.sql.' : m);
+  async function reject({ reason }: { reason: string }) {
+    if (!supabase || !rejecting) return;
+    const r = await supabase.rpc('reject_document_cc', { p_cc: rejecting.id, p_reason: reason });
+    if (r.error) throw new Error(friendly(r.error.message));
+    setRejecting(null);
+    setMsg('Penolakan tersimpan. Dokumen tetap terkunci sampai tembusan meng-ACC atau admin membuka kembali.');
+    await reload();
+  }
+  async function reopen(c: DocCc) {
+    if (!supabase) return;
+    const r = await supabase.rpc('reopen_document_cc', { p_cc: c.id });
+    if (r.error) { setErr(friendly(r.error.message)); return; }
+    setMsg('Penolakan dibuka kembali; tembusan kembali menunggu ACC.');
     await reload();
   }
 
@@ -106,9 +124,15 @@ export default function TembusanPage({ docs, docCc, ccRecipients = [], groups, s
                     <span>{c.name}{c.position ? <small className="muted"> — {c.position}</small> : null}{mine(c) ? <small className="muted"> (Anda)</small> : null}</span>
                     {c.status === 'approved'
                       ? <em className="ok"><CheckCircle2 size={13} /> ACC {fmtDT(c.approved_at)}{c.note ? ` · “${c.note}”` : ''}</em>
-                      : (mine(c) || isAdmin)
-                        ? <span className="row-actions">{isAdmin && !mine(c) && <CcWhatsApp cc={c} phone={ccRecipients.find((r) => r.id === c.recipient_id)?.phone || c.phone} text={ccMessage(settings?.wa_cc_template, { name: c.name, number: d.document_number, title: d.title, group: groups.find((g) => g.id === d.group_id)?.name, url: tembusanLink(d.id) })} country={settings?.wa_country_code} canMark onMarked={reload} />}<button type="button" className="button primary sm" onClick={() => setApproving(c)}>{mine(c) ? 'ACC' : 'ACC atas nama'}</button></span>
-                        : <em className="muted">Menunggu</em>}
+                      : (mine(c) || isAdmin || canStaff)
+                        ? <span className="row-actions">
+                            {c.status === 'rejected' && <em className="bad"><XCircle size={13} /> Minta revisi {fmtDT(c.rejected_at)}{c.note ? ` · “${c.note}”` : ''}</em>}
+                            {c.status === 'pending' && (isAdmin || canStaff) && !mine(c) && <CcWhatsApp cc={c} phone={ccRecipients.find((r) => r.id === c.recipient_id)?.phone || c.phone} text={ccMessage(settings?.wa_cc_template, { name: c.name, number: d.document_number, title: d.title, group: groups.find((g) => g.id === d.group_id)?.name, url: tembusanLink(d.id) })} country={settings?.wa_country_code} canMark onMarked={reload} />}
+                            {c.status === 'rejected' && (isAdmin || canStaff) && <button type="button" className="button ghost sm" onClick={() => reopen(c)}><RotateCcw size={13} />Buka kembali</button>}
+                            {(mine(c) || isAdmin) && c.status === 'pending' && <button type="button" className="button ghost sm" onClick={() => setRejecting(c)}>Tolak / revisi</button>}
+                            {(mine(c) || isAdmin) && <button type="button" className="button primary sm" onClick={() => setApproving(c)}>{mine(c) ? 'ACC' : 'ACC atas nama'}</button>}
+                          </span>
+                        : c.status === 'rejected' ? <em className="bad"><XCircle size={13} /> Minta revisi</em> : <em className="muted">Menunggu</em>}
                   </li>
                 ))}
               </ul>
@@ -117,6 +141,12 @@ export default function TembusanPage({ docs, docCc, ccRecipients = [], groups, s
           );
         })}
       </ul>
+      {rejecting && (
+        <ConfirmDialog title="Tolak / minta revisi dokumen?" confirmLabel="Kirim penolakan" askReason reasonLabel="Alasan / bagian yang perlu direvisi (wajib, min. 3 karakter)" onConfirm={reject} onClose={() => setRejecting(null)}>
+          <p><b>{docs.find((d) => d.id === rejecting.document_id)?.document_number}</b> — {docs.find((d) => d.id === rejecting.document_id)?.title}</p>
+          <p>{mine(rejecting) ? 'Anda' : <>Atas nama <b>{rejecting.name}</b>, Anda</>} meminta dokumen ini direvisi. Dokumen tetap <b>terkunci</b> dan alasan tercatat di Riwayat Aktivitas. Sekretaris/admin dapat membuka kembali setelah klarifikasi.</p>
+        </ConfirmDialog>
+      )}
       {approving && (
         <ConfirmDialog title="ACC dokumen sebagai tembusan?" confirmLabel="ACC dokumen" danger={false} askReason reasonLabel="Catatan ACC (wajib, min. 3 karakter; mis. “Sudah diterima”)" onConfirm={approve} onClose={() => setApproving(null)}>
           <p><b>{docs.find((d) => d.id === approving.document_id)?.document_number}</b> — {docs.find((d) => d.id === approving.document_id)?.title}</p>

@@ -113,6 +113,12 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
     setApproving(null);
     await onChanged();
   }
+  async function reopenCc(c: DocCc) {
+    if (!supabase) return;
+    const r = await supabase.rpc('reopen_document_cc', { p_cc: c.id });
+    if (r.error) { setMsg(/function|schema cache/i.test(r.error.message) ? 'Fitur belum aktif. Jalankan supabase/update-v7.sql.' : r.error.message); return; }
+    await onChanged();
+  }
   async function saveNumber() {
     if (!supabase) return;
     setNumBusy(true); setMsg('');
@@ -185,11 +191,12 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
                 {ccs.map((c) => (
                   <div key={c.id} className="share-row">
                     <span>{c.name}{c.position ? <small className="muted"> — {c.position}</small> : null}
-                      {c.status === 'approved' ? <small className="ok"> · <CheckCircle2 size={11} /> ACC {fmtDT(c.approved_at)}</small> : <small className="muted"> · menunggu ACC{ccPhone(c) ? '' : ' · nomor HP belum diisi'}</small>}
+                      {c.status === 'approved' ? <small className="ok"> · <CheckCircle2 size={11} /> ACC {fmtDT(c.approved_at)}</small> : c.status === 'rejected' ? <small className="bad"> · minta revisi {fmtDT(c.rejected_at)}{c.note ? ` — “${c.note}”` : ''}</small> : <small className="muted"> · menunggu ACC{ccPhone(c) ? '' : ' · nomor HP belum diisi'}</small>}
                     </span>
                     {c.status !== 'approved' && doc.status === 'verified' && (
                       <span className="row-actions">
-                        <CcWhatsApp cc={c} phone={ccPhone(c)} text={ccText(c)} country={settings?.wa_country_code} canMark={canManage} onMarked={onChanged} />
+                        {c.status === 'rejected' && canManage && <button type="button" className="button ghost sm" onClick={() => reopenCc(c)}>Buka kembali</button>}
+                        {c.status === 'pending' && <CcWhatsApp cc={c} phone={ccPhone(c)} text={ccText(c)} country={settings?.wa_country_code} canMark={canManage} onMarked={onChanged} />}
                         {isAdmin && <button type="button" className="button ghost sm" onClick={() => setApproving(c)}>ACC atas nama</button>}
                       </span>
                     )}
@@ -265,7 +272,7 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
                     <Lock size={18} />
                     <div>
                       <b>PDF terkunci: menunggu ACC tembusan ({ccDone}/{ccs.length})</b>
-                      <p>Belum ACC: {ccs.filter((c) => c.status !== 'approved').map((c) => c.name).join(', ')}. Kirim pengingat lewat tombol WhatsApp di bagian Tembusan.</p>
+                      <p>Belum ACC: {ccs.filter((c) => c.status !== 'approved').map((c) => c.status === 'rejected' ? `${c.name} (minta revisi)` : c.name).join(', ')}. Kirim pengingat lewat tombol WhatsApp di bagian Tembusan.</p>
                       <div className="zip-bar"><i style={{ width: `${ccs.length ? Math.round((ccDone / ccs.length) * 100) : 0}%` }} /></div>
                     </div>
                   </div>

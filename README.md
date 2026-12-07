@@ -250,3 +250,8 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 
 ### Pembaruan v6.2
 - Setelah "Simpan ke arsip" pada langkah tanda tangan terakhir, aplikasi langsung membuka WhatsApp ke tembusan pertama yang punya nomor sah (tab dibuka saat klik agar tidak diblokir peramban). Tembusan lainnya muncul sebagai daftar tombol WhatsApp di kartu hasil. Tanpa SQL baru (penanda "terkirim" memakai update-v5.sql bila sudah dijalankan).
+
+### Pembaruan v7
+- **Jalankan `supabase/update-v7.sql`** (sekali, aman diulang; menambah status tembusan `rejected` dan fungsi `reject_document_cc` / `reopen_document_cc`).
+- Tembusan dapat **Tolak / minta revisi** dengan alasan wajib (halaman Tembusan). Dokumen tetap terkunci; admin/sekretaris dapat **Buka kembali**, tembusan tetap bisa ACC kemudian. Tercatat di Riwayat Aktivitas dan tampil di Detail dokumen & halaman Verifikasi ("Meminta revisi").
+- Dashboard: panel **Tembusan belum ACC** (lebih dari batas pengingat atau minta revisi) dengan tombol WhatsApp pengingat.

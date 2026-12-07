@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { NavLink } from 'react-router-dom';
 import { Clock } from 'lucide-react';
-import { signLink, signMessage } from '../../lib/appUrl';
+import { ccMessage, signLink, signMessage, tembusanLink } from '../../lib/appUrl';
+import CcWhatsApp from '../../components/CcWhatsApp';
 import SignerWhatsApp from '../../components/SignerWhatsApp';
-import type { Doc, DocSigner, Signer } from '../../types';
+import type { CcRecipient, Doc, DocCc, DocGroup, DocSigner, Signer } from '../../types';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const dayMs = 86400000;
@@ -90,6 +91,43 @@ export function OverduePanel({ docs, steps, owners, days, canRemind, country, te
             </li>
           );
         })}
+      </ul>
+    </section>
+  );
+}
+
+/** Tembusan yang belum ACC lebih lama dari batas pengingat, atau yang meminta revisi. Tombol WhatsApp untuk mengingatkan. */
+export function CcOverduePanel({ docs, docCc, ccRecipients, groups, days, country, template, reload }: { docs: Doc[]; docCc: DocCc[]; ccRecipients: CcRecipient[]; groups: DocGroup[]; days: number; country?: string; template?: string; reload?: () => void | Promise<void> }) {
+  const rows = useMemo(() => {
+    const now = Date.now();
+    const byId = new Map(docs.map((d) => [d.id, d]));
+    return docCc
+      .filter((c) => c.status !== 'approved')
+      .map((c) => ({ c, d: byId.get(c.document_id) }))
+      .filter((x): x is { c: DocCc; d: Doc } => Boolean(x.d && x.d.status === 'verified'))
+      .map((x) => ({ ...x, age: Math.floor((now - new Date(x.d.signed_at || x.d.created_at || now).getTime()) / dayMs) }))
+      .filter((x) => x.c.status === 'rejected' || x.age >= days)
+      .sort((a, b) => (a.c.status === 'rejected' ? 0 : 1) - (b.c.status === 'rejected' ? 0 : 1) || b.age - a.age)
+      .slice(0, 8);
+  }, [docs, docCc, days]);
+
+  if (!rows.length) return null;
+  return (
+    <section className="panel overdue-panel">
+      <div className="panel-head"><div><h3><Clock size={17} className="ico" />Tembusan belum ACC</h3><p>Menunggu ACC lebih dari {days} hari, atau meminta revisi.</p></div><NavLink to="/tembusan" className="text-link">Kelola</NavLink></div>
+      <ul className="attention-list">
+        {rows.map(({ c, d, age }) => (
+          <li key={c.id}>
+            <div>
+              <b>{d.title}</b>
+              <small>{d.document_number} · {c.name} · {c.status === 'rejected' ? <span className="bad">minta revisi{c.note ? `: “${c.note}”` : ''}</span> : <b>{age} hari menunggu ACC</b>}</small>
+            </div>
+            {c.status === 'rejected'
+              ? <NavLink className="button ghost sm" to={`/tembusan?doc=${d.id}`}>Tinjau</NavLink>
+              : <CcWhatsApp cc={c} phone={ccRecipients.find((r) => r.id === c.recipient_id)?.phone || c.phone} country={country} canMark onMarked={reload}
+                  text={ccMessage(template, { name: c.name, number: d.document_number, title: d.title, group: groups.find((g) => g.id === d.group_id)?.name, url: tembusanLink(d.id) }) + `\n\nPengingat: sudah ${age} hari menunggu ACC Anda.`} />}
+          </li>
+        ))}
       </ul>
     </section>
   );

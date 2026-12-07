@@ -20,6 +20,9 @@ export function waNumber(phone?: string | null, country = '62') {
   return d;
 }
 
+/** Nomor sah untuk WhatsApp: 9–15 digit setelah dinormalisasi. */
+export const waValid = (phone?: string | null, country = '62') => /^[1-9][0-9]{8,14}$/.test(waNumber(phone, country));
+
 export function waLink(phone: string | null | undefined, text: string, country = '62') {
   const n = waNumber(phone, country);
   return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
@@ -50,3 +53,21 @@ export function ccMessage(template: string | undefined, v: { name?: string | nul
 }
 
 export const CM = 28.3465; // poin PDF per sentimeter
+
+export const DEFAULT_SIGN_TEMPLATE =
+  'Yth. {nama},\n\nMohon tanda tangan elektronik untuk dokumen:\n{nomor} - {perihal}\nLembaga: {lembaga}\n{catatan}\nBuka tautan berikut (login terlebih dahulu):\n{tautan}\n\nTerima kasih.\nSIGNATURE HUB HMTE UMBandung';
+
+/** Pesan WhatsApp sekretaris ke penandatangan. Placeholder: {nama} {nomor} {perihal} {lembaga} {catatan} {tautan} */
+export function signMessage(template: string | undefined, v: { name?: string | null; number: string; title: string; group?: string | null; note?: string; url: string }) {
+  const t = template && template.trim() ? template : DEFAULT_SIGN_TEMPLATE;
+  const note = (v.note || '').trim();
+  let out = t
+    .replace(/\{nama\}/gi, v.name || 'Bapak/Ibu')
+    .replace(/\{nomor\}/gi, v.number)
+    .replace(/\{perihal\}/gi, v.title)
+    .replace(/\{lembaga\}/gi, v.group || '-')
+    .replace(/\{tautan\}/gi, v.url);
+  if (/\{catatan\}/i.test(t)) out = out.replace(/\{catatan\}/gi, note ? `Catatan: ${note}\n` : '');
+  else if (note) out += `\n\nCatatan: ${note}`;
+  return out.replace(/\n{3,}/g, '\n\n');
+}

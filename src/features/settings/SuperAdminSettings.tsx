@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Mail, Pencil, Plus, Save, Trash2 } from 'lucide-react';
+import { Mail, MessageCircle, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { DEFAULT_CC_TEMPLATE, ccMessage } from '../../lib/appUrl';
+import { DEFAULT_CC_TEMPLATE, DEFAULT_SIGN_TEMPLATE, signMessage, ccMessage, waLink, waNumber, waValid } from '../../lib/appUrl';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
 import type { AppSettings, CcRecipient, Profile } from '../../types';
@@ -21,11 +21,13 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [edit, setEdit] = useState<Partial<CcRecipient> | null>(null);
   const [rMsg, setRMsg] = useState('');
+  const [signTpl, setSignTpl] = useState(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE);
+  const [testPhone, setTestPhone] = useState('');
   const [tab, setTab] = useState<'footer' | 'wa' | 'cc'>('footer');
   const { notify } = useToast();
   const { ask, dialog: confirmDialog } = useConfirm();
 
-  useEffect(() => { setHeight(String(settings.footer_height_cm)); setCc(settings.wa_country_code); setTpl(settings.wa_cc_template || DEFAULT_CC_TEMPLATE); }, [settings]);
+  useEffect(() => { setHeight(String(settings.footer_height_cm)); setCc(settings.wa_country_code); setTpl(settings.wa_cc_template || DEFAULT_CC_TEMPLATE); setSignTpl(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE); }, [settings]);
   useEffect(() => {
     sb.from('profiles').select('id,full_name,email,role,status,created_at').eq('status', 'active').order('full_name').then(({ data }) => setProfiles((data || []) as Profile[]));
   }, [sb]);
@@ -42,6 +44,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
       { key: 'footer_height_cm', value: String(Math.round(h * 100) / 100) },
       { key: 'wa_country_code', value: code },
       { key: 'wa_cc_template', value: tpl.trim() === DEFAULT_CC_TEMPLATE ? '' : tpl.trim() },
+      { key: 'wa_sign_template', value: signTpl.trim() === DEFAULT_SIGN_TEMPLATE ? '' : signTpl.trim() },
     ].map((r) => ({ ...r, updated_by: user.id, updated_at: new Date().toISOString() }));
     const r = await sb.from('app_settings').upsert(rows);
     setBusy(false);
@@ -94,6 +97,13 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
           <label>Kode negara nomor HP<input value={cc} inputMode="numeric" maxLength={4} onChange={(e) => setCc(e.target.value)} /></label>
           <label>Templat pesan<textarea className="footer-text" rows={8} maxLength={1200} value={tpl} onChange={(e) => setTpl(e.target.value)} /></label>
           <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {lembaga} {tautan}'}</span>. Pesan dibuka lewat WhatsApp (tombol WhatsApp di Detail dokumen), nomor diambil dari daftar tembusan di bawah.</p>
+          <h4>Pesan WhatsApp sekretaris ke penandatangan</h4>
+          <label>Templat permintaan tanda tangan<textarea className="footer-text" rows={8} maxLength={1200} value={signTpl} onChange={(e) => setSignTpl(e.target.value)} /></label>
+          <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {lembaga} {catatan} {tautan}'}</span>. {'{catatan}'} diisi sekretaris per dokumen (boleh kosong). Nomor HP diambil dari Database Pengurus.</p>
+          <div className="notice"><b>Contoh pesan:</b><pre style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0', font: 'inherit' }}>{signMessage(signTpl, { name: 'Nama Penandatangan', number: '001/HMTE/XI/2026', title: 'Surat Undangan Rapat', group: 'Badan Pengurus Harian', note: 'Mohon ditandatangani sebelum Jumat', url: `${location.origin}${location.pathname}#/penandatanganan` })}</pre></div>
+          <label>Uji kirim ke nomor HP<input value={testPhone} inputMode="tel" placeholder="0812xxxxxxx" onChange={(e) => setTestPhone(e.target.value)} /></label>
+          {testPhone && !waValid(testPhone, cc) && <p className="error">Nomor belum sah. Contoh: 0812xxxxxxx atau {cc || '62'}812xxxxxxx.</p>}
+          {waValid(testPhone, cc) && <p className="muted small">Akan dikirim ke +{waNumber(testPhone, cc)}. <a className="button ghost sm" href={waLink(testPhone, sample, cc)} target="_blank" rel="noopener noreferrer"><MessageCircle size={13} />Kirim pesan uji</a></p>}
           <div className="notice"><b>Contoh pesan:</b><pre style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0', font: 'inherit' }}>{sample}</pre></div>
           </div>
           <button className="button primary" disabled={busy}><Save size={15} />{busy ? 'Menyimpan…' : 'Simpan pengaturan'}</button>

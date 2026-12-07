@@ -47,6 +47,7 @@ export type DocSigner = {
   status: StepStatus;
   signed_at: string | null;
   note: string | null;
+  wa_sent_at?: string | null;
 };
 
 export type Role = 'super_admin' | 'admin' | 'secretary' | 'signer' | 'viewer';
@@ -84,8 +85,10 @@ export type AppSettings = {
   wa_country_code: string;
   /** templat pesan WhatsApp ke tembusan; kosong = templat bawaan */
   wa_cc_template: string;
+  /** templat pesan WhatsApp sekretaris ke penandatangan; kosong = bawaan */
+  wa_sign_template: string;
 };
-export const DEFAULT_SETTINGS: AppSettings = { footer_text: '', number_format: '{no}/HMTE/{bulan_romawi}/{tahun}', number_reset: 'month', number_pad: '3', reminder_days: 3, footer_height_cm: 2, wa_country_code: '62', wa_cc_template: '' };
+export const DEFAULT_SETTINGS: AppSettings = { footer_text: '', number_format: '{no}/HMTE/{bulan_romawi}/{tahun}', number_reset: 'month', number_pad: '3', reminder_days: 3, footer_height_cm: 2, wa_country_code: '62', wa_cc_template: '', wa_sign_template: '' };
 
 /** Daftar tembusan (master) yang dikelola Super Admin. */
 export type CcRecipient = {
@@ -108,6 +111,8 @@ export type DocCc = {
   phone: string | null;
   user_id: string | null;
   status: 'pending' | 'approved';
+  /** kapan pesan WhatsApp terakhir ditandai terkirim */
+  wa_sent_at?: string | null;
   approved_at: string | null;
   approved_by: string | null;
   note: string | null;

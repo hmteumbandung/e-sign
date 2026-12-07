@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Clock, MessageCircle } from 'lucide-react';
-import { signLink, signRequestText, waLink } from '../../lib/appUrl';
+import { Clock } from 'lucide-react';
+import { signLink, signMessage } from '../../lib/appUrl';
+import SignerWhatsApp from '../../components/SignerWhatsApp';
 import type { Doc, DocSigner, Signer } from '../../types';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -60,7 +61,7 @@ export function MonthlyChart({ docs }: { docs: Doc[] }) {
 }
 
 /** Dokumen yang menunggu tanda tangan lebih lama dari batas pengingat, lengkap dengan tombol ingatkan lewat WhatsApp. */
-export function OverduePanel({ docs, steps, owners, days, canRemind }: { docs: Doc[]; steps: DocSigner[]; owners: Signer[]; days: number; canRemind: boolean }) {
+export function OverduePanel({ docs, steps, owners, days, canRemind, country, template, reload }: { docs: Doc[]; steps: DocSigner[]; owners: Signer[]; days: number; canRemind: boolean; country?: string; template?: string; reload?: () => void | Promise<void> }) {
   const rows = useMemo(() => {
     const now = Date.now();
     return docs
@@ -83,9 +84,8 @@ export function OverduePanel({ docs, steps, owners, days, canRemind }: { docs: D
             <li key={d.id}>
               <div><b>{d.title}</b><small>{d.document_number} · menunggu {waiting.map((w) => w.signer_name).join(', ') || d.signer_name || 'penandatangan'} · <b>{age} hari</b></small></div>
               {canRemind && who && (
-                <a className="button ghost sm" target="_blank" rel="noopener noreferrer" href={waLink(owner?.phone, signRequestText({ name: who.signer_name, number: d.document_number, title: d.title, url: signLink(d.id) }))}>
-                  <MessageCircle size={13} />Ingatkan
-                </a>
+                <SignerWhatsApp step={who} phone={owner?.phone} country={country} canMark onMarked={reload}
+                  text={signMessage(template, { name: who.signer_name, number: d.document_number, title: d.title, note: `Pengingat: sudah ${age} hari menunggu tanda tangan Anda.`, url: signLink(d.id) })} />
               )}
             </li>
           );

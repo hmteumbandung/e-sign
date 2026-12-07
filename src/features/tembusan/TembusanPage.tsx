@@ -3,16 +3,18 @@ import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Download, Eye, Lock } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import CcWhatsApp from '../../components/CcWhatsApp';
+import { ccMessage, tembusanLink } from '../../lib/appUrl';
 import PdfViewer from '../esign/PdfViewer';
 import { GroupChip } from '../documents/DocTable';
-import type { AppSettings, Doc, DocCc, DocGroup } from '../../types';
+import type { AppSettings, CcRecipient, Doc, DocCc, DocGroup } from '../../types';
 
-type Props = { docs: Doc[]; docCc: DocCc[]; groups: DocGroup[]; settings: AppSettings; user: any; isAdmin: boolean; reload: () => void | Promise<void> };
+type Props = { docs: Doc[]; docCc: DocCc[]; ccRecipients?: CcRecipient[]; groups: DocGroup[]; settings: AppSettings; user: any; isAdmin: boolean; reload: () => void | Promise<void> };
 
 const fmtDT = (s?: string | null) => (s ? new Date(s).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) + ' WIB' : '');
 
 /** Dokumen yang sudah ditandatangani dan menunggu ACC tembusan. Dokumen baru dapat diunduh setelah SEMUA tembusan meng-ACC. */
-export default function TembusanPage({ docs, docCc, groups, user, isAdmin, reload }: Props) {
+export default function TembusanPage({ docs, docCc, ccRecipients = [], groups, settings, user, isAdmin, reload }: Props) {
   const [params, setParams] = useSearchParams();
   const focus = params.get('doc');
   const [tab, setTab] = useState<'pending' | 'done'>('pending');
@@ -105,7 +107,7 @@ export default function TembusanPage({ docs, docCc, groups, user, isAdmin, reloa
                     {c.status === 'approved'
                       ? <em className="ok"><CheckCircle2 size={13} /> ACC {fmtDT(c.approved_at)}{c.note ? ` · “${c.note}”` : ''}</em>
                       : (mine(c) || isAdmin)
-                        ? <button type="button" className="button primary sm" onClick={() => setApproving(c)}>{mine(c) ? 'ACC' : 'ACC atas nama'}</button>
+                        ? <span className="row-actions">{isAdmin && !mine(c) && <CcWhatsApp cc={c} phone={ccRecipients.find((r) => r.id === c.recipient_id)?.phone || c.phone} text={ccMessage(settings?.wa_cc_template, { name: c.name, number: d.document_number, title: d.title, group: groups.find((g) => g.id === d.group_id)?.name, url: tembusanLink(d.id) })} country={settings?.wa_country_code} canMark onMarked={reload} />}<button type="button" className="button primary sm" onClick={() => setApproving(c)}>{mine(c) ? 'ACC' : 'ACC atas nama'}</button></span>
                         : <em className="muted">Menunggu</em>}
                   </li>
                 ))}

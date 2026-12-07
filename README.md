@@ -235,3 +235,12 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 - Pengaturan Super Admin dibagi tab (Footer QR, WhatsApp, Daftar tembusan).
 - Detail dokumen: banner "PDF terkunci" berisi progres ACC dan nama tembusan yang belum ACC.
 - Navigasi HP: backdrop, tutup dengan Esc; skeleton loading; fokus keyboard terlihat; target sentuh 40px; kontras teks redup diperbaiki.
+
+### Pembaruan v5
+- **Jalankan `supabase/update-v5.sql`** (sekali, aman diulang; hanya menambah kolom/fungsi).
+- Halaman Verifikasi publik kini menampilkan daftar tembusan dan status ACC (nama, jabatan, waktu ACC; tanpa nomor HP).
+- WhatsApp tembusan: validasi nomor, tombol Salin pesan, penanda "terkirim", tombol WA juga di menu Tembusan (admin), dan "Uji kirim" di Pengaturan → WhatsApp.
+
+### Pembaruan v6
+- **Jalankan `supabase/update-v6.sql`** (sekali, aman diulang).
+- Pesan WhatsApp sekretaris/admin ke penandatangan: templat diatur Super Admin (Pengaturan → WhatsApp), catatan tambahan per dokumen, validasi nomor, Salin pesan, penanda "terkirim", dan tombol Ingatkan di Dashboard memakai templat yang sama.

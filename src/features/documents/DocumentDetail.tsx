@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Copy, Download, Eye, Lock, Mail, MessageCircle, X } from 'lucide-react';
+import { CheckCircle2, Copy, Download, Eye, Lock, Mail, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import PdfViewer from '../esign/PdfViewer';
 import { statusLabel } from './DocTable';
 import { EDITABLE_STATUSES } from './EditDocumentPanel';
 import ConfirmDialog from '../../components/ConfirmDialog';
-import { ccMessage, mailLink, signLink, signRequestText, tembusanLink, verifyLink, waLink } from '../../lib/appUrl';
+import CcWhatsApp from '../../components/CcWhatsApp';
+import SignerWhatsApp from '../../components/SignerWhatsApp';
+import { ccMessage, mailLink, signLink, signMessage, signRequestText, tembusanLink, verifyLink } from '../../lib/appUrl';
 import type { AppSettings, CcRecipient, Doc, DocCc, DocGroup, DocSigner, Signer } from '../../types';
 
 type Props = {
@@ -42,6 +44,7 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
   const [ccPick, setCcPick] = useState<Set<string>>(new Set());
   const [ccBusy, setCcBusy] = useState(false);
   const [approving, setApproving] = useState<DocCc | null>(null);
+  const [waNote, setWaNote] = useState('');
   const [numEdit, setNumEdit] = useState(false);
   const [newNum, setNewNum] = useState(doc.document_number);
   const [numReason, setNumReason] = useState('');
@@ -186,7 +189,7 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
                     </span>
                     {c.status !== 'approved' && doc.status === 'verified' && (
                       <span className="row-actions">
-                        {ccPhone(c) && <a className="button ghost sm" href={waLink(ccPhone(c), ccText(c), settings?.wa_country_code)} target="_blank" rel="noopener noreferrer"><MessageCircle size={13} />WhatsApp</a>}
+                        <CcWhatsApp cc={c} phone={ccPhone(c)} text={ccText(c)} country={settings?.wa_country_code} canMark={canManage} onMarked={onChanged} />
                         {isAdmin && <button type="button" className="button ghost sm" onClick={() => setApproving(c)}>ACC atas nama</button>}
                       </span>
                     )}
@@ -221,15 +224,17 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
             {doc.status === 'pending' && canManage && pendingSteps.length > 0 && (
               <div className="share-box">
                 <h4>Kirim permintaan tanda tangan</h4>
+                <label className="field">Catatan tambahan (opsional, ikut terkirim di pesan WhatsApp)<input value={waNote} maxLength={200} onChange={(e) => setWaNote(e.target.value)} placeholder="Mis. Mohon ditandatangani sebelum Jumat" /></label>
                 {pendingSteps.map((s) => {
                   const owner = owners.find((o) => o.id === s.owner_id);
-                  const text = signRequestText({ name: s.signer_name, number: doc.document_number, title: doc.title, url });
+                  const text = signMessage(settings?.wa_sign_template, { name: s.signer_name, number: doc.document_number, title: doc.title, group: groupName, note: waNote, url });
+                  const mailText = signRequestText({ name: s.signer_name, number: doc.document_number, title: doc.title, url });
                   return (
                     <div key={s.id} className="share-row">
-                      <span>{s.signer_name}{owner?.phone ? '' : <small className="muted"> · nomor HP belum diisi</small>}</span>
+                      <span>{pendingSteps.length > 1 ? `${s.step}. ` : ''}{s.signer_name}{s.signer_position ? <small className="muted"> — {s.signer_position}</small> : null}</span>
                       <span className="row-actions">
-                        <a className="button ghost sm" href={waLink(owner?.phone, text)} target="_blank" rel="noopener noreferrer"><MessageCircle size={13} />WhatsApp</a>
-                        <a className="button ghost sm" href={mailLink('', `Permintaan tanda tangan: ${doc.document_number}`, text)}><Mail size={13} />Email</a>
+                        <SignerWhatsApp step={s} phone={owner?.phone} text={text} country={settings?.wa_country_code} canMark={canManage} onMarked={onChanged} />
+                        <a className="button ghost sm" href={mailLink('', `Permintaan tanda tangan: ${doc.document_number}`, mailText)}><Mail size={13} />Email</a>
                       </span>
                     </div>
                   );

@@ -10,7 +10,7 @@ type VSigner = { step: number; name: string; position: string | null; status: st
 type VDoc = {
   found: boolean; ambiguous?: boolean; document_number: string; title: string; status: string; issued_at: string | null; signed_at: string | null;
   revoked_reason: string | null; revoked_at: string | null; sha256: string | null; original_sha256: string | null; verification_id: string; short_code: string | null;
-  signers: VSigner[]; downloadable: boolean; file_path: string | null; cc_pending?: boolean; cc_total?: number; cc_approved?: number;
+  signers: VSigner[]; downloadable: boolean; file_path: string | null; cc_pending?: boolean; cc_total?: number; cc_approved?: number; cc?: { name: string; position: string | null; status: 'pending' | 'approved'; approved_at: string | null }[];
 };
 type Outcome = { doc?: VDoc; message?: string; match?: boolean | null; isOriginal?: boolean };
 
@@ -165,6 +165,20 @@ export default function VerifyPage() {
                 ))}
                 {!d.signers.length && <li className="muted">Data penandatangan tidak tersedia.</li>}
               </ol>
+
+              {d.status !== 'revoked' && (d.cc?.length ?? 0) > 0 && (
+                <>
+                  <h4>Tembusan {(d.cc_approved ?? 0) === d.cc!.length ? <span className="status good">Semua sudah ACC</span> : <span className="status pending">ACC {d.cc_approved ?? 0}/{d.cc!.length}</span>}</h4>
+                  <ol className="step-list">
+                    {d.cc!.map((c, i) => (
+                      <li key={i} className={c.status === 'approved' ? 'signed' : ''}>
+                        <span>{c.name}{c.position ? ` — ${c.position}` : ''}</span>
+                        <em>{c.status === 'approved' ? `Sudah ACC${c.approved_at ? ` ${fmtDT(c.approved_at)}` : ''}` : 'Menunggu ACC'}</em>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
 
               <p><b>SHA-256 terdaftar:</b> <code style={{ wordBreak: 'break-all' }}>{d.sha256 || '—'}</code></p>
               <p><b>Hash file:</b> {out.match == null ? 'Belum dibandingkan (PDF tidak diunggah)' : out.match ? 'Cocok' : out.isOriginal ? 'TIDAK COCOK: file ini adalah dokumen asli sebelum ditandatangani, bukan versi bertanda tangan' : 'TIDAK COCOK'}</p>

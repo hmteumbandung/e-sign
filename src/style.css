@@ -2160,3 +2160,7 @@ td.empty b { display: block; color: #475569; font-weight: 600; padding: 18px 0; 
 @media (pointer: coarse) { .button.sm, .gtab, .tab, .chip { min-height: 40px; } .icon-btn { min-width: 40px; min-height: 40px; } }
 .muted, .small.muted { color: #5b6678; }
 @media (prefers-reduced-motion: reduce) { .snack, .skeleton, .zip-bar i { animation: none; transition: none; } }
+
+/* ===== WhatsApp tembusan ===== */
+.cc-wa { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.wa-warn { font-size: 11px; color: #a52b2b; background: #fdeaea; border-radius: 999px; padding: 4px 9px; }

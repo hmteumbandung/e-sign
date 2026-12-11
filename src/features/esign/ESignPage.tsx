@@ -771,9 +771,9 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
             {!sourceDoc && isAdmin && <button type="button" className="button ghost sm" onClick={fillAutoNumber}>Isi nomor otomatis</button>}
             <label className="field">Perihal<input value={docTitle} readOnly={lockMeta} onChange={(e) => setDocTitle(e.target.value)} placeholder="Surat Undangan Rapat" /></label>
             {groups.length > 0 && isAdmin && (
-              <label className="field">Lembaga
+              <label className="field">Badan/Departemen
                 <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-                  <option value="">Tanpa lembaga</option>
+                  <option value="">Tanpa badan/departemen</option>
                   {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </select>
               </label>

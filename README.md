@@ -169,7 +169,7 @@ Ubah nama dan NIM, ganti email (konfirmasi via email), ganti password (memverifi
 ### Kelompok surat
 **Jenis surat (10, berlaku untuk tiap instansi):** 01 Surat Ketetapan (SK), 02 Surat Keputusan (Skep), 03 Surat Rekomendasi (SR), 04 Surat Undangan (SU), 05 Surat Tugas (ST), 06 Surat Mandat (SM), 07 Surat Izin (SI), 08 Surat Permohonan (Spm), 09 Surat Peringatan (SP), 10 Surat Pemberitahuan (SPem). Di Manajemen Dokumen surat dikelompokkan instansi → jenis surat, dapat difilter per jenis, dan jenis wajib dipilih saat unggah. Nomor otomatis memakai token `{jenis}` (kode 01–10) dan `{singkatan}`; format bawaan 6 instansi: `{no}/{jenis}/{kode}/{bulan_romawi}/{tahun}`, mis. `001/04/BPH/XI/2026`, dengan urutan terpisah untuk tiap instansi + jenis. Aktifkan dengan menjalankan `supabase/instansi-setup.sql` (setelah workflow-setup.sql).
 
-**Instansi/lembaga (6 bawaan):** Himpunan Mahasiswa Teknik Elektro, Badan Pengurus Harian, Departemen Riset dan Teknologi, Departemen Pengembangan Sumber Daya Manusia, Departemen Komunikasi dan Informasi, Departemen Ekonomi dan Bisnis. Buat lewat tombol **Buat 6 instansi** di Manajemen Dokumen (admin/sekretaris) atau jalankan `supabase/instansi-setup.sql`. Surat tampil terkelompok per instansi (toggle **Per instansi / Daftar biasa**), instansi wajib dipilih saat unggah, dan 6 instansi bawaan tidak dapat dihapus atau diganti namanya.
+**Badan/Departemen (6 bawaan):** Himpunan Mahasiswa Teknik Elektro, Badan Pengurus Harian, Departemen Riset dan Teknologi, Departemen Pengembangan Sumber Daya Manusia, Departemen Komunikasi dan Informasi, Departemen Ekonomi dan Bisnis. Buat lewat tombol **Buat 6 instansi** di Manajemen Dokumen (admin/sekretaris) atau jalankan `supabase/instansi-setup.sql`. Surat tampil terkelompok per instansi (toggle **Per instansi / Daftar biasa**), instansi wajib dipilih saat unggah, dan 6 instansi bawaan tidak dapat dihapus atau diganti namanya.
 
 Di **Manajemen Dokumen**: buat/ubah/hapus kelompok (nama, warna, keterangan), filter per kelompok, pindahkan satu surat lewat dropdown atau banyak surat sekaligus (centang lalu **Terapkan**). Menghapus kelompok tidak menghapus surat. Kelompok juga dapat dipilih saat unggah, edit, dan penandatanganan.
 
@@ -221,13 +221,13 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 - **Nomor surat**: Super Admin dapat mengubahnya di Detail dokumen (juga dokumen terverifikasi), wajib alasan, tercatat di Riwayat Aktivitas. Nomor yang sudah tercetak di PDF tidak berubah.
 - **Tembusan**: daftar tembusan dikelola Super Admin (Pengaturan). Dokumen yang sudah ditandatangani dengan tembusan belum ACC terkunci (tidak bisa diunduh di Manajemen Dokumen, ZIP, maupun halaman verifikasi publik) sampai semua tembusan meng-ACC di menu Tembusan. Dokumen lama tidak terkunci.
 - **WhatsApp tembusan**: templat pesan dan kode negara diatur Super Admin; tombol WhatsApp di Detail dokumen membuka pesan siap kirim.
-- **Lembaga**: daftar lembaga dikelola Super Admin (tambah/ubah/hapus bebas); label "Instansi/kelompok" diganti "Lembaga".
+- **Badan/Departemen**: daftar badan/departemen dikelola Super Admin (tambah/ubah/hapus bebas); label "Instansi/kelompok/lembaga" diganti "Badan/Departemen". Token pesan WhatsApp kini `{badan}` (`{lembaga}` lama tetap berlaku).
 - **Tinggi footer bawaan**: diatur Super Admin (Pengaturan).
 - **Jenis surat**: 20 jenis (kode 01–20), singkatan ikut token `{singkatan}`.
 
 ### Pembaruan v4.1
 - Perbaikan: menu biru (sidebar) kini bisa di-scroll bila menunya panjang / layar pendek.
-- Fitur: tombol **Unduh semua (ZIP)** di Manajemen dokumen. Isi ZIP berfolder `Lembaga/Kode - Jenis surat/Nomor surat.pdf` plus `daftar-dokumen.csv`. Mengikuti filter yang aktif, opsional hanya yang terverifikasi, melewati dokumen yang masih menunggu ACC tembusan (maks. 300 PDF per unduhan).
+- Fitur: tombol **Unduh semua (ZIP)** di Manajemen dokumen. Isi ZIP berfolder `Badan/Departemen/Kode - Jenis surat/Nomor surat.pdf` plus `daftar-dokumen.csv`. Mengikuti filter yang aktif, opsional hanya yang terverifikasi, melewati dokumen yang masih menunggu ACC tembusan (maks. 300 PDF per unduhan).
 
 ### Pembaruan v4.2 (UI/UX)
 - Notifikasi toast (sukses/peringatan/gagal) menggantikan `alert()`; dialog konfirmasi menggantikan `confirm()`.

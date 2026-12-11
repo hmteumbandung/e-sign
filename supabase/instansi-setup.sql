@@ -1,5 +1,5 @@
 -- SIGNATURE HUB HMTE UMBandung
--- Pengelompokan surat berdasarkan 6 instansi/lembaga.
+-- Pengelompokan surat berdasarkan 6 badan/departemen.
 -- Jalankan SETELAH features-setup.sql dan workflow-setup.sql. Aman dijalankan berulang kali:
 -- instansi yang sudah ada tidak diduplikasi dan data lain tidak diubah.
 
@@ -23,7 +23,7 @@ where not exists (
 -- * Surat lama tidak dipindahkan otomatis; pindahkan lewat dropdown "Kelompok" atau centang beberapa surat.
 
 ------------------------------------------------------------------
--- Jenis surat (20 jenis, berlaku untuk tiap lembaga; 11-20 ada di update-v4.sql)
+-- Jenis surat (20 jenis, berlaku untuk tiap badan/departemen; 11-20 ada di update-v4.sql)
 --   01 Surat Ketetapan (SK)      06 Surat Mandat (SM)
 --   02 Surat Keputusan (Skep)    07 Surat Izin (SI)
 --   03 Surat Rekomendasi (SR)    08 Surat Permohonan (Spm)

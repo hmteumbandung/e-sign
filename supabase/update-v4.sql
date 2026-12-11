@@ -3,7 +3,7 @@
 -- ADITIF dan AMAN DIULANG: tidak menghapus/mengubah data yang sudah ada. Yang ditambahkan:
 --   1. 20 jenis surat (kode 01-20)                      -> melonggarkan constraint + fungsi penomoran
 --   2. Pengaturan khusus Super Admin                      -> tinggi footer default, WhatsApp tembusan (trigger penjaga)
---   3. Lembaga hanya dikelola Super Admin                 -> kebijakan document_groups
+--   3. Badan/Departemen hanya dikelola Super Admin                 -> kebijakan document_groups
 --   4. Tembusan (cc_recipients, document_cc) + ACC        -> dokumen terkunci (tidak bisa diunduh) sampai semua tembusan ACC
 --   5. Super Admin dapat mengubah nomor surat (termasuk yang sudah ditandatangani, wajib alasan, tercatat di audit)
 -- Dokumen lama TIDAK punya baris tembusan, sehingga tidak terkunci.
@@ -69,7 +69,7 @@ create trigger app_settings_guard_trg before insert or update or delete on publi
   for each row execute function public.app_settings_guard();
 
 ------------------------------------------------------------------
--- 3. Lembaga (document_groups) hanya dikelola Super Admin; semua akun login tetap dapat membaca
+-- 3. Badan/Departemen (document_groups) hanya dikelola Super Admin; semua akun login tetap dapat membaca
 ------------------------------------------------------------------
 drop policy if exists "staff manage groups" on public.document_groups;
 drop policy if exists "superadmin manage groups" on public.document_groups;

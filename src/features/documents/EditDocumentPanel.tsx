@@ -108,9 +108,9 @@ export default function EditDocumentPanel({ doc, steps, signers, groups = [], is
         <label>Nomor surat<input required value={number} onChange={(e) => setNumber(e.target.value)} /></label>
         <label>Perihal / nama dokumen<input required value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         {groups.length > 0 && (
-          <label>Lembaga
+          <label>Badan/Departemen
             <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-              <option value="">Tanpa lembaga</option>
+              <option value="">Tanpa badan/departemen</option>
               {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>
           </label>

@@ -47,7 +47,7 @@ export default function DocTable({ docs, actions, meId, mineIds, groups, renderG
         <thead>
           <tr>
             {selection && <th className="cell-check"><input type="checkbox" aria-label="Pilih semua" checked={allOn} onChange={(e) => selection.toggleAll(docs.map((d) => d.id), e.target.checked)} /></th>}
-            <th>Nomor dokumen</th><th>Perihal</th><th>Jenis</th>{showGroup && <th>Lembaga</th>}<th>Penandatangan</th><th>Tanggal</th><th>Status</th>{actions && <th></th>}
+            <th>Nomor dokumen</th><th>Perihal</th><th>Jenis</th>{showGroup && <th>Badan/Departemen</th>}<th>Penandatangan</th><th>Tanggal</th><th>Status</th>{actions && <th></th>}
           </tr>
         </thead>
         <tbody>
@@ -59,7 +59,7 @@ export default function DocTable({ docs, actions, meId, mineIds, groups, renderG
                 <td data-label="Nomor" className="cell-num"><b>{d.document_number}</b>{d.short_code && <small className="mono code-sm">{d.short_code}</small>}</td>
                 <td data-label="Perihal" className="cell-title">{d.title}</td>
                 <td data-label="Jenis">{renderJenis ? renderJenis(d) : jenisOf(d.letter_type) ? <span className="jenis-tag" title={jenisOf(d.letter_type)!.name}>{jenisOf(d.letter_type)!.code} · {jenisOf(d.letter_type)!.abbr}</span> : <span className="muted">—</span>}</td>
-                {showGroup && <td data-label="Lembaga">{renderGroup ? renderGroup(d) : <GroupChip group={d.group_id ? byId.get(d.group_id) : null} />}</td>}
+                {showGroup && <td data-label="Badan/Departemen">{renderGroup ? renderGroup(d) : <GroupChip group={d.group_id ? byId.get(d.group_id) : null} />}</td>}
                 <td data-label="Penandatangan">{renderSigner ? renderSigner(d) : d.signer_name || '—'}</td>
                 <td data-label="Tanggal">{d.issued_at || '—'}</td>
                 <td data-label="Status">

@@ -25,7 +25,7 @@ type Props = {
   /** akun yang boleh mengelola dokumen (admin / sekretaris aktif); null bila tidak */
   user: any;
   isAdmin?: boolean;
-  /** hanya Super Admin yang mengelola daftar lembaga */
+  /** hanya Super Admin yang mengelola daftar badan/departemen */
   isSuperAdmin?: boolean;
   docCc?: DocCc[];
   ccRecipients?: CcRecipient[];
@@ -132,13 +132,13 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     return () => { off = true; };
   }, [upGroup, upType, canManage, numTouched, docs.length]);
 
-  /** Super Admin: isi daftar lembaga dengan contoh awal bila masih kosong (selanjutnya dapat diubah/dihapus bebas). */
+  /** Super Admin: isi daftar badan/departemen dengan contoh awal bila masih kosong (selanjutnya dapat diubah/dihapus bebas). */
   async function seedInstansi() {
     if (!supabase || !user || !isSuperAdmin || groups.length) return;
     setSeedBusy(true); setSeedMsg('');
     const r = await supabase.from('document_groups').insert(INSTANSI.map((i) => ({ name: i.name, color: i.color, code: i.code, description: `Surat ${i.name}`, created_by: user.id }))).select('id');
     setSeedBusy(false);
-    if (r.error) { setSeedMsg(/duplicate|unique/i.test(r.error.message) ? 'Sebagian lembaga sudah ada. Muat ulang halaman.' : r.error.message); return; }
+    if (r.error) { setSeedMsg(/duplicate|unique/i.test(r.error.message) ? 'Sebagian badan/departemen sudah ada. Muat ulang halaman.' : r.error.message); return; }
     await reload();
   }
 
@@ -223,7 +223,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   // ---- ekspor & unduh massal ----
   const groupName = (d: Doc) => groups.find((g) => g.id === d.group_id)?.name || '';
   function exportRows(list: Doc[]): Cell[][] {
-    const head = ['Nomor surat', 'Perihal', 'Lembaga', 'Jenis surat', 'Penandatangan', 'Status', 'Tanggal surat', 'Waktu tanda tangan', 'Kode singkat', 'Verification ID', 'SHA-256', 'Revisi', 'Catatan penolakan'];
+    const head = ['Nomor surat', 'Perihal', 'Badan/Departemen', 'Jenis surat', 'Penandatangan', 'Status', 'Tanggal surat', 'Waktu tanda tangan', 'Kode singkat', 'Verification ID', 'SHA-256', 'Revisi', 'Catatan penolakan'];
     return [head, ...list.map((d) => {
       const sg = (stepsOf.get(d.id) || []).map((s) => `${s.step}. ${s.signer_name}${s.status === 'signed' ? ' ✓' : ''}`).join('; ') || d.signer_name || '';
       return [d.document_number, d.title, groupName(d), jenisLabel(d.letter_type), sg, statusLabel[d.status] || d.status, docDate(d), fmtDT(d.signed_at), d.short_code || '', d.verification_id, d.sha256 || '', d.revision || 1, d.reject_reason || ''];
@@ -235,7 +235,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
 
   /**
    * Unduh semua dokumen (sesuai filter/pencarian yang sedang aktif) sebagai satu ZIP dengan folder:
-   *   <Lembaga>/<kode - Jenis surat>/<nomor surat>.pdf   (+ daftar-dokumen.csv)
+   *   <Badan/Departemen>/<kode - Jenis surat>/<nomor surat>.pdf   (+ daftar-dokumen.csv)
    * Dokumen yang masih terkunci menunggu ACC tembusan dilewati.
    */
   async function downloadAllZip() {
@@ -245,16 +245,16 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     const list = pool.filter((d) => !isLocked(d));
     const locked = pool.length - list.length;
     if (!list.length) { setBulkMsg(pool.length ? 'Semua dokumen yang dipilih masih menunggu ACC tembusan.' : 'Tidak ada dokumen ber-PDF yang cocok dengan filter saat ini.'); return; }
-    if (list.length > 300) { setBulkMsg(`Maksimal 300 PDF sekali unduh (ada ${list.length}). Persempit dengan filter lembaga, jenis, atau tanggal.`); return; }
+    if (list.length > 300) { setBulkMsg(`Maksimal 300 PDF sekali unduh (ada ${list.length}). Persempit dengan filter badan/departemen, jenis, atau tanggal.`); return; }
     setBulkMsg('');
     const used = new Set<string>();
     const entries: { name: string; data: Uint8Array }[] = [];
     const failed: string[] = [];
-    const idx: string[][] = [['Lembaga', 'Jenis surat', 'Nomor surat', 'Perihal', 'Status', 'Tanggal surat', 'Berkas di ZIP']];
+    const idx: string[][] = [['Badan/Departemen', 'Jenis surat', 'Nomor surat', 'Perihal', 'Status', 'Tanggal surat', 'Berkas di ZIP']];
     const folderOf = (d: Doc) => {
       const g = groups.find((x) => x.id === d.group_id);
       const j = jenisOf(d.letter_type);
-      return `${safe(g?.name || 'Tanpa Lembaga')}/${safe(j ? `${j.code} - ${j.name}` : 'Tanpa Jenis Surat')}`;
+      return `${safe(g?.name || 'Tanpa Badan-Departemen')}/${safe(j ? `${j.code} - ${j.name}` : 'Tanpa Jenis Surat')}`;
     };
     const paths = list.map((d) => {
       const base = `${folderOf(d)}/${safe(d.document_number || d.id, 100)}`;
@@ -284,12 +284,12 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         if (!data) return;
         entries.push({ name: paths[i], data });
         const g = groups.find((x) => x.id === d.group_id);
-        idx.push([g?.name || 'Tanpa Lembaga', jenisLabel(d.letter_type) || 'Tanpa jenis surat', d.document_number, d.title, statusLabel[d.status] || d.status, docDate(d), paths[i]]);
+        idx.push([g?.name || 'Tanpa Badan-Departemen', jenisLabel(d.letter_type) || 'Tanpa jenis surat', d.document_number, d.title, statusLabel[d.status] || d.status, docDate(d), paths[i]]);
       });
       if (!entries.length) throw new Error(failed[0] || 'Tidak ada file yang berhasil diunduh.');
       const csv = '\ufeff' + idx.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
       entries.push({ name: 'daftar-dokumen.csv', data: new TextEncoder().encode(csv) });
-      downloadZip(`dokumen-per-lembaga-${stamp()}.zip`, entries);
+      downloadZip(`dokumen-per-badan-departemen-${stamp()}.zip`, entries);
       const notes = [`${entries.length - 1} PDF diunduh.`];
       if (locked) notes.push(`${locked} dilewati (menunggu ACC tembusan).`);
       if (failed.length) notes.push(`${failed.length} gagal: ${failed.slice(0, 2).join('; ')}${failed.length > 2 ? '…' : ''}`);
@@ -393,7 +393,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
       </select>
     ) : undefined}
     renderGroup={canManage ? (d) => (
-      <select className="group-select" aria-label={`Lembaga untuk ${d.document_number}`} value={d.group_id && groups.some((g) => g.id === d.group_id) ? d.group_id : ''} onChange={(e) => setGroup([d.id], e.target.value || null)}>
+      <select className="group-select" aria-label={`Badan/Departemen untuk ${d.document_number}`} value={d.group_id && groups.some((g) => g.id === d.group_id) ? d.group_id : ''} onChange={(e) => setGroup([d.id], e.target.value || null)}>
         <option value="">—</option>
         {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
       </select>
@@ -434,7 +434,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     <>
       <section className="panel">
         <div className="panel-head">
-          <div><h3>Manajemen dokumen</h3><p>Unggah arsip PDF, atur penandatangan, kelompokkan surat per lembaga, dan pantau statusnya.</p></div>
+          <div><h3>Manajemen dokumen</h3><p>Unggah arsip PDF, atur penandatangan, kelompokkan surat per badan/departemen, dan pantau statusnya.</p></div>
           <div className="head-actions">
             <span className="badge">{filtersOn ? `${visible.length} dari ${docs.length}` : `${docs.length}`} dokumen</span>
             <details className="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) e.currentTarget.open = false; }}>
@@ -442,37 +442,37 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
               <div className="menu-pop" role="menu">
                 <button type="button" role="menuitem" onClick={exportXlsx} disabled={!exportList.length}><FileSpreadsheet size={15} />Daftar surat (Excel)</button>
                 <button type="button" role="menuitem" onClick={exportCsv} disabled={!exportList.length}><FileText size={15} />Daftar surat (CSV)</button>
-                <button type="button" role="menuitem" onClick={downloadAllZip} disabled={Boolean(zipBusy)} title="Folder per lembaga dan jenis surat, mengikuti filter aktif"><Archive size={15} />Semua PDF (ZIP per folder)</button>
+                <button type="button" role="menuitem" onClick={downloadAllZip} disabled={Boolean(zipBusy)} title="Folder per badan/departemen dan jenis surat, mengikuti filter aktif"><Archive size={15} />Semua PDF (ZIP per folder)</button>
                 <label className="menu-check"><input type="checkbox" checked={onlyVerified} onChange={(e) => setOnlyVerified(e.target.checked)} />ZIP: hanya yang terverifikasi</label>
               </div>
             </details>
-            {isSuperAdmin && groupsReady && <button type="button" className="button ghost sm" onClick={() => setManageGroups((v) => !v)}><FolderCog size={14} />Kelola lembaga</button>}
+            {isSuperAdmin && groupsReady && <button type="button" className="button ghost sm" onClick={() => setManageGroups((v) => !v)}><FolderCog size={14} />Kelola badan/departemen</button>}
           </div>
         </div>
 
         {!groupsReady && <p className="notice">Pengelompokan surat belum aktif. Jalankan <code>supabase/features-setup.sql</code> di Supabase SQL Editor.</p>}
         {groupsReady && isSuperAdmin && groups.length === 0 && (
           <div className="notice seed-notice">
-            <span>Daftar lembaga masih kosong. Tambahkan lewat “Kelola lembaga”, atau isi dengan contoh awal.</span>
-            <button type="button" className="button primary sm" disabled={seedBusy} onClick={seedInstansi}><Building2 size={14} />{seedBusy ? 'Membuat…' : 'Isi lembaga contoh'}</button>
+            <span>Daftar badan/departemen masih kosong. Tambahkan lewat “Kelola badan/departemen”, atau isi dengan contoh awal.</span>
+            <button type="button" className="button primary sm" disabled={seedBusy} onClick={seedInstansi}><Building2 size={14} />{seedBusy ? 'Membuat…' : 'Isi badan/departemen contoh'}</button>
             {seedMsg && <span className="error">{seedMsg}</span>}
           </div>
         )}
-        {groupsReady && !isSuperAdmin && groups.length === 0 && <p className="notice">Daftar lembaga belum diatur. Hubungi Super Admin.</p>}
+        {groupsReady && !isSuperAdmin && groups.length === 0 && <p className="notice">Daftar badan/departemen belum diatur. Hubungi Super Admin.</p>}
 
         {groupsReady && (
-          <div className="gbar" role="tablist" aria-label="Lembaga">
+          <div className="gbar" role="tablist" aria-label="Badan/Departemen">
             <button type="button" role="tab" aria-selected={filter === 'all'} className={`gtab ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>Semua <b>{docs.length}</b></button>
             {groups.map((g) => (
               <button type="button" role="tab" aria-selected={filter === g.id} key={g.id} className={`gtab ${filter === g.id ? 'on' : ''}`} style={{ ['--gc' as any]: g.color }} onClick={() => setFilter(g.id)}><i />{g.name} <b>{counts.m.get(g.id) || 0}</b></button>
             ))}
-            <button type="button" role="tab" aria-selected={filter === 'none'} className={`gtab ${filter === 'none' ? 'on' : ''}`} onClick={() => setFilter('none')}>Tanpa lembaga <b>{counts.none}</b></button>
+            <button type="button" role="tab" aria-selected={filter === 'none'} className={`gtab ${filter === 'none' ? 'on' : ''}`} onClick={() => setFilter('none')}>Tanpa badan/departemen <b>{counts.none}</b></button>
           </div>
         )}
 
         {groupsReady && groups.length > 0 && (
           <div className="view-toggle" role="group" aria-label="Tampilan daftar surat">
-            <button type="button" className={`button ghost sm ${view === 'grouped' ? 'on' : ''}`} aria-pressed={view === 'grouped'} onClick={() => setView('grouped')}><Building2 size={14} />Per lembaga</button>
+            <button type="button" className={`button ghost sm ${view === 'grouped' ? 'on' : ''}`} aria-pressed={view === 'grouped'} onClick={() => setView('grouped')}><Building2 size={14} />Per badan/departemen</button>
             <button type="button" className={`button ghost sm ${view === 'list' ? 'on' : ''}`} aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={14} />Daftar biasa</button>
           </div>
         )}
@@ -506,10 +506,10 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
             <b>{selectedVisible.length} surat dipilih</b>
             {groupsReady && (
               <>
-                <select value={bulkGroup} onChange={(e) => setBulkGroup(e.target.value)} aria-label="Pindahkan ke lembaga">
-                  <option value="">Pindahkan ke lembaga…</option>
+                <select value={bulkGroup} onChange={(e) => setBulkGroup(e.target.value)} aria-label="Pindahkan ke badan/departemen">
+                  <option value="">Pindahkan ke badan/departemen…</option>
                   {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                  <option value="__none">Tanpa lembaga</option>
+                  <option value="__none">Tanpa badan/departemen</option>
                 </select>
                 <button type="button" className="button primary sm" disabled={!bulkGroup} onClick={applyBulk}><FolderInput size={14} />Terapkan</button>
               </>
@@ -538,7 +538,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         {filtersOn && (
           <div className="chips" aria-label="Filter aktif">
             {q && <button type="button" className="chip" onClick={() => setQ('')}>Cari: “{q}” <X size={12} /></button>}
-            {filter !== 'all' && <button type="button" className="chip" onClick={() => setFilter('all')}>Lembaga: {filter === 'none' ? 'Tanpa lembaga' : groups.find((g) => g.id === filter)?.name || '—'} <X size={12} /></button>}
+            {filter !== 'all' && <button type="button" className="chip" onClick={() => setFilter('all')}>Badan/Departemen: {filter === 'none' ? 'Tanpa badan/departemen' : groups.find((g) => g.id === filter)?.name || '—'} <X size={12} /></button>}
             {statusF && <button type="button" className="chip" onClick={() => setStatusF('')}>Status: {statusLabel[statusF] || statusF} <X size={12} /></button>}
             {typeF && <button type="button" className="chip" onClick={() => setTypeF('')}>Jenis: {jenisLabel(typeF)} <X size={12} /></button>}
             {signerF && <button type="button" className="chip" onClick={() => setSignerF('')}>TTE: {signerF} <X size={12} /></button>}
@@ -552,7 +552,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
             {sections.map((sec) => (
               <details className="inst-section" key={`${sec.id}-${narrowed}`} open={narrowed || undefined} style={{ ['--gc' as any]: sec.group?.color || '#64748B' }}>
                 <summary>
-                  {sec.group ? <span className="gchip" style={{ ['--gc' as any]: sec.group.color }}><i />{sec.group.name}</span> : <span className="gchip" style={{ ['--gc' as any]: '#64748B' }}><i />Tanpa lembaga</span>}
+                  {sec.group ? <span className="gchip" style={{ ['--gc' as any]: sec.group.color }}><i />{sec.group.name}</span> : <span className="gchip" style={{ ['--gc' as any]: '#64748B' }}><i />Tanpa badan/departemen</span>}
                   {sec.group?.code && <small className="mono code-sm">{sec.group.code}</small>}
                   <b className="inst-count">{sec.list.length} surat</b>
                 </summary>
@@ -568,7 +568,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
                         </details>
                       ))}
                   </div>
-                ) : <p className="muted small inst-empty">Belum ada surat untuk lembaga ini.</p>}
+                ) : <p className="muted small inst-empty">Belum ada surat untuk badan/departemen ini.</p>}
               </details>
             ))}
           </div>
@@ -599,9 +599,9 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
               </select>
             </label>
             {groupsReady && (
-              <label>Lembaga
+              <label>Badan/Departemen
                 <select required value={upGroup} onChange={(e) => setUpGroup(e.target.value)}>
-                  <option value="">Pilih lembaga…</option>
+                  <option value="">Pilih badan/departemen…</option>
                   {groups.map((g) => <option value={g.id} key={g.id}>{g.name}</option>)}
                 </select>
               </label>

@@ -1,19 +1,19 @@
 import type { DocGroup } from '../types';
 
-/** Contoh lembaga awal (hanya untuk tombol "Isi lembaga contoh" milik Super Admin saat daftar masih kosong). Daftar lembaga sebenarnya diatur Super Admin. */
+/** Contoh badan/departemen awal (hanya untuk tombol "Isi badan/departemen contoh" milik Super Admin saat daftar masih kosong). Daftar badan/departemen sebenarnya diatur Super Admin. */
 export const INSTANSI = [
   { name: 'Himpunan Mahasiswa Teknik Elektro', code: 'HMTE', color: '#2563EB' },
   { name: 'Badan Pengurus Harian', code: 'BPH', color: '#14213D' },
-  { name: 'Departemen Riset dan Teknologi', code: 'RISTEK', color: '#0891B2' },
-  { name: 'Departemen Pengembangan Sumber Daya Manusia', code: 'PSDM', color: '#16A34A' },
-  { name: 'Departemen Komunikasi dan Informasi', code: 'KOMINFO', color: '#7C3AED' },
-  { name: 'Departemen Ekonomi dan Bisnis', code: 'EKBIS', color: '#F59E0B' },
+  { name: 'Departemen Riset dan Teknologi', code: 'RISTEK', color: '#0E7490' },
+  { name: 'Departemen Pengembangan Sumber Daya Manusia', code: 'PSDM', color: '#0F766E' },
+  { name: 'Departemen Komunikasi dan Informasi', code: 'KOMINFO', color: '#4F5FD0' },
+  { name: 'Departemen Ekonomi dan Bisnis', code: 'EKBIS', color: '#B7791F' },
 ] as const;
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 const order = new Map<string, number>(INSTANSI.map((i, n) => [norm(i.name), n]));
 
-/** Urutkan: lembaga contoh awal mengikuti urutan resmi, lainnya menurut abjad. */
+/** Urutkan: badan/departemen contoh awal mengikuti urutan resmi, lainnya menurut abjad. */
 export function sortGroups(list: DocGroup[]): DocGroup[] {
   return [...list].sort((a, b) => {
     const ia = order.get(norm(a.name)), ib = order.get(norm(b.name));
@@ -24,7 +24,7 @@ export function sortGroups(list: DocGroup[]): DocGroup[] {
   });
 }
 
-/** 20 jenis surat; berlaku untuk setiap lembaga. Kode (01-20) dipakai token {jenis} pada nomor surat. */
+/** 20 jenis surat; berlaku untuk setiap badan/departemen. Kode (01-20) dipakai token {jenis} pada nomor surat. */
 export const JENIS_SURAT = [
   { code: '01', abbr: 'SK', name: 'Surat Ketetapan' },
   { code: '02', abbr: 'Skep', name: 'Surat Keputusan' },

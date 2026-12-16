@@ -372,9 +372,14 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
       const gname = groups.find((g) => g.id === upGroup)?.name || '';
       const phoneOf = (s: DocSigner) => owners.find((o) => o.id === s.owner_id)?.phone;
       let opened = false;
+      let why = '';
+      if (!items.length) why = ' Tidak ada penandatangan berstatus menunggu untuk diberi tahu.';
       if (items.length) {
         setSignNotify({ number: num, title, mode, items, docId, group: gname });
         const firstOk = items.find((s) => waValid(phoneOf(s), settings?.wa_country_code));
+        if (!firstOk) why = ` Nomor HP ${items.map((s) => s.signer_name).join(', ')} kosong/tidak valid. Isi di Database Pengurus.`;
+        else if (!autoWa) why = ' (buka-otomatis dimatikan)';
+        else if (!waTab) why = ' Peramban memblokir popup: izinkan popup untuk situs ini, atau pakai tombol WhatsApp di bawah.';
         if (firstOk && waTab) {
           waTab.location.href = waLink(phoneOf(firstOk), signMessage(settings?.wa_sign_template, { name: firstOk.signer_name, number: num, title, group: gname, url: signLink(docId!) }), settings?.wa_country_code);
           opened = true;
@@ -384,7 +389,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
       if (waTab && !opened) { try { waTab.close(); } catch { /* abaikan */ } }
 
       setNumTouched(false); setTitle(''); setFile(null); setUpType(''); setOwnerIds(['']); setMode('sequential');
-      setUpMsg({ kind: 'ok', text: `Dokumen ${num} diarsipkan dan menunggu tanda tangan.${opened ? ' WhatsApp penandatangan dibuka; kirim pesannya.' : ' Kirim pemberitahuan ke penandatangan lewat tombol WhatsApp di bawah.'}` });
+      setUpMsg({ kind: 'ok', text: `Dokumen ${num} diarsipkan dan menunggu tanda tangan.${opened ? ' WhatsApp penandatangan dibuka; kirim pesannya.' : `${why} Kirim pemberitahuan lewat tombol WhatsApp di bawah.`}` });
       await reload();
     } catch (e: any) {
       try { waTab?.close(); } catch { /* abaikan */ }

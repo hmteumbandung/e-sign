@@ -2171,47 +2171,46 @@ em.bad, small.bad { color: #a52b2b; font-style: normal; }
 em.bad { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
 .attention-list .bad { color: #a52b2b; }
 
-/* ===== v7.4: animasi & transisi halus (singkat, tidak berlebihan) ===== */
-@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* ===== v7.4: animasi & transisi yang nyaman (cepat, tenang, tidak mengganggu) ===== */
+:root { --ease: cubic-bezier(.2, .7, .2, 1); --t-fast: .12s; --t: .18s; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
-@keyframes drop-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 
-.page-enter { animation: fade-up .24s ease-out both; }
+/* Hanya saat pindah halaman; tidak diulang saat data dimuat ulang, mencari, atau memfilter */
+.page-enter { animation: fade-up var(--t) var(--ease) both; }
 
-.button, .icon-btn, .chip, .tab, .menu-pop button, .menu-check {
-  transition: background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .12s ease;
+/* Transisi warna saja (tanpa gerakan) agar terasa responsif dan tidak melayang */
+.button, .icon-btn, .chip, .tab, .menu-pop button, .menu-check, .sidebar nav a, .status {
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
-.button:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 4px 12px #14213d1f; }
-.button:not(:disabled):active { transform: translateY(0) scale(.98); box-shadow: none; }
-.icon-btn:not(:disabled):active { transform: scale(.92); }
+.button:not(:disabled):active { transform: scale(.98); }
+.icon-btn:not(:disabled):active { transform: scale(.94); }
+.button, .icon-btn { transition-property: background-color, color, border-color, box-shadow, transform; }
 
-.stat, .panel { transition: box-shadow .2s ease, transform .2s ease; }
-.stat:hover { transform: translateY(-2px); box-shadow: 0 8px 22px #14213d14; }
+/* Efek hover hanya untuk perangkat dengan mouse (di layar sentuh tidak "menempel") */
+@media (hover: hover) and (pointer: fine) {
+  .button:not(:disabled):hover { box-shadow: 0 2px 8px #14213d1a; }
+  .stat:hover { box-shadow: 0 6px 18px #14213d12; }
+  tbody tr:hover { background-color: #f3f7fd; }
+}
+.stat, .panel { transition: box-shadow var(--t) var(--ease); }
+tbody tr { transition: background-color var(--t-fast) var(--ease); }
 
-.sidebar nav a { transition: background-color .15s ease, transform .15s ease, color .15s ease; }
-.sidebar nav a:hover { transform: translateX(2px); }
-
-input, select, textarea { transition: border-color .15s ease, box-shadow .15s ease; }
+input, select, textarea { transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
 input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px #2563eb26; }
 
-.dlg-backdrop { animation: fade-in .16s ease-out; }
-.dlg-backdrop > .dlg, .dlg-backdrop .dlg { animation: pop-in .2s ease-out both; }
-.menu[open] .menu-pop { animation: drop-in .14s ease-out; }
-.menu > summary svg:last-child { transition: transform .15s ease; }
+/* Muncul sekali saja saat elemen baru dibuka */
+.dlg-backdrop { animation: fade-in var(--t-fast) ease-out; }
+.dlg-backdrop .dlg { animation: pop-in var(--t) var(--ease) both; }
+.menu[open] .menu-pop { animation: drop-in var(--t-fast) var(--ease); }
+.menu > summary svg:last-child { transition: transform var(--t) var(--ease); }
 .menu[open] > summary svg:last-child { transform: rotate(180deg); }
+.chips, .cc-notify, .lock-banner, .zip-progress { animation: fade-up var(--t) var(--ease) both; }
+.sidebar-backdrop { animation: fade-in var(--t) ease-out; }
 
-.tab { position: relative; }
-.chip { animation: fade-in .15s ease-out; }
-.chips, .cc-notify, .lock-banner, .zip-progress { animation: fade-up .2s ease-out both; }
-.status { transition: background-color .2s ease, color .2s ease; }
-
-tbody tr { transition: background-color .12s ease; animation: fade-in .22s ease-out both; }
-tbody tr:hover { background-color: #f3f7fd; }
-.share-row, .attention-list li { transition: background-color .12s ease; }
-.sidebar-backdrop { animation: fade-in .18s ease-out; }
-
+/* Kurangi gerakan: hormati pengaturan aksesibilitas perangkat */
 @media (prefers-reduced-motion: reduce) {
-  .page-enter, .dlg-backdrop, .dlg, .menu-pop, .chip, .chips, .cc-notify, .lock-banner, .zip-progress, tbody tr, .sidebar-backdrop { animation: none !important; }
-  .button, .stat, .panel, .sidebar nav a { transition: none !important; transform: none !important; }
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }

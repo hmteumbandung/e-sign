@@ -261,3 +261,6 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 
 ### Pembaruan v7.2
 - Setelah sekretaris **Upload dan hitung SHA-256**, aplikasi langsung membuka WhatsApp ke penandatangan (nomor dari Database Pengurus) dengan templat pesan Super Admin. Ada centang untuk mematikan buka-otomatis dan daftar tombol WhatsApp/Salin di bawah formulir. Berurutan: penandatangan pertama; bebas urutan: semua. Tanpa SQL baru.
+
+### Pembaruan v7.4
+- Animasi/transisi halus: perpindahan halaman (fade + geser 6px), tombol (naik 1px saat hover, menekan saat klik), kartu statistik, menu samping, dialog (muncul membesar ringan), menu Ekspor, baris tabel, fokus input. Semua ≤ 0,25 detik dan otomatis mati bila perangkat memakai "kurangi gerakan" (prefers-reduced-motion). Hanya CSS + satu pembungkus rute.

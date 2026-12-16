@@ -375,7 +375,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
       let why = '';
       if (!items.length) why = ' Tidak ada penandatangan berstatus menunggu untuk diberi tahu.';
       if (items.length) {
-        setSignNotify({ number: num, title, mode, items, docId, group: gname });
+        setSignNotify({ number: num, title, mode, items, docId: docId as string, group: gname });
         const firstOk = items.find((s) => waValid(phoneOf(s), settings?.wa_country_code));
         if (!firstOk) why = ` Nomor HP ${items.map((s) => s.signer_name).join(', ')} kosong/tidak valid. Isi di Database Pengurus.`;
         else if (!autoWa) why = ' (buka-otomatis dimatikan)';

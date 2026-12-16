@@ -267,3 +267,6 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 
 ### Pembaruan v7.5
 - Animasi dibuat lebih nyaman: tanpa animasi pada baris tabel (tidak berkedip saat mencari/memfilter), tanpa efek melayang pada kartu dan menu, hover hanya di perangkat bermouse, durasi 0,12–0,18 detik, transisi warna saja untuk tombol/menu, dan "kurangi gerakan" mematikan semuanya.
+
+### Pembaruan v7.6
+- Perbaikan error TypeScript mode `strict` pada upload (`docId` bisa `null`) yang membuat `npm run build` gagal pada v7.2–v7.5, sehingga fitur WhatsApp setelah upload tidak ikut ter-deploy. Pastikan `npm run build` selesai tanpa error sebelum deploy.

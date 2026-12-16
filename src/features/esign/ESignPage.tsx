@@ -8,6 +8,7 @@ import SignaturePad from './SignaturePad';
 import { processPngBytes, processUploadedPng, type SignatureAsset } from './signatureImage';
 import { DEFAULT_FOOTER_TEXT, QR_DEFAULT_H_CM, QR_DEFAULT_W_CM, buildVerifyUrl, formatSignedAt, renderQrBlock, sha256Hex, shortCode, stampPdf } from './pdfStamp';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import { docFileName } from '../../lib/fileName';
 import CcWhatsApp from '../../components/CcWhatsApp';
 import { CM, ccMessage, tembusanLink, waLink, waValid } from '../../lib/appUrl';
 import type { AppSettings, CcRecipient, DocCc, DocGroup, DocSigner } from '../../types';
@@ -432,7 +433,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
     const url = URL.createObjectURL(new Blob([result.bytes as BlobPart], { type: 'application/pdf' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${pdf.name.replace(/\.pdf$/i, '').replace(/[^\w.-]+/g, '_')}_signed.pdf`;
+    a.download = docTitle.trim() || docNumber.trim() ? docFileName(docTitle, docNumber) : docFileName(pdf.name.replace(/\.pdf$/i, ''), '');
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -771,9 +772,9 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
             {!sourceDoc && isAdmin && <button type="button" className="button ghost sm" onClick={fillAutoNumber}>Isi nomor otomatis</button>}
             <label className="field">Perihal<input value={docTitle} readOnly={lockMeta} onChange={(e) => setDocTitle(e.target.value)} placeholder="Surat Undangan Rapat" /></label>
             {groups.length > 0 && isAdmin && (
-              <label className="field">Badan/Departemen
+              <label className="field">Lembaga
                 <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-                  <option value="">Tanpa badan/departemen</option>
+                  <option value="">Tanpa lembaga</option>
                   {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </select>
               </label>

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Download, Eye, Lock, RotateCcw, XCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import { docFileName } from '../../lib/fileName';
 import CcWhatsApp from '../../components/CcWhatsApp';
 import { ccMessage, tembusanLink } from '../../lib/appUrl';
 import PdfViewer from '../esign/PdfViewer';
@@ -78,7 +79,7 @@ export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipien
 
   async function download(d: Doc) {
     if (!supabase || !d.file_path) return;
-    const r = await supabase.storage.from('documents').createSignedUrl(d.file_path, 120, { download: `${d.document_number.replace(/[^\w.-]+/g, '_')}.pdf` });
+    const r = await supabase.storage.from('documents').createSignedUrl(d.file_path, 120, { download: docFileName(d.title, d.document_number) });
     if (r.error) { setErr(r.error.message); return; }
     window.open(r.data.signedUrl, '_blank', 'noopener');
   }

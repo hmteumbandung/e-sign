@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, ChevronDown, Archive, Building2, Eye, FileSpreadsheet, FileText, FolderCog, FolderInput, List, Lock, Search, Trash2, UploadCloud } from 'lucide-react';
+import { X, ChevronDown, Archive, Building2, Eye, FileSpreadsheet, FileText, FolderCog, FolderInput, List, Lock, MessageCircle, Search, Trash2, UploadCloud } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
+import { docFileName } from '../../lib/fileName';
+import SignerWhatsApp from '../../components/SignerWhatsApp';
+import { signLink, signMessage, waLink, waValid } from '../../lib/appUrl';
 import { useConfirm } from '../../components/useConfirm';
 import DocTable, { GroupChip, hashFile, statusLabel } from './DocTable';
 import EditDocumentPanel, { EDITABLE_STATUSES } from './EditDocumentPanel';
@@ -25,7 +28,7 @@ type Props = {
   /** akun yang boleh mengelola dokumen (admin / sekretaris aktif); null bila tidak */
   user: any;
   isAdmin?: boolean;
-  /** hanya Super Admin yang mengelola daftar badan/departemen */
+  /** hanya Super Admin yang mengelola daftar lembaga */
   isSuperAdmin?: boolean;
   docCc?: DocCc[];
   ccRecipients?: CcRecipient[];
@@ -47,6 +50,8 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   const [upType, setUpType] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [autoWa, setAutoWa] = useState(true);
+  const [signNotify, setSignNotify] = useState<{ number: string; title: string; mode: SignMode; items: DocSigner[]; docId: string; group: string } | null>(null);
   const [upMsg, setUpMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [editing, setEditing] = useState<Doc | null>(null);
   const [detail, setDetail] = useState<Doc | null>(null);
@@ -132,13 +137,13 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     return () => { off = true; };
   }, [upGroup, upType, canManage, numTouched, docs.length]);
 
-  /** Super Admin: isi daftar badan/departemen dengan contoh awal bila masih kosong (selanjutnya dapat diubah/dihapus bebas). */
+  /** Super Admin: isi daftar lembaga dengan contoh awal bila masih kosong (selanjutnya dapat diubah/dihapus bebas). */
   async function seedInstansi() {
     if (!supabase || !user || !isSuperAdmin || groups.length) return;
     setSeedBusy(true); setSeedMsg('');
     const r = await supabase.from('document_groups').insert(INSTANSI.map((i) => ({ name: i.name, color: i.color, code: i.code, description: `Surat ${i.name}`, created_by: user.id }))).select('id');
     setSeedBusy(false);
-    if (r.error) { setSeedMsg(/duplicate|unique/i.test(r.error.message) ? 'Sebagian badan/departemen sudah ada. Muat ulang halaman.' : r.error.message); return; }
+    if (r.error) { setSeedMsg(/duplicate|unique/i.test(r.error.message) ? 'Sebagian lembaga sudah ada. Muat ulang halaman.' : r.error.message); return; }
     await reload();
   }
 
@@ -223,7 +228,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   // ---- ekspor & unduh massal ----
   const groupName = (d: Doc) => groups.find((g) => g.id === d.group_id)?.name || '';
   function exportRows(list: Doc[]): Cell[][] {
-    const head = ['Nomor surat', 'Perihal', 'Badan/Departemen', 'Jenis surat', 'Penandatangan', 'Status', 'Tanggal surat', 'Waktu tanda tangan', 'Kode singkat', 'Verification ID', 'SHA-256', 'Revisi', 'Catatan penolakan'];
+    const head = ['Nomor surat', 'Perihal', 'Lembaga', 'Jenis surat', 'Penandatangan', 'Status', 'Tanggal surat', 'Waktu tanda tangan', 'Kode singkat', 'Verification ID', 'SHA-256', 'Revisi', 'Catatan penolakan'];
     return [head, ...list.map((d) => {
       const sg = (stepsOf.get(d.id) || []).map((s) => `${s.step}. ${s.signer_name}${s.status === 'signed' ? ' ✓' : ''}`).join('; ') || d.signer_name || '';
       return [d.document_number, d.title, groupName(d), jenisLabel(d.letter_type), sg, statusLabel[d.status] || d.status, docDate(d), fmtDT(d.signed_at), d.short_code || '', d.verification_id, d.sha256 || '', d.revision || 1, d.reject_reason || ''];
@@ -235,7 +240,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
 
   /**
    * Unduh semua dokumen (sesuai filter/pencarian yang sedang aktif) sebagai satu ZIP dengan folder:
-   *   <Badan/Departemen>/<kode - Jenis surat>/<nomor surat>.pdf   (+ daftar-dokumen.csv)
+   *   <Lembaga>/<kode - Jenis surat>/<nomor surat>.pdf   (+ daftar-dokumen.csv)
    * Dokumen yang masih terkunci menunggu ACC tembusan dilewati.
    */
   async function downloadAllZip() {
@@ -245,19 +250,19 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     const list = pool.filter((d) => !isLocked(d));
     const locked = pool.length - list.length;
     if (!list.length) { setBulkMsg(pool.length ? 'Semua dokumen yang dipilih masih menunggu ACC tembusan.' : 'Tidak ada dokumen ber-PDF yang cocok dengan filter saat ini.'); return; }
-    if (list.length > 300) { setBulkMsg(`Maksimal 300 PDF sekali unduh (ada ${list.length}). Persempit dengan filter badan/departemen, jenis, atau tanggal.`); return; }
+    if (list.length > 300) { setBulkMsg(`Maksimal 300 PDF sekali unduh (ada ${list.length}). Persempit dengan filter lembaga, jenis, atau tanggal.`); return; }
     setBulkMsg('');
     const used = new Set<string>();
     const entries: { name: string; data: Uint8Array }[] = [];
     const failed: string[] = [];
-    const idx: string[][] = [['Badan/Departemen', 'Jenis surat', 'Nomor surat', 'Perihal', 'Status', 'Tanggal surat', 'Berkas di ZIP']];
+    const idx: string[][] = [['Lembaga', 'Jenis surat', 'Nomor surat', 'Perihal', 'Status', 'Tanggal surat', 'Berkas di ZIP']];
     const folderOf = (d: Doc) => {
       const g = groups.find((x) => x.id === d.group_id);
       const j = jenisOf(d.letter_type);
-      return `${safe(g?.name || 'Tanpa Badan-Departemen')}/${safe(j ? `${j.code} - ${j.name}` : 'Tanpa Jenis Surat')}`;
+      return `${safe(g?.name || 'Tanpa Lembaga')}/${safe(j ? `${j.code} - ${j.name}` : 'Tanpa Jenis Surat')}`;
     };
     const paths = list.map((d) => {
-      const base = `${folderOf(d)}/${safe(d.document_number || d.id, 100)}`;
+      const base = `${folderOf(d)}/${docFileName(d.title || d.id, d.document_number).replace(/\.pdf$/, '')}`;
       let path = `${base}.pdf`, n = 2;
       while (used.has(path.toLowerCase())) path = `${base} (${n++}).pdf`;
       used.add(path.toLowerCase());
@@ -284,12 +289,12 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         if (!data) return;
         entries.push({ name: paths[i], data });
         const g = groups.find((x) => x.id === d.group_id);
-        idx.push([g?.name || 'Tanpa Badan-Departemen', jenisLabel(d.letter_type) || 'Tanpa jenis surat', d.document_number, d.title, statusLabel[d.status] || d.status, docDate(d), paths[i]]);
+        idx.push([g?.name || 'Tanpa Lembaga', jenisLabel(d.letter_type) || 'Tanpa jenis surat', d.document_number, d.title, statusLabel[d.status] || d.status, docDate(d), paths[i]]);
       });
       if (!entries.length) throw new Error(failed[0] || 'Tidak ada file yang berhasil diunduh.');
       const csv = '\ufeff' + idx.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
       entries.push({ name: 'daftar-dokumen.csv', data: new TextEncoder().encode(csv) });
-      downloadZip(`dokumen-per-badan-departemen-${stamp()}.zip`, entries);
+      downloadZip(`dokumen-per-lembaga-${stamp()}.zip`, entries);
       const notes = [`${entries.length - 1} PDF diunduh.`];
       if (locked) notes.push(`${locked} dilewati (menunggu ACC tembusan).`);
       if (failed.length) notes.push(`${failed.length} gagal: ${failed.slice(0, 2).join('; ')}${failed.length > 2 ? '…' : ''}`);
@@ -314,8 +319,8 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         const d = list[i];
         const r = await supabase.storage.from('documents').download(d.file_path!);
         if (r.error) throw new Error(`${d.document_number}: ${r.error.message}`);
-        let name = d.document_number.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() || d.id;
-        while (used.has(name.toLowerCase())) name += '-2';
+        let name = docFileName(d.title, d.document_number).replace(/\.pdf$/, '');
+        while (used.has(name.toLowerCase())) name += ' - 2';
         used.add(name.toLowerCase());
         entries.push({ name: `${name}.pdf`, data: new Uint8Array(await r.data.arrayBuffer()) });
       }
@@ -332,6 +337,10 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     if (!chosen.length || chosen.length !== ownerIds.length) { setUpMsg({ kind: 'error', text: 'Pilih penandatangan pada semua baris, atau hapus baris yang kosong.' }); return; }
     setBusy(true);
     setUpMsg(null);
+    setSignNotify(null);
+    // Tab dibuka saat klik (agar tidak diblokir peramban); diarahkan ke WhatsApp penandatangan setelah unggah berhasil.
+    let waTab: Window | null = null;
+    if (autoWa) { try { waTab = window.open('about:blank', '_blank'); if (waTab) waTab.document.title = 'Membuka WhatsApp…'; } catch { waTab = null; } }
     let path: string | null = null;
     let docId: string | null = null;
     try {
@@ -357,10 +366,28 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
       const sg = await supabase.rpc('set_document_signers', { p_doc: docId, p_signers: chosen.map((o) => ({ owner_id: o })), p_mode: mode });
       if (sg.error) throw sg.error;
 
+      // Beri tahu penandatangan lewat WhatsApp (nomor dari Database Pengurus)
+      const fresh = await supabase.from('document_signers').select('*').eq('document_id', docId).order('step');
+      const items = ((fresh.data || []) as DocSigner[]).filter((s) => s.status === 'pending');
+      const gname = groups.find((g) => g.id === upGroup)?.name || '';
+      const phoneOf = (s: DocSigner) => owners.find((o) => o.id === s.owner_id)?.phone;
+      let opened = false;
+      if (items.length) {
+        setSignNotify({ number: num, title, mode, items, docId, group: gname });
+        const firstOk = items.find((s) => waValid(phoneOf(s), settings?.wa_country_code));
+        if (firstOk && waTab) {
+          waTab.location.href = waLink(phoneOf(firstOk), signMessage(settings?.wa_sign_template, { name: firstOk.signer_name, number: num, title, group: gname, url: signLink(docId!) }), settings?.wa_country_code);
+          opened = true;
+          supabase.rpc('mark_document_signer_sent', { p_step: firstOk.id });
+        }
+      }
+      if (waTab && !opened) { try { waTab.close(); } catch { /* abaikan */ } }
+
       setNumTouched(false); setTitle(''); setFile(null); setUpType(''); setOwnerIds(['']); setMode('sequential');
-      setUpMsg({ kind: 'ok', text: `Dokumen ${num} diarsipkan dan menunggu tanda tangan. Buka Detail untuk mengirim tautan permintaan tanda tangan.` });
+      setUpMsg({ kind: 'ok', text: `Dokumen ${num} diarsipkan dan menunggu tanda tangan.${opened ? ' WhatsApp penandatangan dibuka; kirim pesannya.' : ' Kirim pemberitahuan ke penandatangan lewat tombol WhatsApp di bawah.'}` });
       await reload();
     } catch (e: any) {
+      try { waTab?.close(); } catch { /* abaikan */ }
       if (docId) await supabase.from('documents').delete().eq('id', docId);
       if (path) await supabase.storage.from('documents').remove([path]);
       const m = String(e?.message || 'Upload gagal');
@@ -393,7 +420,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
       </select>
     ) : undefined}
     renderGroup={canManage ? (d) => (
-      <select className="group-select" aria-label={`Badan/Departemen untuk ${d.document_number}`} value={d.group_id && groups.some((g) => g.id === d.group_id) ? d.group_id : ''} onChange={(e) => setGroup([d.id], e.target.value || null)}>
+      <select className="group-select" aria-label={`Lembaga untuk ${d.document_number}`} value={d.group_id && groups.some((g) => g.id === d.group_id) ? d.group_id : ''} onChange={(e) => setGroup([d.id], e.target.value || null)}>
         <option value="">—</option>
         {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
       </select>
@@ -434,7 +461,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     <>
       <section className="panel">
         <div className="panel-head">
-          <div><h3>Manajemen dokumen</h3><p>Unggah arsip PDF, atur penandatangan, kelompokkan surat per badan/departemen, dan pantau statusnya.</p></div>
+          <div><h3>Manajemen dokumen</h3><p>Unggah arsip PDF, atur penandatangan, kelompokkan surat per lembaga, dan pantau statusnya.</p></div>
           <div className="head-actions">
             <span className="badge">{filtersOn ? `${visible.length} dari ${docs.length}` : `${docs.length}`} dokumen</span>
             <details className="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) e.currentTarget.open = false; }}>
@@ -442,37 +469,37 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
               <div className="menu-pop" role="menu">
                 <button type="button" role="menuitem" onClick={exportXlsx} disabled={!exportList.length}><FileSpreadsheet size={15} />Daftar surat (Excel)</button>
                 <button type="button" role="menuitem" onClick={exportCsv} disabled={!exportList.length}><FileText size={15} />Daftar surat (CSV)</button>
-                <button type="button" role="menuitem" onClick={downloadAllZip} disabled={Boolean(zipBusy)} title="Folder per badan/departemen dan jenis surat, mengikuti filter aktif"><Archive size={15} />Semua PDF (ZIP per folder)</button>
+                <button type="button" role="menuitem" onClick={downloadAllZip} disabled={Boolean(zipBusy)} title="Folder per lembaga dan jenis surat, mengikuti filter aktif"><Archive size={15} />Semua PDF (ZIP per folder)</button>
                 <label className="menu-check"><input type="checkbox" checked={onlyVerified} onChange={(e) => setOnlyVerified(e.target.checked)} />ZIP: hanya yang terverifikasi</label>
               </div>
             </details>
-            {isSuperAdmin && groupsReady && <button type="button" className="button ghost sm" onClick={() => setManageGroups((v) => !v)}><FolderCog size={14} />Kelola badan/departemen</button>}
+            {isSuperAdmin && groupsReady && <button type="button" className="button ghost sm" onClick={() => setManageGroups((v) => !v)}><FolderCog size={14} />Kelola lembaga</button>}
           </div>
         </div>
 
         {!groupsReady && <p className="notice">Pengelompokan surat belum aktif. Jalankan <code>supabase/features-setup.sql</code> di Supabase SQL Editor.</p>}
         {groupsReady && isSuperAdmin && groups.length === 0 && (
           <div className="notice seed-notice">
-            <span>Daftar badan/departemen masih kosong. Tambahkan lewat “Kelola badan/departemen”, atau isi dengan contoh awal.</span>
-            <button type="button" className="button primary sm" disabled={seedBusy} onClick={seedInstansi}><Building2 size={14} />{seedBusy ? 'Membuat…' : 'Isi badan/departemen contoh'}</button>
+            <span>Daftar lembaga masih kosong. Tambahkan lewat “Kelola lembaga”, atau isi dengan contoh awal.</span>
+            <button type="button" className="button primary sm" disabled={seedBusy} onClick={seedInstansi}><Building2 size={14} />{seedBusy ? 'Membuat…' : 'Isi lembaga contoh'}</button>
             {seedMsg && <span className="error">{seedMsg}</span>}
           </div>
         )}
-        {groupsReady && !isSuperAdmin && groups.length === 0 && <p className="notice">Daftar badan/departemen belum diatur. Hubungi Super Admin.</p>}
+        {groupsReady && !isSuperAdmin && groups.length === 0 && <p className="notice">Daftar lembaga belum diatur. Hubungi Super Admin.</p>}
 
         {groupsReady && (
-          <div className="gbar" role="tablist" aria-label="Badan/Departemen">
+          <div className="gbar" role="tablist" aria-label="Lembaga">
             <button type="button" role="tab" aria-selected={filter === 'all'} className={`gtab ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>Semua <b>{docs.length}</b></button>
             {groups.map((g) => (
               <button type="button" role="tab" aria-selected={filter === g.id} key={g.id} className={`gtab ${filter === g.id ? 'on' : ''}`} style={{ ['--gc' as any]: g.color }} onClick={() => setFilter(g.id)}><i />{g.name} <b>{counts.m.get(g.id) || 0}</b></button>
             ))}
-            <button type="button" role="tab" aria-selected={filter === 'none'} className={`gtab ${filter === 'none' ? 'on' : ''}`} onClick={() => setFilter('none')}>Tanpa badan/departemen <b>{counts.none}</b></button>
+            <button type="button" role="tab" aria-selected={filter === 'none'} className={`gtab ${filter === 'none' ? 'on' : ''}`} onClick={() => setFilter('none')}>Tanpa lembaga <b>{counts.none}</b></button>
           </div>
         )}
 
         {groupsReady && groups.length > 0 && (
           <div className="view-toggle" role="group" aria-label="Tampilan daftar surat">
-            <button type="button" className={`button ghost sm ${view === 'grouped' ? 'on' : ''}`} aria-pressed={view === 'grouped'} onClick={() => setView('grouped')}><Building2 size={14} />Per badan/departemen</button>
+            <button type="button" className={`button ghost sm ${view === 'grouped' ? 'on' : ''}`} aria-pressed={view === 'grouped'} onClick={() => setView('grouped')}><Building2 size={14} />Per lembaga</button>
             <button type="button" className={`button ghost sm ${view === 'list' ? 'on' : ''}`} aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={14} />Daftar biasa</button>
           </div>
         )}
@@ -506,10 +533,10 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
             <b>{selectedVisible.length} surat dipilih</b>
             {groupsReady && (
               <>
-                <select value={bulkGroup} onChange={(e) => setBulkGroup(e.target.value)} aria-label="Pindahkan ke badan/departemen">
-                  <option value="">Pindahkan ke badan/departemen…</option>
+                <select value={bulkGroup} onChange={(e) => setBulkGroup(e.target.value)} aria-label="Pindahkan ke lembaga">
+                  <option value="">Pindahkan ke lembaga…</option>
                   {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                  <option value="__none">Tanpa badan/departemen</option>
+                  <option value="__none">Tanpa lembaga</option>
                 </select>
                 <button type="button" className="button primary sm" disabled={!bulkGroup} onClick={applyBulk}><FolderInput size={14} />Terapkan</button>
               </>
@@ -538,7 +565,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         {filtersOn && (
           <div className="chips" aria-label="Filter aktif">
             {q && <button type="button" className="chip" onClick={() => setQ('')}>Cari: “{q}” <X size={12} /></button>}
-            {filter !== 'all' && <button type="button" className="chip" onClick={() => setFilter('all')}>Badan/Departemen: {filter === 'none' ? 'Tanpa badan/departemen' : groups.find((g) => g.id === filter)?.name || '—'} <X size={12} /></button>}
+            {filter !== 'all' && <button type="button" className="chip" onClick={() => setFilter('all')}>Lembaga: {filter === 'none' ? 'Tanpa lembaga' : groups.find((g) => g.id === filter)?.name || '—'} <X size={12} /></button>}
             {statusF && <button type="button" className="chip" onClick={() => setStatusF('')}>Status: {statusLabel[statusF] || statusF} <X size={12} /></button>}
             {typeF && <button type="button" className="chip" onClick={() => setTypeF('')}>Jenis: {jenisLabel(typeF)} <X size={12} /></button>}
             {signerF && <button type="button" className="chip" onClick={() => setSignerF('')}>TTE: {signerF} <X size={12} /></button>}
@@ -552,7 +579,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
             {sections.map((sec) => (
               <details className="inst-section" key={`${sec.id}-${narrowed}`} open={narrowed || undefined} style={{ ['--gc' as any]: sec.group?.color || '#64748B' }}>
                 <summary>
-                  {sec.group ? <span className="gchip" style={{ ['--gc' as any]: sec.group.color }}><i />{sec.group.name}</span> : <span className="gchip" style={{ ['--gc' as any]: '#64748B' }}><i />Tanpa badan/departemen</span>}
+                  {sec.group ? <span className="gchip" style={{ ['--gc' as any]: sec.group.color }}><i />{sec.group.name}</span> : <span className="gchip" style={{ ['--gc' as any]: '#64748B' }}><i />Tanpa lembaga</span>}
                   {sec.group?.code && <small className="mono code-sm">{sec.group.code}</small>}
                   <b className="inst-count">{sec.list.length} surat</b>
                 </summary>
@@ -568,7 +595,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
                         </details>
                       ))}
                   </div>
-                ) : <p className="muted small inst-empty">Belum ada surat untuk badan/departemen ini.</p>}
+                ) : <p className="muted small inst-empty">Belum ada surat untuk lembaga ini.</p>}
               </details>
             ))}
           </div>
@@ -599,9 +626,9 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
               </select>
             </label>
             {groupsReady && (
-              <label>Badan/Departemen
+              <label>Lembaga
                 <select required value={upGroup} onChange={(e) => setUpGroup(e.target.value)}>
-                  <option value="">Pilih badan/departemen…</option>
+                  <option value="">Pilih lembaga…</option>
                   {groups.map((g) => <option value={g.id} key={g.id}>{g.name}</option>)}
                 </select>
               </label>
@@ -612,7 +639,21 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
               <SignerListEditor owners={activeOwners} value={ownerIds} mode={mode} onChange={(v, m) => { setOwnerIds(v); setMode(m); }} />
             </div>
             {numTouched && <div className="full"><button type="button" className="button ghost sm" onClick={() => setNumTouched(false)}>Kembali ke nomor otomatis</button></div>}
+            <label className="check small" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={autoWa} onChange={(e) => setAutoWa(e.target.checked)} />Setelah upload, langsung buka WhatsApp untuk memberi tahu penandatangan</label>
             {upMsg && <p className={upMsg.kind === 'ok' ? 'ok' : 'error'} style={{ gridColumn: '1 / -1' }}>{upMsg.text}</p>}
+            {signNotify && (
+              <div className="cc-notify" style={{ gridColumn: '1 / -1' }} role="region" aria-label="Kirim WhatsApp ke penandatangan">
+                <h4><MessageCircle size={16} />Beri tahu penandatangan lewat WhatsApp</h4>
+                <p className="muted small">{signNotify.mode === 'sequential' ? 'Penandatanganan berurutan: beri tahu penandatangan pertama sekarang; berikutnya bisa diberi tahu setelah gilirannya (dari Detail dokumen).' : 'Penandatanganan bebas urutan: beri tahu semua penandatangan.'}</p>
+                {signNotify.items.filter((s) => signNotify.mode !== 'sequential' || s.step === signNotify.items[0].step).map((s) => (
+                  <div key={s.id} className="share-row">
+                    <span>{s.signer_name}{s.signer_position ? <small className="muted"> — {s.signer_position}</small> : null}</span>
+                    <SignerWhatsApp step={s} phone={owners.find((o) => o.id === s.owner_id)?.phone} country={settings?.wa_country_code} canMark onMarked={reload}
+                      text={signMessage(settings?.wa_sign_template, { name: s.signer_name, number: signNotify.number, title: signNotify.title, group: signNotify.group, url: signLink(signNotify.docId) })} />
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="form-actions"><button className="button primary" disabled={busy || !file}><UploadCloud size={17} />{busy ? 'Mengunggah...' : 'Upload dan hitung SHA-256'}</button></div>
           </form>
         )}

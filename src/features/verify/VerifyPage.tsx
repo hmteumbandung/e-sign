@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Camera, Download, Eye, ShieldCheck, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { docFileName } from '../../lib/fileName';
 import { useToast } from '../../components/Toast';
 import { sha256Hex } from '../esign/pdfStamp';
 import PdfViewer from '../esign/PdfViewer';
@@ -73,7 +74,7 @@ export default function VerifyPage() {
     } catch (e: any) { setPreviewErr(e.message); } finally { setPreviewBusy(false); }
   }
   async function download(doc: VDoc) {
-    try { window.open(await signedUrl(doc, `${doc.document_number.replace(/[^\w.-]+/g, '_')}.pdf`), '_blank', 'noopener'); } catch (e: any) { setPreviewErr(e.message); }
+    try { window.open(await signedUrl(doc, docFileName(doc.title, doc.document_number)), '_blank', 'noopener'); } catch (e: any) { setPreviewErr(e.message); }
   }
 
   // ---- pindai QR dengan kamera (BarcodeDetector: Chrome/Edge/Android; lainnya gunakan kamera bawaan ponsel) ----

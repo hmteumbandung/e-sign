@@ -5,6 +5,7 @@ import PdfViewer from '../esign/PdfViewer';
 import { statusLabel } from './DocTable';
 import { EDITABLE_STATUSES } from './EditDocumentPanel';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import { docFileName } from '../../lib/fileName';
 import CcWhatsApp from '../../components/CcWhatsApp';
 import SignerWhatsApp from '../../components/SignerWhatsApp';
 import { ccMessage, mailLink, signLink, signMessage, signRequestText, tembusanLink, verifyLink } from '../../lib/appUrl';
@@ -70,7 +71,7 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
   async function download() {
     if (!supabase || !doc.file_path) return;
     if (locked) { setMsg('Dokumen belum dapat diunduh: menunggu ACC tembusan.'); return; }
-    const r = await supabase.storage.from('documents').createSignedUrl(doc.file_path, 120, { download: `${doc.document_number.replace(/[^\w.-]+/g, '_')}.pdf` });
+    const r = await supabase.storage.from('documents').createSignedUrl(doc.file_path, 120, { download: docFileName(doc.title, doc.document_number) });
     if (r.error) { setMsg(r.error.message); return; }
     window.open(r.data.signedUrl, '_blank', 'noopener');
   }

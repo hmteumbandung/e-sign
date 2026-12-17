@@ -354,11 +354,13 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
         signedAt: new Date(),
         documentNumber: docNumber,
         footerText,
+        footerFontPt: settings?.footer_font_pt || 0,
+        qrLogo: settings?.footer_qr_logo !== false,
         signers: docSteps.length > 1 ? docSteps.map((st) => ({ name: st.signer_name, position: st.signer_position || '' })) : undefined,
       }, qrAspect).then((r) => { if (!off) setQrPreview(r.dataUrl); });
     }, 150);
     return () => { off = true; window.clearTimeout(t); };
-  }, [pdf, verificationId, signerName, signerPosition, docNumber, footerText, qrAspect, stepsByDoc, sourceDoc]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pdf, verificationId, signerName, signerPosition, docNumber, footerText, qrAspect, stepsByDoc, sourceDoc, settings?.footer_font_pt, settings?.footer_qr_logo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const items: OverlayItem[] = [];
   if (pdf && signature) {
@@ -412,6 +414,8 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
         signedAt,
         documentNumber: docNumber.trim(),
         footerText,
+        footerFontPt: settings?.footer_font_pt || 0,
+        qrLogo: settings?.footer_qr_logo !== false,
         signers: docSteps.length > 1 ? docSteps.map((st) => ({ name: st.signer_name, position: st.signer_position || '' })) : undefined,
       };
       const qr = isFinal ? await renderQrBlock(info, qrAspect) : null;

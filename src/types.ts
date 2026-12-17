@@ -87,8 +87,12 @@ export type AppSettings = {
   wa_cc_template: string;
   /** templat pesan WhatsApp sekretaris ke penandatangan; kosong = bawaan */
   wa_sign_template: string;
+  /** ukuran huruf teks footer (pt, pada lebar 17 cm); 0 = otomatis mengikuti tinggi footer. Diatur Super Admin. */
+  footer_font_pt: number;
+  /** logo HMTE di tengah QR footer (bawaan aktif). Diatur Super Admin. */
+  footer_qr_logo: boolean;
 };
-export const DEFAULT_SETTINGS: AppSettings = { footer_text: '', number_format: '{no}/HMTE/{bulan_romawi}/{tahun}', number_reset: 'month', number_pad: '3', reminder_days: 3, footer_height_cm: 2, wa_country_code: '62', wa_cc_template: '', wa_sign_template: '' };
+export const DEFAULT_SETTINGS: AppSettings = { footer_text: '', number_format: '{no}/HMTE/{bulan_romawi}/{tahun}', number_reset: 'month', number_pad: '3', reminder_days: 3, footer_height_cm: 2, wa_country_code: '62', wa_cc_template: '', wa_sign_template: '', footer_font_pt: 0, footer_qr_logo: true };
 
 /** Daftar tembusan (master) yang dikelola Super Admin. */
 export type CcRecipient = {

@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import QRCode from 'qrcode';
+import { LOGO_PNG_B64 } from '../../lib/logoData';
 
 export type Placement = {
   /** Nomor halaman, mulai dari 1 */
@@ -33,6 +34,10 @@ export type StampInfo = {
   documentNumber?: string;
   /** templat teks footer; placeholder: {penandatangan} {jabatan} {waktu} {kode} {nomor} */
   footerText?: string;
+  /** ukuran huruf teks footer (pt, pada lebar footer 17 cm); kosong/0 = otomatis menyesuaikan tinggi footer. Diatur Super Admin. */
+  footerFontPt?: number;
+  /** logo HMTE di tengah QR (bawaan aktif). Bila aktif, koreksi kesalahan QR dinaikkan ke level H agar tetap terbaca. */
+  qrLogo?: boolean;
 };
 
 export async function sha256Hex(data: ArrayBuffer | Uint8Array): Promise<string> {
@@ -109,14 +114,39 @@ const TYPO: Record<string, string> = { '–': '-', '—': '-', '‘': "'", '’'
 /** Hanya karakter yang dapat dikodekan WinAnsi/Latin-1 (batasan font standar PDF); lainnya menjadi "?". */
 export const pdfSafe = (t: string) => t.replace(/[–—‘’“”… •\t]/g, (m) => TYPO[m]).replace(/[^\x20-\x7E\xA1-\xFF]/g, '?');
 
+/** Konversi satuan tata letak -> poin PDF pada lebar footer bawaan 17 cm. */
+export const PT_PER_UNIT = ((QR_DEFAULT_W_CM / 2.54) * 72) / BLOCK_W;
+
+const logoBytes = () => Uint8Array.from(atob(LOGO_PNG_B64), (ch) => ch.charCodeAt(0));
+let logoImage: Promise<HTMLImageElement | null> | null = null;
+/** Memuat logo untuk pratinjau kanvas (null bila gagal; QR tetap dibuat tanpa logo di pratinjau). */
+function loadLogoImage() {
+  if (!logoImage) {
+    logoImage = new Promise((resolve) => {
+      try {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = 'data:image/png;base64,' + LOGO_PNG_B64;
+      } catch { resolve(null); }
+    });
+  }
+  return logoImage;
+}
+
 export type FooterModel = {
   /** ukuran blok dalam satuan tata letak; y dihitung dari ATAS blok */
   W: number;
   H: number;
   qr: { x: number; y: number; size: number; n: number; cells: Uint8Array };
+  /** logo di tengah QR (posisi/ukuran dalam satuan tata letak); null = tanpa logo */
+  logo: { x: number; y: number; size: number; plate: { x: number; y: number; size: number } } | null;
   code: { text: string; size: number; cx: number; baseline: number };
   lines: { text: string; cx: number; baseline: number }[];
   fontSize: number;
+  /** ukuran huruf efektif (pt pada lebar 17 cm) dan apakah ukuran yang diminta muat pada tinggi footer */
+  fontPt: number;
+  fontFits: boolean;
 };
 
 function wrapLines(font: PDFFont, size: number, text: string, maxWidth: number) {
@@ -141,20 +171,42 @@ export async function layoutFooter(info: StampInfo, aspect: number = QR_BLOCK_AS
   const qrSize = Math.max(60, Math.min(H - codeH - 8, Math.round(W * 0.3)));
   const qrX = 10, qrY = 4;
 
-  const qr = (QRCode as any).create(info.verifyUrl, { errorCorrectionLevel: 'L' });
+  const useLogo = info.qrLogo !== false;
+  const qr = (QRCode as any).create(info.verifyUrl, { errorCorrectionLevel: useLogo ? 'H' : 'L' });
   const n: number = qr.modules.size;
   const cells = new Uint8Array(n * n);
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) cells[r * n + c] = qr.modules.get(r, c) ? 1 : 0;
+
+  // Logo di tengah: kotak putih sejajar kisi modul (jumlah ganjil agar simetris), ~13% area QR, masih di
+  // bawah kemampuan koreksi kesalahan level H (30%). Modul di bawah logo dikosongkan.
+  let logo: FooterModel['logo'] = null;
+  if (useLogo) {
+    let p = Math.floor(n * 0.37);
+    if (p % 2 === 0) p -= 1;
+    p = Math.max(5, p);
+    const mod = qrSize / (n + 2);
+    const lo = Math.floor((n - p) / 2);
+    for (let r = lo; r < lo + p; r++) for (let c = lo; c < lo + p; c++) cells[r * n + c] = 0;
+    const plate = { x: qrX + (lo + 1) * mod, y: qrY + (lo + 1) * mod, size: p * mod };
+    const inset = plate.size * 0.04;
+    logo = { x: plate.x + inset, y: plate.y + inset, size: plate.size - inset * 2, plate };
+  }
 
   const tx = qrX + qrSize + 56;
   const tw = W - tx - 24;
   const text = resolveFooterText(info.footerText, info);
   const pad = 8;
-  let size = Math.min(44, Math.round(H * 0.22)), lines: string[] = [];
-  for (; size >= 11; size--) {
+  // Ukuran huruf: bila Super Admin menetapkan ukuran (pt) dipakai itu; bila tidak muat pada tinggi footer, diperkecil
+  // seperlunya agar teks tidak terpotong. Tanpa pengaturan = otomatis mengikuti tinggi footer.
+  const manual = Number(info.footerFontPt) > 0;
+  const wanted = manual ? Math.round((Math.min(40, Math.max(3, Number(info.footerFontPt))) / PT_PER_UNIT) * 4) / 4 : Math.min(44, Math.round(H * 0.22));
+  const floor = manual ? 5 : 11, step = manual ? 0.25 : 1;
+  let size = wanted, lines: string[] = [];
+  for (; size >= floor; size -= step) {
     lines = wrapLines(font, size, text, tw);
     if (lines.length * size * 1.35 <= H - pad * 2) break;
   }
+  if (size < floor) { size = floor; lines = wrapLines(font, size, text, tw); }
   const lh = size * 1.35;
   let y = (H - lines.length * lh) / 2 + size * 1.02;
   const cx = tx + tw / 2;
@@ -163,9 +215,12 @@ export async function layoutFooter(info: StampInfo, aspect: number = QR_BLOCK_AS
   return {
     W, H,
     qr: { x: qrX, y: qrY, size: qrSize, n, cells },
+    logo,
     code: { text: shortCode(info.verificationId), size: codeFont, cx: qrX + qrSize / 2, baseline: qrY + qrSize + codeFont + 2 },
     lines: out,
     fontSize: size,
+    fontPt: Math.round(size * PT_PER_UNIT * 10) / 10,
+    fontFits: !manual || size >= wanted - 0.01,
   };
 }
 
@@ -185,7 +240,7 @@ function qrRuns(m: FooterModel['qr']) {
 }
 
 /** Pratinjau footer di kanvas (hanya untuk tampilan di layar; hasil akhir PDF memakai vektor dengan tata letak yang sama). */
-export function footerDataUrl(m: FooterModel): string {
+export function footerDataUrl(m: FooterModel, logoImg?: HTMLImageElement | null): string {
   const canvas = document.createElement('canvas');
   canvas.width = m.W;
   canvas.height = m.H;
@@ -197,6 +252,12 @@ export function footerDataUrl(m: FooterModel): string {
   ctx.fillRect(qr.x, qr.y, qr.size, qr.size);
   ctx.fillStyle = '#000000';
   for (const [c, len, r] of qrRuns(qr)) ctx.fillRect(qr.x + (c + 1) * mod - 0.25, qr.y + (r + 1) * mod - 0.25, len * mod + 0.5, mod + 0.5);
+  if (m.logo && logoImg) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(m.logo.plate.x, m.logo.plate.y, m.logo.plate.size, m.logo.plate.size);
+    ctx.drawImage(logoImg, m.logo.x, m.logo.y, m.logo.size, m.logo.size);
+  }
+  ctx.fillStyle = '#000000';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   const stack = 'Helvetica, Arial, "Liberation Sans", "Nimbus Sans", sans-serif';
@@ -210,7 +271,8 @@ export function footerDataUrl(m: FooterModel): string {
 /** Pratinjau blok verifikasi footer. `model` dipakai stampPdf untuk menggambar versi vektornya. */
 export async function renderQrBlock(info: StampInfo, aspect: number = QR_BLOCK_ASPECT): Promise<{ model: FooterModel; dataUrl: string }> {
   const model = await layoutFooter(info, aspect);
-  return { model, dataUrl: footerDataUrl(model) };
+  const logoImg = model.logo ? await loadLogoImage() : null;
+  return { model, dataUrl: footerDataUrl(model, logoImg) };
 }
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -283,6 +345,7 @@ export async function stampPdf(
   if (qrBlock && placement.qr) {
     const font = await pdf.embedFont(FOOTER_FONT);
     const m = qrBlock.model;
+    const logoPng = m.logo ? await pdf.embedPng(logoBytes()) : null; // satu salinan untuk semua halaman
     const hidden = [
       `Kode: ${shortCode(info.verificationId)}`,
       `ID Verifikasi: ${info.verificationId}`,
@@ -310,6 +373,13 @@ export async function stampPdf(
       rect(q.x * k, topY(q.y, q.size), q.size * k, q.size * k, rgb(1, 1, 1));
       for (const [col, len, row] of qrRuns(q)) {
         rect((q.x + (col + 1) * mod) * k - 0.12, topY(q.y + (row + 2) * mod) - 0.12, len * mod * k + 0.24, mod * k + 0.24, rgb(0, 0, 0));
+      }
+      // Logo di tengah QR: kotak putih + gambar (modul di bawahnya sudah dikosongkan pada tata letak)
+      if (m.logo && logoPng) {
+        const pl = m.logo.plate;
+        rect(pl.x * k, topY(pl.y, pl.size), pl.size * k, pl.size * k, rgb(1, 1, 1));
+        const o = at(m.logo.x * k, topY(m.logo.y, m.logo.size));
+        pg.drawImage(logoPng, { x: o.x, y: o.y, width: m.logo.size * k, height: m.logo.size * k, rotate: degrees(rot) });
       }
       // Kode singkat dan teks keterangan: teks vektor Helvetica
       const put = (text: string, size: number, cx: number, baseline: number) => {

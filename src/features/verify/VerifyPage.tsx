@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { LOGO_URL } from '../../lib/brand';
 import { useSearchParams } from 'react-router-dom';
-import { Camera, Download, Eye, ShieldCheck, X } from 'lucide-react';
+import { Camera, Download, Eye, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { docFileName } from '../../lib/fileName';
 import { useToast } from '../../components/Toast';
@@ -116,7 +117,7 @@ export default function VerifyPage() {
 
   return (
     <section className="panel verify-panel">
-      <div className="verify-icon"><ShieldCheck size={34} /></div>
+      <div className="verify-icon logo"><img src={LOGO_URL} alt="Logo HMTE" /></div>
       <h2>Verifikasi Dokumen HMTE</h2>
       <p>Pindai QR Code pada dokumen atau masukkan kode di bawah QR. Unggah PDF untuk memeriksa integritas file.</p>
       <form onSubmit={(e) => { e.preventDefault(); run(id, file, 'manual'); }} className="verify-form">

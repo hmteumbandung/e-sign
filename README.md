@@ -281,3 +281,9 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 
 ### Pembaruan v8.2
 - Pelengkap gerakan sesuai panduan (easing ease-out, stagger 50 ms/item, press 0.96 + pegas, durasi 200–300 ms, origin dari tombol): tekan 0.96 kini berlaku juga untuk chip, tab, menu, dan item menu samping; stagger untuk item menu Ekspor, chip filter, dan baris tabel; dialog tumbuh dari titik tombol dengan skala awal 0.92.
+
+### Pembaruan v10: logo HMTE, logo di QR footer, ukuran teks footer
+- **Logo situs**: `public/logo.png` (sidebar, halaman login/registrasi/verifikasi) serta ikon tab browser (`favicon.png`, `apple-touch-icon.png`). Ganti berkas-berkas itu bila logo berubah.
+- **Logo di tengah QR footer**: tertanam di `src/lib/logoData.ts` (PNG 128 px). QR memakai koreksi kesalahan level H dan logo seluas ~13% area QR (lebar ~37% QR), sehingga tautan verifikasi tidak berubah dan QR tetap dapat dipindai. Dapat dimatikan Super Admin (Pengaturan -> Footer QR) untuk kembali ke QR paling sederhana.
+- **Ukuran teks footer**: Super Admin mengatur ukuran huruf (5-16 pt, pada lebar footer 17 cm) beserta pratinjau langsung. Kosong = otomatis mengikuti tinggi footer. Jika teks tidak muat, ukuran diperkecil otomatis agar tidak terpotong.
+- Pengaturan baru disimpan di `app_settings` (`footer_font_pt`, `footer_qr_logo`) tanpa mengubah tabel. `supabase/update-v8.sql` bersifat opsional: membatasi kedua kunci itu hanya untuk Super Admin.

@@ -278,3 +278,6 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 ### Pembaruan v8.1
 - Gerakan mengikuti panduan: easing **ease-out**, **stagger 50 ms** per item (kartu statistik, menu samping, daftar), **press 0,96 + pegas** pada tombol, durasi **200–300 ms**, dan **origin dari tombol** (dialog membesar dari titik yang diklik; menu Ekspor dari tombolnya). Semua mati otomatis bila perangkat memakai "kurangi gerakan".
 - UI lebih bersih: latar dan menu samping datar (tanpa gradasi/bayangan berat), ikon menu tanpa kotak timbul, kartu datar dengan garis tipis, tombol utama solid, banner hero polos, tabel lebih lega dengan judul kolom tanpa huruf kapital. Hanya CSS + `src/lib/motionOrigin.ts`.
+
+### Pembaruan v8.2
+- Pelengkap gerakan sesuai panduan (easing ease-out, stagger 50 ms/item, press 0.96 + pegas, durasi 200–300 ms, origin dari tombol): tekan 0.96 kini berlaku juga untuk chip, tab, menu, dan item menu samping; stagger untuk item menu Ekspor, chip filter, dan baris tabel; dialog tumbuh dari titik tombol dengan skala awal 0.92.

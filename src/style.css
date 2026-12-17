@@ -2757,3 +2757,32 @@ td { padding-top: 13px; padding-bottom: 13px; }
 tbody tr + tr td { border-top: 1px solid #eef2f8; }
 .snack { box-shadow: 0 6px 20px -8px rgba(20, 33, 61, .28); }
 .menu-pop, .dlg { box-shadow: var(--sh-lift); }
+
+/* =====================================================================
+   v8.2: pelengkap gerakan — tekan 0.96 di semua kontrol, stagger 50 ms, skala awal dialog
+   ===================================================================== */
+/* Dialog tumbuh dari titik tombol (origin diatur lib/motionOrigin.ts): skala awal lebih terasa */
+@keyframes pop-in { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+/* Menu Ekspor: pada layar kecil menjadi lembar bawah, asalnya dari bawah */
+@media (max-width: 700px) { .menu-pop { transform-origin: bottom center; } }
+
+/* Tekan 0.96 dengan pantulan pegas saat dilepas */
+.chip, .tab, .menu-pop button, .menu-check, .sidebar nav a, .gtab, .tembusan-tab {
+  transition-property: background-color, color, border-color, box-shadow, transform;
+  transition-duration: var(--t-fast); transition-timing-function: var(--spring);
+}
+.chip:active, .tab:active, .menu-pop button:active:not(:disabled), .menu-check:active, .sidebar nav a:active, .gtab:active {
+  transform: scale(.96); transition-duration: .1s; transition-timing-function: var(--ease);
+}
+
+/* Stagger 50 ms per item untuk daftar tambahan (maks. 8, hanya saat pertama muncul) */
+.menu[open] .menu-pop > *, .chips > *, .snacks > *, tbody tr { animation: fade-up var(--t) var(--ease) both; }
+tbody tr { animation-name: fade-in; }
+.menu[open] .menu-pop > :nth-child(1), .chips > :nth-child(1), tbody tr:nth-child(1) { animation-delay: 0ms; }
+.menu[open] .menu-pop > :nth-child(2), .chips > :nth-child(2), tbody tr:nth-child(2) { animation-delay: 50ms; }
+.menu[open] .menu-pop > :nth-child(3), .chips > :nth-child(3), tbody tr:nth-child(3) { animation-delay: 100ms; }
+.menu[open] .menu-pop > :nth-child(4), .chips > :nth-child(4), tbody tr:nth-child(4) { animation-delay: 150ms; }
+.chips > :nth-child(5), tbody tr:nth-child(5) { animation-delay: 200ms; }
+.chips > :nth-child(6), tbody tr:nth-child(6) { animation-delay: 250ms; }
+.chips > :nth-child(7), tbody tr:nth-child(7) { animation-delay: 300ms; }
+.chips > :nth-child(n+8), tbody tr:nth-child(n+8) { animation-delay: 350ms; }

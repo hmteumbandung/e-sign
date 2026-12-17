@@ -281,6 +281,3 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 
 ### Pembaruan v8.2
 - Pelengkap gerakan sesuai panduan (easing ease-out, stagger 50 ms/item, press 0.96 + pegas, durasi 200–300 ms, origin dari tombol): tekan 0.96 kini berlaku juga untuk chip, tab, menu, dan item menu samping; stagger untuk item menu Ekspor, chip filter, dan baris tabel; dialog tumbuh dari titik tombol dengan skala awal 0.92.
-
-### Pembaruan v9 (tampilan lebih segar)
-- Blok CSS "v9" di akhir `src/style.css`: latar terang kebiruan dengan semburat tosca, sidebar biru laut dengan menu aktif tosca, kartu lebih lapang, tombol utama gradien biru-tosca, tab/chip/tabel/dialog senada. Hanya CSS; untuk kembali ke tampilan sebelumnya, hapus blok "v9".

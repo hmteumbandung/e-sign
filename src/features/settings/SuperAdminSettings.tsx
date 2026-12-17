@@ -80,7 +80,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
     <>
       {confirmDialog}
       <section className="panel">
-        <div className="panel-head"><div><h3>Pengaturan Super Admin</h3><p>Hanya Super Admin yang dapat mengubah bagian ini. Daftar lembaga diatur di Manajemen Dokumen → Kelola lembaga.</p></div></div>
+        <div className="panel-head"><div><h3>Pengaturan Super Admin</h3><p>Hanya Super Admin yang dapat mengubah bagian ini. Daftar badan/departemen diatur di Manajemen Dokumen → Kelola badan/departemen.</p></div></div>
         <div className="tabs" role="tablist" aria-label="Bagian pengaturan">
           <button type="button" role="tab" aria-selected={tab === 'footer'} className={`tab ${tab === 'footer' ? 'on' : ''}`} onClick={() => setTab('footer')}>Footer QR</button>
           <button type="button" role="tab" aria-selected={tab === 'wa'} className={`tab ${tab === 'wa' ? 'on' : ''}`} onClick={() => setTab('wa')}>WhatsApp</button>
@@ -96,10 +96,10 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
           <h4>Pesan WhatsApp ke tembusan</h4>
           <label>Kode negara nomor HP<input value={cc} inputMode="numeric" maxLength={4} onChange={(e) => setCc(e.target.value)} /></label>
           <label>Templat pesan<textarea className="footer-text" rows={8} maxLength={1200} value={tpl} onChange={(e) => setTpl(e.target.value)} /></label>
-          <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {lembaga} {tautan}'}</span>. Pesan dibuka lewat WhatsApp (tombol WhatsApp di Detail dokumen), nomor diambil dari daftar tembusan di bawah.</p>
+          <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {badan} {tautan}'}</span>. Pesan dibuka lewat WhatsApp (tombol WhatsApp di Detail dokumen), nomor diambil dari daftar tembusan di bawah.</p>
           <h4>Pesan WhatsApp sekretaris ke penandatangan</h4>
           <label>Templat permintaan tanda tangan<textarea className="footer-text" rows={8} maxLength={1200} value={signTpl} onChange={(e) => setSignTpl(e.target.value)} /></label>
-          <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {lembaga} {catatan} {tautan}'}</span>. {'{catatan}'} diisi sekretaris per dokumen (boleh kosong). Nomor HP diambil dari Database Pengurus.</p>
+          <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {badan} {catatan} {tautan}'}</span>. {'{catatan}'} diisi sekretaris per dokumen (boleh kosong). Nomor HP diambil dari Database Pengurus.</p>
           <div className="notice"><b>Contoh pesan:</b><pre style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0', font: 'inherit' }}>{signMessage(signTpl, { name: 'Nama Penandatangan', number: '001/HMTE/XI/2026', title: 'Surat Undangan Rapat', group: 'Badan Pengurus Harian', note: 'Mohon ditandatangani sebelum Jumat', url: `${location.origin}${location.pathname}#/penandatanganan` })}</pre></div>
           <label>Uji kirim ke nomor HP<input value={testPhone} inputMode="tel" placeholder="0812xxxxxxx" onChange={(e) => setTestPhone(e.target.value)} /></label>
           {testPhone && !waValid(testPhone, cc) && <p className="error">Nomor belum sah. Contoh: 0812xxxxxxx atau {cc || '62'}812xxxxxxx.</p>}

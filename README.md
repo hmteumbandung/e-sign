@@ -270,3 +270,7 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 
 ### Pembaruan v7.6
 - Perbaikan error TypeScript mode `strict` pada upload (`docId` bisa `null`) yang membuat `npm run build` gagal pada v7.2–v7.5, sehingga fitur WhatsApp setelah upload tidak ikut ter-deploy. Pastikan `npm run build` selesai tanpa error sebelum deploy.
+
+### Pembaruan v8 (gabungan dengan signature-hub-hmte-v2)
+- Menggabungkan versi v2 (tema biru-navy + teal, menu samping berkelompok, istilah **Badan/Departemen**, warna kelompok lebih kalem, placeholder pesan `{badan}`) dengan fitur v7.1–v7.6: nama unduhan "Perihal (No Surat).pdf", WhatsApp otomatis setelah upload (v7.6 memuat perbaikan error build `strict`), animasi halus, tolak/revisi tembusan, dan pengingat tembusan.
+- Tidak ada SQL baru dibanding v7. Placeholder lama `{lembaga}` tetap dikenali.

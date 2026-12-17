@@ -2684,3 +2684,76 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px #2563eb26; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
+
+/* =====================================================================
+   v8.1: UI lebih bersih + gerakan sesuai panduan
+   Easing ease-out · stagger 50 ms/item · press 0.96 + spring · durasi 200–300 ms · origin dari tombol
+   ===================================================================== */
+:root {
+  --ease: cubic-bezier(0, 0, .2, 1);          /* ease-out */
+  --spring: cubic-bezier(.34, 1.56, .64, 1);  /* kembali dari tekan dengan sedikit pantulan */
+  --t-fast: .2s; --t: .24s; --t-page: .28s;
+  --sh-card: 0 1px 2px rgba(20, 33, 61, .04);
+  --sh-lift: 0 8px 24px -12px rgba(20, 33, 61, .22);
+}
+
+/* ---- Gerakan ---- */
+.page-enter { animation-duration: var(--t-page); }
+.dlg-backdrop { animation-duration: var(--t-fast); }
+.dlg-backdrop .dlg { animation-duration: var(--t); transform-origin: center; }
+.menu-pop { transform-origin: top right; }
+.menu[open] .menu-pop { animation-duration: var(--t-fast); }
+.snack { transform-origin: bottom right; animation-duration: var(--t); }
+.button, .icon-btn, .mobile-menu, .chip, .tab, .menu-pop button, .menu-check, .sidebar nav a, .status {
+  transition-duration: var(--t-fast); transition-timing-function: var(--ease);
+}
+.button, .icon-btn, .mobile-menu { transition-property: background-color, color, border-color, box-shadow, transform; transition-duration: var(--t-fast); transition-timing-function: var(--spring); }
+/* tanpa efek melayang saat hover (lebih tenang) */
+.button:hover:not(:disabled), .button.primary:hover:not(:disabled), .button.light:hover,
+.top-actions .icon-btn:hover, .mobile-menu:hover, .stat:hover, .attention-list li:hover { transform: none; }
+/* tekan: skala 0.96, lepas dengan pantulan pegas */
+.button:active:not(:disabled), .button.primary:active:not(:disabled), .button.light:active,
+.icon-btn:active:not(:disabled), .top-actions .icon-btn:active, .mobile-menu:active { transform: scale(.96); transition-duration: .1s; transition-timing-function: var(--ease); }
+/* stagger 50 ms per item (maks. 8 item pertama), hanya saat elemen pertama kali muncul */
+.stats > *, .sidebar nav > *, .attention-list > *, .cc-list > *, .group-list > * { animation: fade-up var(--t) var(--ease) both; }
+.stats > :nth-child(1), .sidebar nav > :nth-child(1), .attention-list > :nth-child(1), .cc-list > :nth-child(1), .group-list > :nth-child(1), .share-row:nth-of-type(1) { animation-delay: 0ms; }
+.stats > :nth-child(2), .sidebar nav > :nth-child(2), .attention-list > :nth-child(2), .cc-list > :nth-child(2), .group-list > :nth-child(2), .share-row:nth-of-type(2) { animation-delay: 50ms; }
+.stats > :nth-child(3), .sidebar nav > :nth-child(3), .attention-list > :nth-child(3), .cc-list > :nth-child(3), .group-list > :nth-child(3), .share-row:nth-of-type(3) { animation-delay: 100ms; }
+.stats > :nth-child(4), .sidebar nav > :nth-child(4), .attention-list > :nth-child(4), .cc-list > :nth-child(4), .group-list > :nth-child(4), .share-row:nth-of-type(4) { animation-delay: 150ms; }
+.stats > :nth-child(5), .sidebar nav > :nth-child(5), .attention-list > :nth-child(5), .cc-list > :nth-child(5), .group-list > :nth-child(5), .share-row:nth-of-type(5) { animation-delay: 200ms; }
+.stats > :nth-child(6), .sidebar nav > :nth-child(6), .attention-list > :nth-child(6), .cc-list > :nth-child(6), .group-list > :nth-child(6), .share-row:nth-of-type(6) { animation-delay: 250ms; }
+.stats > :nth-child(7), .sidebar nav > :nth-child(7), .attention-list > :nth-child(7), .cc-list > :nth-child(7), .group-list > :nth-child(7), .share-row:nth-of-type(7) { animation-delay: 300ms; }
+.stats > :nth-child(8), .sidebar nav > :nth-child(8), .attention-list > :nth-child(8), .cc-list > :nth-child(8), .group-list > :nth-child(8), .share-row:nth-of-type(8) { animation-delay: 350ms; }
+
+/* ---- UI lebih bersih: datar, ruang lega, hierarki jelas ---- */
+body { background: var(--bg); }
+.sidebar { background: #14213d; box-shadow: none; }
+.brandmark { background: var(--blue-600); box-shadow: none; text-shadow: none; }
+.org { background: transparent; border: 0; padding: 4px 8px; color: #8fa6cc; }
+.nav-label { color: #6f86b0; font-weight: 700; }
+.sidebar nav a { color: #c3d1ea; font-weight: 500; }
+.sidebar nav a svg { padding: 4px; background: transparent; box-shadow: none; color: #9fb4d8; }
+.sidebar nav a:hover { background: rgba(255, 255, 255, .06); }
+.sidebar nav a:hover svg, .sidebar nav a.active svg { color: #fff; }
+.topbar { height: 72px; background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 1px solid var(--line); }
+.topbar h1 { font-size: 21px; }
+.top-actions .icon-btn, .mobile-menu { background: #fff; box-shadow: none; border-color: var(--line); }
+a.user-pill, .user-pill { box-shadow: none; border-color: var(--line); }
+.panel { box-shadow: none; padding: 22px 24px; border-color: var(--line); }
+.panel-head { border-bottom: 0; padding-bottom: 0; margin-bottom: 14px; }
+.stat { box-shadow: none; border-color: var(--line); }
+.stat-icon { background: var(--blue-50); color: var(--blue-600); box-shadow: none; border: 0; }
+.stat-icon svg { color: inherit; }
+.button.primary { background: var(--blue-600); border-color: var(--blue-600); box-shadow: none; }
+.button.primary:hover:not(:disabled) { background: var(--blue-700); border-color: var(--blue-700); box-shadow: none; }
+.button.ghost, .button.light { box-shadow: none; }
+.hero { background: var(--navy-800); box-shadow: none; }
+.hero::after, .hero-icon { display: none; }
+.notice { background: #fffaf0; box-shadow: none; }
+.attention-panel, .overdue-panel { background: #fff; }
+.attention-list li { box-shadow: none; border: 1px solid var(--line); }
+th { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--muted-ink); font-size: 12px; }
+td { padding-top: 13px; padding-bottom: 13px; }
+tbody tr + tr td { border-top: 1px solid #eef2f8; }
+.snack { box-shadow: 0 6px 20px -8px rgba(20, 33, 61, .28); }
+.menu-pop, .dlg { box-shadow: var(--sh-lift); }

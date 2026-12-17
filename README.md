@@ -274,3 +274,7 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 ### Pembaruan v8 (gabungan dengan signature-hub-hmte-v2)
 - Menggabungkan versi v2 (tema biru-navy + teal, menu samping berkelompok, istilah **Badan/Departemen**, warna kelompok lebih kalem, placeholder pesan `{badan}`) dengan fitur v7.1–v7.6: nama unduhan "Perihal (No Surat).pdf", WhatsApp otomatis setelah upload (v7.6 memuat perbaikan error build `strict`), animasi halus, tolak/revisi tembusan, dan pengingat tembusan.
 - Tidak ada SQL baru dibanding v7. Placeholder lama `{lembaga}` tetap dikenali.
+
+### Pembaruan v8.1
+- Gerakan mengikuti panduan: easing **ease-out**, **stagger 50 ms** per item (kartu statistik, menu samping, daftar), **press 0,96 + pegas** pada tombol, durasi **200–300 ms**, dan **origin dari tombol** (dialog membesar dari titik yang diklik; menu Ekspor dari tombolnya). Semua mati otomatis bila perangkat memakai "kurangi gerakan".
+- UI lebih bersih: latar dan menu samping datar (tanpa gradasi/bayangan berat), ikon menu tanpa kotak timbul, kartu datar dengan garis tipis, tombol utama solid, banner hero polos, tabel lebih lega dengan judul kolom tanpa huruf kapital. Hanya CSS + `src/lib/motionOrigin.ts`.

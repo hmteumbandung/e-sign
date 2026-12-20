@@ -6,8 +6,8 @@
 --  * Token baru {sifat}  -> IN (surat keluaran internal) atau EX (surat keluaran eksternal)
 --  * Token baru {profil} -> kode profil lembaga: kode badan/departemen + '-HMTE' (BPH -> BPH-HMTE; HMTE tetap HMTE;
 --                           kode yang sudah memuat '-' dipakai apa adanya)
---  * Dengan format resmi, nomor urut dihitung PER LEMBAGA (tidak dipisah per jenis surat); reset mengikuti
---    aturan reset lembaga/Pengaturan (bulan/tahun/tidak pernah).
+--  * Dengan format resmi, nomor urut = JUMLAH SURAT yang sudah ada di badan/departemen itu + 1 (tidak dipisah per
+--    jenis surat, tidak ada reset bulanan/tahunan). 001 = surat pertama lembaga.
 --  * Fungsi penomoran menerima parameter opsional p_sifat dan p_format (format sementara untuk satu nomor).
 --    Bulan & tahun dipilih lewat p_date (yang sudah ada). Tanpa parameter baru, hasilnya sama seperti sebelumnya.
 --  * Format yang tersimpan di Pengaturan / badan-departemen tidak berubah ("format sebelumnya" tetap tersedia).
@@ -49,6 +49,9 @@ begin
 end $$;
 revoke all on function public._format_number(uuid, text, date, int, text, text) from public, anon, authenticated;
 
+-- Format resmi ({no}.{jenis}/...): nomor urut = jumlah surat yang sudah ada di badan/departemen tersebut + 1
+-- (semua status, semua waktu), jadi 001 = surat pertama lembaga. Nomor yang sudah dipakai dilewati.
+-- Format lain tetap memakai penghitung per kelompok/jenis/periode seperti sebelumnya.
 create or replace function public.preview_document_number(p_group uuid default null, p_type text default null, p_date date default null, p_sifat text default null, p_format text default null) returns text
 language plpgsql security definer set search_path = public as $$
 declare d date := coalesce(p_date, (now() at time zone 'Asia/Jakarta')::date); n int; num text; gf text; ef text;
@@ -56,8 +59,12 @@ begin
   if auth.uid() is null or coalesce(public.current_role() in ('super_admin','admin','secretary'), false) = false then raise exception 'Tidak berwenang'; end if;
   select number_format into gf from public.document_groups where id = p_group;
   ef := coalesce(nullif(btrim(p_format), ''), nullif(gf, ''), public._setting('number_format', ''));
-  select coalesce(last_no, 0) into n from public.document_counters where scope = public._number_scope(p_group, case when ef like '{no}.{jenis}%' then null else p_type end, d);
-  n := coalesce(n, 0);
+  if ef like '{no}.{jenis}%' then
+    select count(*) into n from public.documents where group_id is not distinct from p_group;
+  else
+    select coalesce(last_no, 0) into n from public.document_counters where scope = public._number_scope(p_group, p_type, d);
+    n := coalesce(n, 0);
+  end if;
   loop
     n := n + 1;
     num := public._format_number(p_group, p_type, d, n, p_sifat, p_format);
@@ -73,7 +80,18 @@ begin
   if auth.uid() is null or coalesce(public.current_role() in ('super_admin','admin','secretary'), false) = false then raise exception 'Tidak berwenang'; end if;
   select number_format into gf from public.document_groups where id = p_group;
   ef := coalesce(nullif(btrim(p_format), ''), nullif(gf, ''), public._setting('number_format', ''));
-  sc := public._number_scope(p_group, case when ef like '{no}.{jenis}%' then null else p_type end, d);
+  if ef like '{no}.{jenis}%' then
+    -- serialkan pengambilan nomor per lembaga selama transaksi ini
+    perform pg_advisory_xact_lock(hashtext('docnum:' || coalesce(p_group::text, 'none')));
+    select count(*) into n from public.documents where group_id is not distinct from p_group;
+    loop
+      n := n + 1;
+      num := public._format_number(p_group, p_type, d, n, p_sifat, p_format);
+      exit when not exists (select 1 from public.documents where lower(btrim(document_number)) = lower(btrim(num)));
+    end loop;
+    return num;
+  end if;
+  sc := public._number_scope(p_group, p_type, d);
   loop
     insert into public.document_counters(scope, last_no) values (sc, 1)
       on conflict (scope) do update set last_no = public.document_counters.last_no + 1

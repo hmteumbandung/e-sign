@@ -2823,3 +2823,18 @@ tbody tr { animation-name: fade-in; }
 .gbar .gtab.gcolor.on i { background: var(--gi, #fff); box-shadow: none; }
 .gbar .gtab.gcolor.on b { background: color-mix(in srgb, var(--gi, #fff) 22%, transparent); color: var(--gi, #fff); }
 .gbar .gtab.gcolor:not(.on) { border-bottom: 3px solid var(--gc, transparent); }
+
+/* v11.3: dashboard berwarna per badan/departemen */
+.chart-seg { display: inline-flex; margin: 0 0 8px; }
+.chart-seg button { font-size: 12px; padding: 5px 10px; }
+.chart-legend i { border-radius: 3px; }
+.gbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.gbars li { display: grid; grid-template-columns: minmax(130px, 220px) 1fr minmax(84px, auto); align-items: center; gap: 12px; }
+.gbars-name { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.gbars-name i { width: 10px; height: 10px; border-radius: 3px; background: var(--gc, #64748b); flex: none; }
+.gbars-track { height: 12px; border-radius: 999px; background: color-mix(in srgb, var(--gc, #64748b) 12%, #eef2f8); overflow: hidden; display: block; }
+.gbars-track b { display: block; height: 100%; border-radius: 999px; background: var(--gc, #64748b); min-width: 4px; transition: width 0.5s var(--ease, ease-out); }
+.gbars-num { text-align: right; display: flex; flex-direction: column; line-height: 1.2; }
+.gbars-num small { color: #64748b; font-size: 11px; }
+@media (max-width: 560px) { .gbars li { grid-template-columns: 1fr auto; } .gbars-track { grid-column: 1 / -1; order: 3; } }
+@media (prefers-reduced-motion: reduce) { .gbars-track b { transition: none; } }

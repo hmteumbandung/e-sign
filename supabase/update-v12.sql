@@ -3,7 +3,8 @@
 -- Penomoran surat otomatis dengan pilihan dropdown:
 --   Format resmi: {no}.{jenis}/{profil}/{sifat}/{bulan_romawi}/{tahun}  mis. 001.02/BPH-HMTE/IN/XI/2026
 --   (nomor urut.kode subjek surat / kode profil lembaga / kode objek surat / bulan romawi / tahun)
---  * Token baru {sifat}  -> IN (surat keluaran internal) atau EX (surat keluaran eksternal)
+--  * Token baru {sifat}  -> IN (surat keluaran internal) atau EX (surat keluaran eksternal); boleh ditulis {IN/EX}
+--  * Token tidak peka huruf besar/kecil dan punya alias: {Instansi}/{badan}/{departemen}/{lembaga} = {kode} (mis. BPH)
 --  * Token baru {profil} -> kode profil lembaga: kode badan/departemen + '-HMTE' (BPH -> BPH-HMTE; HMTE tetap HMTE;
 --                           kode yang sudah memuat '-' dipakai apa adanya)
 --  * Dengan format resmi, nomor urut = JUMLAH SURAT yang sudah ada di badan/departemen itu + 1 (tidak dipisah per
@@ -20,7 +21,7 @@ drop function if exists public._format_number(uuid, text, date, int);
 
 create or replace function public._format_number(p_group uuid, p_type text, p_date date, p_no int, p_sifat text default null, p_format text default null) returns text
 language plpgsql stable security definer set search_path = public as $$
-declare g public.document_groups%rowtype; f text; pad int; abbr text; sf text; prof text;
+declare g public.document_groups%rowtype; f text; pad int; abbr text; sf text; prof text; t text;
   roman text[] := array['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 begin
   if p_group is not null then select * into g from public.document_groups where id = p_group; end if;
@@ -36,6 +37,12 @@ begin
   prof := case when coalesce(nullif(btrim(g.code), ''), '') = '' then 'HMTE'
                when upper(btrim(g.code)) = 'HMTE' or position('-' in g.code) > 0 then upper(btrim(g.code))
                else upper(btrim(g.code)) || '-HMTE' end;
+  -- Nama token tidak peka huruf besar/kecil; alias: {Instansi}/{badan}/{departemen}/{lembaga} = {kode}, {IN/EX} = {sifat}
+  f := regexp_replace(f, '\{(instansi|badan|departemen|lembaga)\}', '{kode}', 'gi');
+  f := regexp_replace(f, '\{(in/ex|in-ex|sifat)\}', '{sifat}', 'gi');
+  foreach t in array array['no','bulan_romawi','bulan','tahun','kode','jenis','singkatan','profil'] loop
+    f := regexp_replace(f, '\{' || t || '\}', '{' || t || '}', 'gi');
+  end loop;
   f := replace(f, '{no}', lpad(p_no::text, pad, '0'));
   f := replace(f, '{bulan_romawi}', roman[extract(month from p_date)::int]);
   f := replace(f, '{bulan}', to_char(p_date, 'MM'));
@@ -59,7 +66,7 @@ begin
   if auth.uid() is null or coalesce(public.current_role() in ('super_admin','admin','secretary'), false) = false then raise exception 'Tidak berwenang'; end if;
   select number_format into gf from public.document_groups where id = p_group;
   ef := coalesce(nullif(btrim(p_format), ''), nullif(gf, ''), public._setting('number_format', ''));
-  if ef like '{no}.{jenis}%' then
+  if ef ilike '{no}.{jenis}%' then
     select count(*) into n from public.documents where group_id is not distinct from p_group;
   else
     select coalesce(last_no, 0) into n from public.document_counters where scope = public._number_scope(p_group, p_type, d);
@@ -80,7 +87,7 @@ begin
   if auth.uid() is null or coalesce(public.current_role() in ('super_admin','admin','secretary'), false) = false then raise exception 'Tidak berwenang'; end if;
   select number_format into gf from public.document_groups where id = p_group;
   ef := coalesce(nullif(btrim(p_format), ''), nullif(gf, ''), public._setting('number_format', ''));
-  if ef like '{no}.{jenis}%' then
+  if ef ilike '{no}.{jenis}%' then
     -- serialkan pengambilan nomor per lembaga selama transaksi ini
     perform pg_advisory_xact_lock(hashtext('docnum:' || coalesce(p_group::text, 'none')));
     select count(*) into n from public.documents where group_id is not distinct from p_group;
@@ -105,6 +112,13 @@ end $$;
 revoke all on function public.preview_document_number(uuid, text, date, text, text), public.next_document_number(uuid, text, date, text, text) from public, anon;
 grant execute on function public.preview_document_number(uuid, text, date, text, text), public.next_document_number(uuid, text, date, text, text) to authenticated;
 
--- OPSIONAL: jadikan format resmi sebagai bawaan (Pengaturan + semua badan/departemen). Hapus tanda "--" lalu jalankan bila ingin.
--- update public.app_settings set value = '{no}.{jenis}/{profil}/{sifat}/{bulan_romawi}/{tahun}' where key = 'number_format';
--- update public.document_groups set number_format = '{no}.{jenis}/{profil}/{sifat}/{bulan_romawi}/{tahun}';
+-- Jadikan format resmi sebagai bawaan: {no}.{jenis}/{profil}/{sifat}/{bulan_romawi}/{tahun}
+-- (= {no}.{jenis}/{Instansi}-HMTE/{IN/EX}/{bulan_romawi}/{tahun}; {profil} mencegah \"HMTE-HMTE\" pada lembaga HMTE).
+-- Hanya mengganti format yang masih bawaan lama atau kosong; format kustom yang pernah Anda atur tidak ditimpa.
+-- Catatan: format milik badan/departemen mengalahkan format di Pengaturan, karena itu keduanya diperbarui.
+update public.app_settings set value = '{no}.{jenis}/{profil}/{sifat}/{bulan_romawi}/{tahun}'
+  where key = 'number_format' and (btrim(coalesce(value, '')) in ('', '{no}/HMTE/{bulan_romawi}/{tahun}', '{no}/{jenis}/{kode}/{bulan_romawi}/{tahun}'));
+insert into public.app_settings(key, value) values ('number_format', '{no}.{jenis}/{profil}/{sifat}/{bulan_romawi}/{tahun}')
+  on conflict (key) do nothing;
+update public.document_groups set number_format = '{no}.{jenis}/{profil}/{sifat}/{bulan_romawi}/{tahun}'
+  where btrim(coalesce(number_format, '')) in ('', '{no}/HMTE/{bulan_romawi}/{tahun}', '{no}/{jenis}/{kode}/{bulan_romawi}/{tahun}');

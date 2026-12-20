@@ -13,6 +13,7 @@ import CcWhatsApp from '../../components/CcWhatsApp';
 import RejectWhatsApp from '../../components/RejectWhatsApp';
 import NumberPlanner from '../documents/NumberPlanner';
 import { defaultPlan, fetchDocNumber, type NumberPlan } from '../../lib/numberPlan';
+import { traceSignature, vectorToDataUrl, type SigVector } from './signatureVector';
 import { CM, ccMessage, rejectReportText, signLink, tembusanLink, waLink, waValid } from '../../lib/appUrl';
 import type { AppSettings, CcRecipient, DocCc, DocGroup, DocSigner } from '../../types';
 
@@ -107,6 +108,10 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   const [pendingOk, setPendingOk] = useState('');
   /** pesan WhatsApp ke sekretaris setelah penolakan (tombol muncul di kartu hasil) */
   const [rejectWa, setRejectWa] = useState<string | null>(null);
+  /** jiplak tanda tangan bitmap -> vektor bertinta pulpen (ketebalan goresan tetap) */
+  const [vectorPen, setVectorPen] = useState(true);
+  const [sigVec, setSigVec] = useState<SigVector | null>(null);
+  const [vecNote, setVecNote] = useState('');
   const autoNum = useRef('');
 
   const [signerId, setSignerId] = useState('');
@@ -336,6 +341,17 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
     return () => { off = true; };
   }, [uploadFile, removeWhite]);
 
+  useEffect(() => {
+    setSigVec(null);
+    setVecNote('');
+    if (!signature || !vectorPen) return;
+    let off = false;
+    traceSignature(signature)
+      .then((v) => { if (!off) setSigVec(v); })
+      .catch((e) => { if (!off) setVecNote(`Jiplakan vektor dilewati (${e?.message || 'gagal'}); bitmap asli dipakai.`); });
+    return () => { off = true; };
+  }, [signature, vectorPen]);
+
   async function useDbSignature() {
     const s = signers.find((x) => x.id === dbSignerId);
     if (!s?.signature_path || !supabase) return;
@@ -378,19 +394,24 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
     return () => { off = true; window.clearTimeout(t); };
   }, [pdf, verificationId, signerName, signerPosition, docNumber, footerText, qrAspect, stepsByDoc, sourceDoc, settings?.footer_font_pt, settings?.footer_qr_logo, settings?.footer_qr_logo_pct]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const sigSrc = useMemo(() => (signature ? (vectorPen && sigVec ? vectorToDataUrl(sigVec) : signature.dataUrl) : ''), [signature, vectorPen, sigVec]);
   const items: OverlayItem[] = [];
   if (pdf && signature) {
     const aspect = signature.height / signature.width;
-    for (const pg of sigPageList) items.push({ id: `sig@${pg}`, page: pg, label: 'Tanda tangan', src: signature.dataUrl, aspect, ...sigPos, minW: SIG_MIN, maxW: SIG_MAX });
-    extras.forEach((ex, i) => items.push({ id: ex.id, page: ex.page, label: `Paraf ${i + 1}`, src: signature.dataUrl, aspect, x: ex.x, y: ex.y, w: ex.w, minW: SIG_MIN, maxW: SIG_MAX }));
+    for (const pg of sigPageList) items.push({ id: `sig@${pg}`, page: pg, label: 'Tanda tangan', src: sigSrc, aspect, ...sigPos, minW: SIG_MIN, maxW: SIG_MAX });
+    extras.forEach((ex, i) => items.push({ id: ex.id, page: ex.page, label: `Paraf ${i + 1}`, src: sigSrc, aspect, x: ex.x, y: ex.y, w: ex.w, minW: SIG_MIN, maxW: SIG_MAX }));
   }
   if (pdf && qrPreview && isFinal) {
-    items.push({ id: 'qr', page: stampPage, label: 'Footer QR verifikasi', src: qrPreview, aspect: qrAspect, x: qrPos.x, y: qrPos.y, w: qrW, minW: Math.min(1, (4 * CM) / pageWpt), maxW: 1 });
+    // "Pasang footer QR di semua halaman": satu salinan pratinjau per halaman (bergerak bersama), sesuai hasil akhir
+    const qrPages = qrAllPages && numPages > 0 ? Array.from({ length: numPages }, (_, i) => i + 1) : [stampPage];
+    for (const pg of qrPages) {
+      items.push({ id: qrAllPages ? `qr@${pg}` : 'qr', page: pg, label: 'Footer QR verifikasi', src: qrPreview, aspect: qrAspect, x: qrPos.x, y: qrPos.y, w: qrW, minW: Math.min(1, (4 * CM) / pageWpt), maxW: 1 });
+    }
   }
 
   function onItemChange(id: string, patch: Partial<Pos>) {
     if (id.startsWith('sig@')) setSigPos((p) => ({ ...p, ...patch })); // semua salinan tanda tangan bergerak bersama
-    else if (id === 'qr') {
+    else if (id === 'qr' || id.startsWith('qr@')) {
       snapped.current = false;
       if (patch.w !== undefined) { const nw = r2((patch.w * pageWpt) / CM); setQrWcm(nw); setQrHcm(r2(nw * qrAspect)); }
       setQrPos((p) => ({ x: patch.x ?? p.x, y: patch.y ?? p.y }));
@@ -411,8 +432,24 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   // ---------- 4. Bubuhkan ----------
   const canStamp = Boolean(pdf && signature && signerName.trim());
 
+  /** Sidik masukan yang memengaruhi dokumen hasil; berubah = hasil yang tampil sudah usang. */
+  const stampKey = JSON.stringify([
+    signature?.dataUrl.length, vectorPen && sigVec ? sigVec.path.length : 0, sigPos, extras, sigPageList, stampPage, qrPos, qrW, qrAspect, qrAllPages,
+    signerName.trim(), signerPosition.trim(), docNumber.trim(), footerText, settings?.footer_font_pt, settings?.footer_qr_logo, settings?.footer_qr_logo_pct,
+  ]);
+  const stampedKey = useRef('');
+  const vecPending = Boolean(signature && vectorPen && !sigVec && !vecNote); // jiplakan belum selesai
+  const stale = Boolean(result) && stampedKey.current !== stampKey;
+  // Saat melihat hasil, perubahan apa pun memperbarui dokumen hasil otomatis (tertunda sebentar agar tidak berulang-ulang).
+  useEffect(() => {
+    if (!result || !viewResult || !canStamp || busy || vecPending || stampedKey.current === stampKey) return;
+    const t = window.setTimeout(() => { void stamp(); }, 600);
+    return () => window.clearTimeout(t);
+  }, [stampKey, result, viewResult, canStamp, busy, vecPending]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function stamp() {
     if (!pdf || !signature) return;
+    stampedKey.current = stampKey;
     setBusy(true);
     setError('');
     setSaveState('idle');
@@ -437,7 +474,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
       };
       const qr = isFinal ? await renderQrBlock(info, qrAspect) : null;
       const placement = { page: stampPage, sig: sigPos, sigPages: sigPageList, qr: qr ? { x: qrPos.x, y: qrPos.y, w: qrW } : null, qrAllPages: qrAllPages && Boolean(qr), qrAspect, extras: extras.map(({ page: pg, x, y, w }) => ({ page: pg, x, y, w })) };
-      const out = await stampPdf(pdf.bytes, signature, qr, placement, info);
+      const out = await stampPdf(pdf.bytes, vectorPen && sigVec ? { ...signature, vector: sigVec } : signature, qr, placement, info);
       setResult({ bytes: out.bytes, sha256: out.sha256, verificationId: id, verifyUrl: info.verifyUrl, signedAt, originalSha256: info.originalSha256, qrDataUrl: qr?.dataUrl ?? '', placement });
       setViewResult(true);
       setPage(stampPage);
@@ -593,7 +630,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
 
   const lockMeta = Boolean(sourceDoc) && !isAdmin; // penandatangan tidak boleh mengubah data surat
   const viewData = viewResult && result ? result.bytes : pdf?.bytes ?? null;
-  const dirty = Boolean(result) && !viewResult;
+  const dirty = stale;
 
   return (
     <div className="esign">
@@ -623,7 +660,9 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
           items={viewResult ? [] : items}
                     onItemChange={onItemChange}
         />
-        {dirty && <p className="muted">Posisi diubah? Klik “Bubuhkan ulang” untuk memperbarui dokumen hasil.</p>}
+        {dirty && (viewResult
+          ? <p className="muted" role="status">{busy || vecPending ? 'Memperbarui hasil…' : 'Ada perubahan, hasil diperbarui otomatis…'}</p>
+          : <p className="muted" role="status">Ada perubahan? Klik “Bubuhkan ulang” (atau buka “Lihat hasil”) untuk memperbarui dokumen hasil.</p>)}
       </section>
 
       <div className="esign-side">
@@ -718,8 +757,18 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
           )}
           {uploadError && <p className="error">{uploadError}</p>}
           {signature && (
+            <label className="check" title="Menjiplak kontur goresan menjadi vektor (ketebalan sama) dan memberi kesan tinta pulpen. Hasil tajam di zoom/cetak berapa pun.">
+              <input type="checkbox" checked={vectorPen} onChange={(e) => setVectorPen(e.target.checked)} />Jiplak jadi vektor bertinta pulpen{vectorPen && !sigVec && !vecNote ? ' (memproses…)' : ''}
+            </label>
+          )}
+          {vecNote && <p className="notice">{vecNote}</p>}
+          {signature && (
             <div className="sigpreview">
-              <img src={signature.dataUrl} alt="Tanda tangan yang dipakai" />
+              {vectorPen && sigVec
+                ? <svg viewBox={`0 0 ${sigVec.width} ${sigVec.height}`} role="img" aria-label="Pratinjau tanda tangan vektor" style={{ maxWidth: '100%', maxHeight: 120, width: 'auto', height: 'auto', display: 'block' }}>
+                    <path d={sigVec.path} fill={`rgb(${sigVec.ink.map((v) => Math.round(v * 255)).join(',')})`} stroke={`rgb(${sigVec.ink.map((v) => Math.round(v * 128)).join(',')})`} strokeWidth={0.5} strokeOpacity={0.55} />
+                  </svg>
+                : <img src={signature.dataUrl} alt="Tanda tangan yang dipakai" />}
               <button type="button" className="icon-btn" title="Hapus tanda tangan" aria-label="Hapus tanda tangan" onClick={() => { setSignature(null); setUploadFile(null); }}><Trash2 size={16} /></button>
             </div>
           )}

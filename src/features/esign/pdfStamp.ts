@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import QRCode from 'qrcode';
 import { LOGO_PNG_B64 } from '../../lib/logoData';
+import type { SigVector } from './signatureVector';
 
 export type Placement = {
   /** Nomor halaman, mulai dari 1 */
@@ -295,7 +296,7 @@ export type StampResult = { bytes: Uint8Array; sha256: string; pageCount: number
 
 export async function stampPdf(
   original: Uint8Array,
-  signature: { bytes: Uint8Array; width: number; height: number },
+  signature: { bytes: Uint8Array; width: number; height: number; /** bila ada, tanda tangan digambar sebagai vektor bertinta pulpen, bukan bitmap */ vector?: SigVector | null },
   qrBlock: { model: FooterModel } | null,
   placement: Placement,
   info: StampInfo,
@@ -333,16 +334,39 @@ export async function stampPdf(
     return { origin, rot, w, h };
   };
 
+  /**
+   * Menggambar tanda tangan hasil jiplakan sebagai vektor dengan kesan tinta pulpen:
+   *  1) lingkaran tipis tinta meresap di luar tepi (opasitas rendah),
+   *  2) isian tinta dengan tepi sedikit lebih gelap (tinta menumpuk di tepi goresan seperti pulpen asli).
+   * Ketebalan goresan sama dengan bitmap asli karena yang digambar adalah kontur goresannya.
+   */
+  const drawVector = (page: PDFPage, vec: SigVector, p: { x: number; y: number; w: number }) => {
+    const { rot, box, visW, visH } = geometry(page);
+    const w = p.w * visW;
+    const k = w / vec.width; // poin PDF per piksel gambar
+    const h = vec.height * k;
+    const o = visualToPdf(p.x * visW, p.y * visH + h, rot, box); // kiri-bawah pada tampilan
+    const th = (rot * Math.PI) / 180;
+    const x = o.x - h * Math.sin(th), y = o.y + h * Math.cos(th); // kiri-atas (asal path SVG; sumbu y path ke bawah)
+    const ink = rgb(vec.ink[0], vec.ink[1], vec.ink[2]);
+    const dark = rgb(vec.ink[0] * 0.5, vec.ink[1] * 0.5, vec.ink[2] * 0.5);
+    const rb = 1.4; // lebar garis dalam piksel gambar (diskalakan CTM)
+    page.drawSvgPath(vec.path, { x, y, scale: k, rotate: degrees(rot), borderColor: ink, borderWidth: rb * 1.1, borderOpacity: 0.09 });
+    page.drawSvgPath(vec.path, { x, y, scale: k, rotate: degrees(rot), color: ink, opacity: 1, borderColor: dark, borderWidth: rb * 0.5, borderOpacity: 0.55 });
+    return { origin: o, rot, w, h };
+  };
+
+  const vec = signature.vector || null;
   const sigAspect = signature.height / signature.width;
   // Tanda tangan utama: halaman utama + halaman lain yang dipilih (posisi pecahan sama, tiap halaman memakai ukurannya sendiri)
   const sigPages = placement.sigPages?.length ? [...new Set(placement.sigPages)] : [placement.page];
   for (const n of sigPages) {
     const pg = pages[n - 1];
-    if (pg) await draw(pg, signature.bytes, placement.sig, sigAspect);
+    if (pg) { if (vec) drawVector(pg, vec, placement.sig); else await draw(pg, signature.bytes, placement.sig, sigAspect); }
   }
   for (const ex of placement.extras ?? []) {
     const pg = pages[ex.page - 1];
-    if (pg) await draw(pg, signature.bytes, ex, sigAspect);
+    if (pg) { if (vec) drawVector(pg, vec, ex); else await draw(pg, signature.bytes, ex, sigAspect); }
   }
 
   if (qrBlock && placement.qr) {

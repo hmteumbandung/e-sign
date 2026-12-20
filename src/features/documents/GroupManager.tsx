@@ -24,7 +24,7 @@ function NumberingFields({ v, onChange }: { v: NumFields; onChange: (n: NumField
           </select>
         </label>
       </div>
-      <p className="muted small">Token: <span className="mono">{'{no} {bulan} {bulan_romawi} {tahun} {kode} {jenis} {singkatan} {sifat} {profil}'}</span>. Contoh: <span className="mono">{'{no}/{jenis}/{kode}/{bulan_romawi}/{tahun}'}</span>. Urutan dihitung terpisah untuk tiap badan/departemen dan jenis surat.</p>
+      <p className="muted small">Token: <span className="mono">{'{no} {bulan} {bulan_romawi} {tahun} {kode} {jenis} {singkatan} {sifat} {profil}'}</span> (alias: <span className="mono">{'{Instansi}'}</span> = {'{kode}'}, <span className="mono">{'{IN/EX}'}</span> = {'{sifat}'}). Contoh: <span className="mono">{'{no}/{jenis}/{kode}/{bulan_romawi}/{tahun}'}</span>. Urutan dihitung terpisah untuk tiap badan/departemen dan jenis surat.</p>
     </details>
   );
 }

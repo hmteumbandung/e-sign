@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, FileDown, FileText, Pencil, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { Download, FileDown, FileText, Pencil, Plus, Search, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { JENIS_SURAT, jenisLabel, sortGroups } from '../../lib/instansi';
 import type { DocGroup } from '../../types';
 import { safeName } from '../../lib/fileName';
 import { makeZip } from '../../lib/zip';
+import { extractZipEntry, readZipEntries } from '../../lib/zipRead';
+import { parseTemplateName } from '../../lib/templateImport';
 import { buildTemplateDocx, DOCX_MIME } from '../../lib/docxTemplate';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
@@ -158,6 +160,81 @@ export default function TemplatesPage({ user, role, groups }: Props) {
     await load();
   }
 
+  /**
+   * Impor massal dari berkas ZIP/.docx resmi (mis. Template_Surat_BPH.zip). Nama berkas "NN_..._KODE.docx":
+   * NN = jenis surat (01-20), KODE = kode badan/departemen. Template yang sudah ada (badan/departemen + jenis sama)
+   * diperbarui (versi naik); yang belum ada ditambahkan.
+   */
+  async function importFiles(files: File[]) {
+    if (!supabase || !user || !files.length) return;
+    setBulk('Membaca berkas…');
+    const items: { p: NonNullable<ReturnType<typeof parseTemplateName>>; data: Uint8Array }[] = [];
+    try {
+      for (const f of files) {
+        if (/\.zip$/i.test(f.name)) {
+          const buf = await f.arrayBuffer();
+          for (const e of readZipEntries(buf)) { const p = parseTemplateName(e.name); if (p) items.push({ p, data: await extractZipEntry(buf, e) }); }
+        } else if (/\.docx$/i.test(f.name)) {
+          const p = parseTemplateName(f.name);
+          if (p) items.push({ p, data: new Uint8Array(await f.arrayBuffer()) });
+        }
+      }
+    } catch (e: any) { setBulk(''); notify(String(e?.message || 'Gagal membaca berkas.'), 'error'); return; }
+    if (!items.length) { setBulk(''); notify('Tidak ada template yang dikenali. Nama berkas harus seperti 02_Surat_Keputusan_Skep_BPH.docx.', 'warn'); return; }
+
+    const byCode = new Map(groups.map((g) => [(g.code || '').trim().toUpperCase(), g]));
+    const ok = items.filter((i) => byCode.has(i.p.group));
+    const missingGroups = [...new Set(items.filter((i) => !byCode.has(i.p.group)).map((i) => i.p.group))];
+    if (!ok.length) { setBulk(''); notify(`Badan/departemen ${missingGroups.join(', ')} belum ada. Tambahkan dulu di Kelola Badan/Departemen (kode harus sama dengan akhiran nama berkas).`, 'error'); return; }
+    const perGroup = new Map<string, number>();
+    ok.forEach((i) => perGroup.set(i.p.group, (perGroup.get(i.p.group) || 0) + 1));
+    setBulk('');
+    const go = await ask({
+      title: 'Impor template?', confirmLabel: 'Impor', danger: false,
+      body: <>Akan mengimpor <b>{ok.length}</b> template: {[...perGroup].map(([k, n]) => `${k} (${n})`).join(', ')}. Template yang sudah ada untuk badan/departemen dan jenis yang sama akan <b>diperbarui</b> (versi naik).{missingGroups.length > 0 && <> <b>Dilewati</b> karena badan/departemen belum ada: {missingGroups.join(', ')}.</>}</>,
+    });
+    if (!go) return;
+
+    const known = new Map(rows.map((t) => [`${t.group_id || ''}|${t.letter_type || ''}`, { id: t.id, version: t.version, path: t.file_path }]));
+    let added = 0, updated = 0, invalid = 0, failed = 0, lastErr = '';
+    for (let n = 0; n < ok.length; n++) {
+      const { p, data } = ok[n];
+      setBulk(`Mengunggah ${n + 1}/${ok.length}…`);
+      if (data.length > MAX_BYTES || data[0] !== 0x50 || data[1] !== 0x4b) { invalid++; continue; }
+      const g = byCode.get(p.group)!;
+      const key = `${g.id}|${p.code}`;
+      const cur = known.get(key);
+      const blob = new Blob([data as BlobPart], { type: DOCX_MIME });
+      const now = new Date().toISOString();
+      const title = `${p.jenisName} ${p.group}`;
+      if (cur) {
+        const version = cur.version + 1, path = `${cur.id}/v${version}.docx`;
+        const up = await supabase.storage.from('templates').upload(path, blob, { contentType: DOCX_MIME, upsert: false });
+        if (up.error) { failed++; lastErr = up.error.message; if (notReady(lastErr)) break; continue; }
+        const r = await supabase.from('letter_templates').update({ file_path: path, file_name: p.file, file_size: data.length, version, updated_by: user.id, updated_at: now }).eq('id', cur.id);
+        if (r.error) { await supabase.storage.from('templates').remove([path]); failed++; lastErr = r.error.message; continue; }
+        await supabase.storage.from('templates').remove([cur.path]);
+        known.set(key, { id: cur.id, version, path });
+        updated++;
+      } else {
+        const id = crypto.randomUUID(), path = `${id}/v1.docx`;
+        const up = await supabase.storage.from('templates').upload(path, blob, { contentType: DOCX_MIME, upsert: false });
+        if (up.error) { failed++; lastErr = up.error.message; if (notReady(lastErr)) break; continue; }
+        const r = await supabase.from('letter_templates').insert({ id, title, group_id: g.id, letter_type: p.code, description: `Format resmi ${g.name}.`, file_path: path, file_name: p.file, file_size: data.length, version: 1, active: true, created_by: user.id, updated_by: user.id });
+        if (r.error) { await supabase.storage.from('templates').remove([path]); failed++; lastErr = r.error.message; if (notReady(lastErr)) break; continue; }
+        known.set(key, { id, version: 1, path });
+        added++;
+      }
+    }
+    setBulk('');
+    await load();
+    const parts = [`${added} ditambahkan`, `${updated} diperbarui`];
+    if (invalid) parts.push(`${invalid} berkas tidak valid`);
+    if (missingGroups.length) parts.push(`dilewati: ${missingGroups.join(', ')}`);
+    if (failed) parts.push(`${failed} gagal${lastErr ? ` (${notReady(lastErr) ? READY_MSG : lastErr})` : ''}`);
+    notify(`Impor selesai: ${parts.join(', ')}.`, failed || invalid ? 'warn' : 'success');
+  }
+
   async function toggleActive(t: Tpl) {
     if (!supabase || !user) return;
     const r = await supabase.from('letter_templates').update({ active: !t.active, updated_by: user.id, updated_at: new Date().toISOString() }).eq('id', t.id);
@@ -189,6 +266,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
             <span className="badge">{visible.length} template</span>
             <button type="button" className="button ghost sm" disabled={!visible.length || !!bulk} onClick={downloadAll}><Download size={14} />{bulk && bulk.startsWith('Menyiapkan') ? bulk : 'Unduh semua (ZIP)'}</button>
             {isSuper && missing.length > 0 && !error && <button type="button" className="button ghost sm" disabled={!!bulk} onClick={seed}><Sparkles size={14} />{bulk && bulk.startsWith('Membuat') ? bulk : `Buat template awal (${missing.length})`}</button>}
+            {isSuper && !error && <label className={`button ghost sm${bulk ? ' disabled' : ''}`} title="Pilih berkas ZIP (mis. Template_Surat_BPH.zip) atau .docx; nama berkas: NN_..._KODE.docx"><Upload size={14} />{bulk && /^(Membaca|Mengunggah)/.test(bulk) ? bulk : 'Impor ZIP/DOCX'}<input type="file" hidden multiple accept=".zip,.docx,application/zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={!!bulk} onChange={(e) => { const fl = Array.from((e.target.files || []) as ArrayLike<File>); e.target.value = ''; importFiles(fl); }} /></label>}
             {isSuper && !error && <button type="button" className="button primary sm" onClick={() => setEdit('new')}><Plus size={14} />Tambah template</button>}
           </div>
         </div>

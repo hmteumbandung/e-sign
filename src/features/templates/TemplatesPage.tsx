@@ -200,8 +200,8 @@ export default function TemplatesPage({ user, role, groups }: Props) {
         </div>
 
         {sections.map((sec) => (
-          <details key={sec.gid || UMUM} className="tpl-sec" open>
-            <summary><i className="tpl-dot" style={sec.color ? { background: sec.color } : undefined} /><b>{groupName(sec.gid)}</b><span className="badge">{sec.count}</span></summary>
+          <details key={sec.gid || UMUM} className="tpl-sec" open style={{ ['--gc' as any]: sec.color || '#64748B' }}>
+            <summary><i className="tpl-dot" /><b>{groupName(sec.gid)}</b><span className="badge">{sec.count}</span></summary>
             {sec.types.map((ty) => (
               <div key={ty.code || 'none'} className="tpl-type">
                 <h5>{ty.label}<span>{ty.items.length}</span></h5>

@@ -2,16 +2,37 @@ import type { DocGroup } from '../types';
 
 /** Contoh badan/departemen awal (hanya untuk tombol "Isi badan/departemen contoh" milik Super Admin saat daftar masih kosong). Daftar badan/departemen sebenarnya diatur Super Admin. */
 export const INSTANSI = [
-  { name: 'Himpunan Mahasiswa Teknik Elektro', code: 'HMTE', color: '#2563EB' },
-  { name: 'Badan Pengurus Harian', code: 'BPH', color: '#14213D' },
-  { name: 'Departemen Riset dan Teknologi', code: 'RISTEK', color: '#0E7490' },
-  { name: 'Departemen Pengembangan Sumber Daya Manusia', code: 'PSDM', color: '#0F766E' },
-  { name: 'Departemen Komunikasi dan Informasi', code: 'KOMINFO', color: '#4F5FD0' },
-  { name: 'Departemen Ekonomi dan Bisnis', code: 'EKBIS', color: '#B7791F' },
+  { name: 'Himpunan Mahasiswa Teknik Elektro', code: 'HMTE', color: '#0B1F3A' },
+  { name: 'Badan Pengurus Harian', code: 'BPH', color: '#344054' },
+  { name: 'Departemen Riset dan Teknologi', code: 'RISTEK', color: '#D93636' },
+  { name: 'Departemen Pengembangan Sumber Daya Manusia', code: 'PSDM', color: '#E9B923' },
+  { name: 'Departemen Komunikasi dan Informasi', code: 'KOMINFO', color: '#2477C9' },
+  { name: 'Departemen Ekonomi dan Bisnis', code: 'EKBIS', color: '#249B62' },
 ] as const;
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 const order = new Map<string, number>(INSTANSI.map((i, n) => [norm(i.name), n]));
+
+/** Palet warna resmi HMTE: Midnight Navy, Charcoal Gray, Crimson Red, Golden Yellow, Emerald Green, Electric Blue. */
+export const PALET_HMTE: Record<string, string> = { HMTE: '#0B1F3A', BPH: '#344054', RISTEK: '#D93636', PSDM: '#E9B923', EKBIS: '#249B62', KOMINFO: '#2477C9' };
+
+/** Warna palet untuk sebuah badan/departemen (dikenali dari kode atau nama), atau undefined bila bukan salah satunya. */
+export function paletColor(g: { name: string; code?: string | null }): string | undefined {
+  const byCode = PALET_HMTE[(g.code || '').trim().toUpperCase()];
+  if (byCode) return byCode;
+  const i = INSTANSI.find((x) => norm(x.name) === norm(g.name));
+  return i ? PALET_HMTE[i.code] : undefined;
+}
+
+/** Warna teks yang terbaca di atas warna latar tertentu (putih untuk warna gelap, gelap untuk warna terang seperti kuning). */
+export function inkOn(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec((hex || '').trim());
+  if (!m) return '#ffffff';
+  const n = parseInt(m[1], 16);
+  const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return L > 0.4 ? '#1b2437' : '#ffffff';
+}
 
 /** Urutkan: badan/departemen contoh awal mengikuti urutan resmi, lainnya menurut abjad. */
 export function sortGroups(list: DocGroup[]): DocGroup[] {

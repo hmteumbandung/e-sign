@@ -2807,11 +2807,19 @@ tbody tr { animation-name: fade-in; }
 .tpl-card .row-actions { margin-top: auto; padding-top: 4px; display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 480px) { .tpl-grid { grid-template-columns: 1fr; } }
 
-.tpl-sec { margin-top: 16px; border: 1px solid var(--line, #d8dfeb); border-radius: 14px; background: #fbfcfe; }
+.tpl-sec { margin-top: 16px; border: 1px solid var(--line, #d8dfeb); border-left: 4px solid var(--gc, #64748b); border-radius: 14px; background: #fbfcfe; overflow: hidden; }
 .tpl-sec > summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; font-size: 15px; }
 .tpl-sec > summary::-webkit-details-marker { display: none; }
-.tpl-dot { width: 12px; height: 12px; border-radius: 50%; background: #1e3a8a; flex: none; }
+.tpl-sec > summary { background: color-mix(in srgb, var(--gc, #64748b) 9%, #fff); }
+.tpl-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--gc, #64748b); flex: none; }
+.tpl-sec .tpl-ico { background: color-mix(in srgb, var(--gc, #1e3a8a) 14%, #fff); color: color-mix(in srgb, var(--gc, #1e3a8a) 75%, #000); }
 .tpl-type { padding: 0 14px 14px; }
 .tpl-type h5 { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 12.5px; letter-spacing: 0.02em; text-transform: uppercase; color: #475569; }
 .tpl-type h5 span { font-weight: 500; color: #94a3b8; }
 .tpl-sec .tpl-grid { margin-top: 8px; }
+
+/* v11.2: tab badan/departemen aktif memakai warna palet masing-masing */
+.gbar .gtab.gcolor.on { background: var(--gc, #14213d); border-color: var(--gc, #14213d); color: var(--gi, #fff); box-shadow: 0 6px 12px -6px color-mix(in srgb, var(--gc, #14213d) 70%, transparent); }
+.gbar .gtab.gcolor.on i { background: var(--gi, #fff); box-shadow: none; }
+.gbar .gtab.gcolor.on b { background: color-mix(in srgb, var(--gi, #fff) 22%, transparent); color: var(--gi, #fff); }
+.gbar .gtab.gcolor:not(.on) { border-bottom: 3px solid var(--gc, transparent); }

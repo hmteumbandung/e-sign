@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Check, FolderPlus, Pencil, Trash2, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import { paletColor } from '../../lib/instansi';
 import type { Doc, DocGroup } from '../../types';
 
-export const GROUP_COLORS = ['#2563EB', '#1E3A8A', '#0E7490', '#0F766E', '#4F5FD0', '#0369A1', '#B7791F', '#64748B'];
+export const GROUP_COLORS = ['#0B1F3A', '#344054', '#D93636', '#E9B923', '#249B62', '#2477C9', '#0E7490', '#4F5FD0', '#64748B'];
 
 type NumFields = { code: string; fmt: string; reset: string };
 function NumberingFields({ v, onChange }: { v: NumFields; onChange: (n: NumFields) => void }) {
@@ -69,6 +70,18 @@ export default function GroupManager({ groups, docs, userId, onChanged, onClose 
     onChanged();
   }
 
+  const palette = groups.filter((g) => { const c = paletColor(g); return c && c.toLowerCase() !== (g.color || '').toLowerCase(); });
+  async function applyPalette() {
+    if (!supabase || !palette.length) return;
+    setBusy(true); setError('');
+    for (const g of palette) {
+      const r = await supabase.from('document_groups').update({ color: paletColor(g) }).eq('id', g.id);
+      if (r.error) { setBusy(false); setError(friendly(r.error.message)); onChanged(); return; }
+    }
+    setBusy(false);
+    onChanged();
+  }
+
   function startEdit(g: DocGroup) { setEditId(g.id); setEName(g.name); setEColor(g.color); setEDesc(g.description || ''); setENum({ code: g.code || '', fmt: g.number_format || '', reset: g.reset_period || '' }); setError(''); }
 
   async function saveEdit() {
@@ -104,6 +117,7 @@ export default function GroupManager({ groups, docs, userId, onChanged, onClose 
         <div className="group-add-row"><ColorPicker value={color} onChange={setColor} /><button className="button primary sm" disabled={busy || !name.trim()}><FolderPlus size={14} />Tambah badan/departemen</button></div>
       </form>
       {error && <p className="error">{error}</p>}
+      {palette.length > 0 && <div className="notice"><b>Palet warna HMTE:</b> {palette.length} badan/departemen ({palette.map((g) => g.code || g.name).join(', ')}) belum memakai warna resminya. <button type="button" className="button primary sm" disabled={busy} onClick={applyPalette}>Terapkan palet warna HMTE</button></div>}
 
       <ul className="group-list">
         {groups.map((g) => (

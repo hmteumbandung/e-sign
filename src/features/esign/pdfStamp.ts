@@ -36,8 +36,10 @@ export type StampInfo = {
   footerText?: string;
   /** ukuran huruf teks footer (pt, pada lebar footer 17 cm); kosong/0 = otomatis menyesuaikan tinggi footer. Diatur Super Admin. */
   footerFontPt?: number;
-  /** logo HMTE di tengah QR (bawaan aktif). Bila aktif, koreksi kesalahan QR dinaikkan ke level H agar tetap terbaca. */
+  /** logo HMTE di tengah QR (bawaan aktif). Bila aktif, koreksi kesalahan QR dinaikkan ke level M agar tetap terbaca. */
   qrLogo?: boolean;
+  /** lebar logo sebagai % lebar QR (12-40; bawaan 27). Di atas 33% QR otomatis memakai koreksi kesalahan H (kotak lebih rapat). */
+  qrLogoPct?: number;
 };
 
 export async function sha256Hex(data: ArrayBuffer | Uint8Array): Promise<string> {
@@ -166,22 +168,23 @@ function wrapLines(font: PDFFont, size: number, text: string, maxWidth: number) 
 export async function layoutFooter(info: StampInfo, aspect: number = QR_BLOCK_ASPECT): Promise<FooterModel> {
   const font = await getMetricsFont();
   const W = BLOCK_W, H = Math.max(110, Math.round(BLOCK_W * aspect));
-  const codeFont = Math.max(16, Math.min(30, Math.round(H * 0.14)));
-  const codeH = codeFont + 10;
-  const qrSize = Math.max(60, Math.min(H - codeH - 8, Math.round(W * 0.3)));
-  const qrX = 10, qrY = 4;
+  const codeFont = Math.max(14, Math.min(30, Math.round(H * 0.12)));
+  const codeH = codeFont + 6;
+  const qrX = 10, qrY = 2;
+  const qrSize = Math.max(60, Math.min(H - codeH - qrY - 4, Math.round(W * 0.3))); // QR dibuat sebesar mungkin agar kotaknya lebih besar (lebih mudah dipindai)
 
   const useLogo = info.qrLogo !== false;
-  const qr = (QRCode as any).create(info.verifyUrl, { errorCorrectionLevel: useLogo ? 'H' : 'L' });
+  const pct = Math.min(40, Math.max(12, Number(info.qrLogoPct) || 27));
+  const qr = (QRCode as any).create(info.verifyUrl, { errorCorrectionLevel: !useLogo ? 'L' : pct > 33 ? 'H' : 'M' });
   const n: number = qr.modules.size;
   const cells = new Uint8Array(n * n);
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) cells[r * n + c] = qr.modules.get(r, c) ? 1 : 0;
 
-  // Logo di tengah: kotak putih sejajar kisi modul (jumlah ganjil agar simetris), ~13% area QR, masih di
-  // bawah kemampuan koreksi kesalahan level H (30%). Modul di bawah logo dikosongkan.
+  // Logo di tengah: kotak putih sejajar kisi modul (jumlah ganjil agar simetris), sesuai pengaturan (bawaan 27%
+  // lebar QR, level M). Di atas 33% dipakai level H agar tetap terbaca. Modul di bawah logo dikosongkan.
   let logo: FooterModel['logo'] = null;
   if (useLogo) {
-    let p = Math.floor(n * 0.37);
+    let p = Math.floor((n * pct) / 100);
     if (p % 2 === 0) p -= 1;
     p = Math.max(5, p);
     const mod = qrSize / (n + 2);

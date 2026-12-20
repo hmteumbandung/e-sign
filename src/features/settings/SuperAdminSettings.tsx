@@ -16,6 +16,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
   const [height, setHeight] = useState(String(settings.footer_height_cm));
   const [fontPt, setFontPt] = useState(settings.footer_font_pt ? String(settings.footer_font_pt) : '');
   const [qrLogo, setQrLogo] = useState(settings.footer_qr_logo);
+  const [logoPct, setLogoPct] = useState(settings.footer_qr_logo_pct || 27);
   const [preview, setPreview] = useState<{ url: string; pt: number; fits: boolean } | null>(null);
   const [cc, setCc] = useState(settings.wa_country_code);
   const [tpl, setTpl] = useState(settings.wa_cc_template || DEFAULT_CC_TEMPLATE);
@@ -31,7 +32,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
   const { notify } = useToast();
   const { ask, dialog: confirmDialog } = useConfirm();
 
-  useEffect(() => { setHeight(String(settings.footer_height_cm)); setFontPt(settings.footer_font_pt ? String(settings.footer_font_pt) : ''); setQrLogo(settings.footer_qr_logo); setCc(settings.wa_country_code); setTpl(settings.wa_cc_template || DEFAULT_CC_TEMPLATE); setSignTpl(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE); }, [settings]);
+  useEffect(() => { setHeight(String(settings.footer_height_cm)); setFontPt(settings.footer_font_pt ? String(settings.footer_font_pt) : ''); setQrLogo(settings.footer_qr_logo); setLogoPct(settings.footer_qr_logo_pct || 27); setCc(settings.wa_country_code); setTpl(settings.wa_cc_template || DEFAULT_CC_TEMPLATE); setSignTpl(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE); }, [settings]);
   // Pratinjau footer langsung (memakai tata letak yang sama dengan hasil PDF)
   useEffect(() => {
     const h = Number(height.replace(',', '.'));
@@ -43,11 +44,11 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
       renderQrBlock({
         verificationId: id, verifyUrl: buildVerifyUrl(id), signerName: 'Nama Penandatangan', signerPosition: 'Jabatan',
         originalSha256: '0'.repeat(64), signedAt: new Date(), documentNumber: '001/HMTE/XII/2026',
-        footerText: settings.footer_text, footerFontPt: fontPt.trim() === '' ? 0 : pt, qrLogo,
+        footerText: settings.footer_text, footerFontPt: fontPt.trim() === '' ? 0 : pt, qrLogo, qrLogoPct: logoPct,
       }, h / 17).then((r) => { if (!off) setPreview({ url: r.dataUrl, pt: r.model.fontPt, fits: r.model.fontFits }); }).catch(() => { if (!off) setPreview(null); });
     }, 200);
     return () => { off = true; window.clearTimeout(t); };
-  }, [height, fontPt, qrLogo, settings.footer_text]);
+  }, [height, fontPt, qrLogo, logoPct, settings.footer_text]);
 
   useEffect(() => {
     sb.from('profiles').select('id,full_name,email,role,status,created_at').eq('status', 'active').order('full_name').then(({ data }) => setProfiles((data || []) as Profile[]));
@@ -67,6 +68,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
       { key: 'footer_height_cm', value: String(Math.round(h * 100) / 100) },
       { key: 'footer_font_pt', value: pt ? String(Math.round(pt * 10) / 10) : '' },
       { key: 'footer_qr_logo', value: qrLogo ? '1' : '0' },
+      { key: 'footer_qr_logo_pct', value: String(logoPct) },
       { key: 'wa_country_code', value: code },
       { key: 'wa_cc_template', value: tpl.trim() === DEFAULT_CC_TEMPLATE ? '' : tpl.trim() },
       { key: 'wa_sign_template', value: signTpl.trim() === DEFAULT_SIGN_TEMPLATE ? '' : signTpl.trim() },
@@ -120,6 +122,11 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
           <p className="muted small">Kosong = otomatis menyesuaikan tinggi footer. Ukuran dihitung pada lebar footer 17 cm. Jika teks tidak muat pada tinggi footer, ukuran diperkecil seperlunya agar tidak terpotong; naikkan tinggi footer untuk huruf lebih besar.</p>
           <label className="check"><input type="checkbox" checked={qrLogo} onChange={(e) => setQrLogo(e.target.checked)} />Tampilkan logo HMTE di tengah QR</label>
           <p className="muted small">Logo kecil di tengah QR; QR tetap dapat dipindai dan tautan verifikasinya tidak berubah. Dengan logo, QR memakai koreksi kesalahan lebih tinggi sehingga kotaknya sedikit lebih rapat. Matikan bila ingin QR paling sederhana.</p>
+          {qrLogo && <>
+            <label>Ukuran logo di QR: <b>{logoPct}%</b> dari lebar QR<input type="range" min={12} max={40} step={1} value={logoPct} onChange={(e) => setLogoPct(Number(e.target.value))} /></label>
+            <p className="muted small">Bawaan 27%. Makin besar logo makin sulit QR dipindai: sampai 33% masih cukup aman; di atas 33% QR otomatis dibuat lebih rapat dan lebih sulit dibaca HP. Pindai hasil cetak dengan HP sebelum dipakai.</p>
+            {logoPct > 33 && <p className="error small">Peringatan: logo besar membuat QR lebih sulit dipindai.</p>}
+          </>}
           <div className="notice"><b>Pratinjau footer</b>
             {preview ? <>
               <img className="footer-preview" src={preview.url} alt="Pratinjau footer QR" style={{ marginTop: 8 }} />

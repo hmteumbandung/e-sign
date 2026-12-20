@@ -288,3 +288,9 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 - **Ukuran teks footer**: Super Admin mengatur ukuran huruf (5-16 pt, pada lebar footer 17 cm) beserta pratinjau langsung. Kosong = otomatis mengikuti tinggi footer. Jika teks tidak muat, ukuran diperkecil otomatis agar tidak terpotong.
 - Pengaturan baru disimpan di `app_settings` (`footer_font_pt`, `footer_qr_logo`) tanpa mengubah tabel. `supabase/update-v8.sql` bersifat opsional: membatasi kedua kunci itu hanya untuk Super Admin.
 - Ukuran logo di QR dapat diatur Super Admin (12-40% lebar QR, bawaan 27%; kunci `footer_qr_logo_pct`). Di atas 33% QR otomatis memakai koreksi kesalahan H sehingga lebih rapat dan lebih sulit dipindai.
+
+### Pembaruan v11: Template Surat (.docx)
+- Menu **Template Surat** (grup Dokumen): semua pengguna aktif (super admin, admin, sekretaris, penandatangan) dapat mencari, memfilter menurut jenis surat, dan mengunduh template .docx (satuan atau semua sekaligus dalam ZIP).
+- **Hanya Super Admin** yang dapat menambah, mengganti file (versi naik otomatis), mengubah nama/jenis/keterangan, menonaktifkan (disembunyikan dari pengguna lain), dan menghapus template. Dijaga juga oleh RLS database.
+- Tombol **Buat template awal** membuat kerangka .docx untuk jenis surat 01-20 yang belum punya template (kop, nomor, isian [berwarna kuning], ruang tanda tangan). Ganti dengan format resmi lewat **Ubah**.
+- **Wajib:** jalankan `supabase/update-v9.sql` (tabel `letter_templates` + bucket privat `templates`). Murni penambahan; tidak menyentuh tabel/data yang sudah ada.

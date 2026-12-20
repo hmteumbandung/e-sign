@@ -1,0 +1,280 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Download, FileDown, FileText, Pencil, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { JENIS_SURAT, jenisOf, jenisLabel } from '../../lib/instansi';
+import { safeName } from '../../lib/fileName';
+import { makeZip } from '../../lib/zip';
+import { buildTemplateDocx, DOCX_MIME } from '../../lib/docxTemplate';
+import { useToast } from '../../components/Toast';
+import { useConfirm } from '../../components/useConfirm';
+
+type Tpl = {
+  id: string; title: string; letter_type: string | null; description: string | null; file_path: string; file_name: string;
+  file_size: number | null; version: number; active: boolean; updated_at: string;
+};
+
+type Props = { user: any; role: string | null };
+
+const MAX_BYTES = 5 * 1024 * 1024;
+const fmtSize = (n?: number | null) => (!n ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+const fmtDate = (s: string) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(s));
+const dlName = (t: Tpl) => `${safeName(t.title) || 'template-surat'}.docx`;
+
+function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/** Memeriksa berkas .docx: ekstensi, ukuran, dan penanda ZIP ("PK"). Mengembalikan pesan galat atau ''. */
+async function checkDocx(file: File): Promise<string> {
+  if (!/\.docx$/i.test(file.name)) return 'Berkas harus berformat .docx (Word).';
+  if (file.size > MAX_BYTES) return 'Ukuran berkas maksimal 5 MB.';
+  const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+  if (head[0] !== 0x50 || head[1] !== 0x4b) return 'Berkas bukan dokumen Word (.docx) yang valid.';
+  return '';
+}
+
+const notReady = (m: string) => /relation|schema cache|bucket|not found/i.test(m);
+const READY_MSG = 'Fitur template surat belum aktif di database. Jalankan supabase/update-v9.sql di Supabase SQL Editor.';
+
+/** Database template surat (.docx): semua pengguna aktif dapat mengunduh; hanya Super Admin yang mengelola. */
+export default function TemplatesPage({ user, role }: Props) {
+  const isSuper = role === 'super_admin';
+  const canSee = isSuper || role === 'admin' || role === 'secretary' || role === 'signer';
+  const { notify } = useToast();
+  const { ask, dialog } = useConfirm();
+  const [rows, setRows] = useState<Tpl[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [q, setQ] = useState('');
+  const [typeF, setTypeF] = useState('');
+  const [edit, setEdit] = useState<Tpl | 'new' | null>(null);
+  const [busyId, setBusyId] = useState('');
+  const [bulk, setBulk] = useState('');
+
+  async function load() {
+    if (!supabase || !user || !canSee) return;
+    setLoading(true);
+    const r = await supabase.from('letter_templates').select('*').order('letter_type', { ascending: true, nullsFirst: false }).order('title');
+    setLoading(false);
+    if (r.error) { setError(notReady(r.error.message) ? READY_MSG : r.error.message); return; }
+    setError('');
+    setRows((r.data || []) as Tpl[]);
+  }
+  useEffect(() => { load(); }, [user?.id, role]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const visible = useMemo(() => {
+    const k = q.trim().toLowerCase();
+    return rows.filter((t) => {
+      if (typeF && t.letter_type !== typeF) return false;
+      if (!k) return true;
+      return [t.title, t.description || '', jenisLabel(t.letter_type)].join(' ').toLowerCase().includes(k);
+    });
+  }, [rows, q, typeF]);
+
+  const missing = useMemo(() => JENIS_SURAT.filter((j) => !rows.some((t) => t.letter_type === j.code)), [rows]);
+
+  async function download(t: Tpl) {
+    if (!supabase) return;
+    setBusyId(t.id);
+    const r = await supabase.storage.from('templates').download(t.file_path);
+    setBusyId('');
+    if (r.error || !r.data) { notify(`Gagal mengunduh template: ${r.error?.message || 'berkas tidak ditemukan'}`, 'error'); return; }
+    saveBlob(new Blob([r.data], { type: DOCX_MIME }), dlName(t));
+  }
+
+  async function downloadAll() {
+    if (!supabase) return;
+    const list = visible.filter((t) => t.active || isSuper);
+    if (!list.length) return;
+    setBulk(`Menyiapkan 0/${list.length}…`);
+    const entries: { name: string; data: Uint8Array }[] = [];
+    const used = new Set<string>();
+    let fail = 0;
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      setBulk(`Menyiapkan ${i + 1}/${list.length}…`);
+      const r = await supabase.storage.from('templates').download(t.file_path);
+      if (r.error || !r.data) { fail++; continue; }
+      let name = `${t.letter_type ? t.letter_type + ' - ' : ''}${dlName(t)}`;
+      for (let n = 2; used.has(name.toLowerCase()); n++) name = name.replace(/(\.docx)?$/i, ` (${n}).docx`);
+      used.add(name.toLowerCase());
+      entries.push({ name, data: new Uint8Array(await r.data.arrayBuffer()) });
+    }
+    setBulk('');
+    if (!entries.length) { notify('Gagal mengunduh template.', 'error'); return; }
+    saveBlob(new Blob([makeZip(entries) as BlobPart], { type: 'application/zip' }), 'Template Surat HMTE.zip');
+    notify(fail ? `${entries.length} template diunduh, ${fail} gagal.` : `${entries.length} template diunduh dalam satu ZIP.`, fail ? 'warn' : 'success');
+  }
+
+  /** Membuat template dasar (kerangka isi) untuk jenis surat yang belum punya template. */
+  async function seed() {
+    if (!supabase || !user || !missing.length) return;
+    const ok = await ask({
+      title: 'Buat template awal?', confirmLabel: 'Buat template', danger: false,
+      body: <>Akan dibuat <b>{missing.length}</b> template dasar (.docx) untuk jenis surat yang belum punya template. Isinya hanya kerangka dengan isian berwarna kuning; ganti dengan format resmi (kop, tata letak) lewat tombol <b>Ubah</b>.</>,
+    });
+    if (!ok) return;
+    let done = 0;
+    for (const j of missing) {
+      setBulk(`Membuat ${done + 1}/${missing.length}…`);
+      const id = crypto.randomUUID();
+      const path = `${id}/v1.docx`;
+      const bytes = buildTemplateDocx(j.code, j.name);
+      const up = await supabase.storage.from('templates').upload(path, new Blob([bytes as BlobPart], { type: DOCX_MIME }), { contentType: DOCX_MIME, upsert: false });
+      if (up.error) { setBulk(''); notify(notReady(up.error.message) ? READY_MSG : `Gagal membuat template: ${up.error.message}`, 'error'); await load(); return; }
+      const title = `Template ${j.name}`;
+      const ins = await supabase.from('letter_templates').insert({
+        id, title, letter_type: j.code, description: 'Template dasar. Ganti dengan format resmi bila perlu.', file_path: path, file_name: `${safeName(title)}.docx`,
+        file_size: bytes.length, version: 1, active: true, created_by: user.id, updated_by: user.id,
+      });
+      if (ins.error) { await supabase.storage.from('templates').remove([path]); setBulk(''); notify(`Gagal menyimpan template: ${ins.error.message}`, 'error'); await load(); return; }
+      done++;
+    }
+    setBulk('');
+    notify(`${done} template awal dibuat.`, 'success');
+    await load();
+  }
+
+  async function toggleActive(t: Tpl) {
+    if (!supabase || !user) return;
+    const r = await supabase.from('letter_templates').update({ active: !t.active, updated_by: user.id, updated_at: new Date().toISOString() }).eq('id', t.id);
+    if (r.error) { notify(`Gagal mengubah status: ${r.error.message}`, 'error'); return; }
+    notify(t.active ? 'Template dinonaktifkan (tidak terlihat oleh pengguna lain).' : 'Template diaktifkan.', 'success');
+    await load();
+  }
+
+  async function remove(t: Tpl) {
+    if (!supabase) return;
+    const ok = await ask({ title: 'Hapus template?', confirmLabel: 'Hapus', body: <>Template <b>{t.title}</b> beserta filenya akan dihapus permanen. Untuk menyembunyikan sementara, gunakan <b>Nonaktifkan</b>.</> });
+    if (!ok) return;
+    const r = await supabase.from('letter_templates').delete().eq('id', t.id);
+    if (r.error) { notify(`Gagal menghapus: ${r.error.message}`, 'error'); return; }
+    await supabase.storage.from('templates').remove([t.file_path]); // baris sudah terhapus; gagal hapus file tidak fatal
+    notify('Template dihapus.', 'success');
+    await load();
+  }
+
+  if (!user) return <section className="panel"><h3>Template surat</h3><p className="muted">Login terlebih dahulu.</p></section>;
+  if (!canSee) return <section className="panel"><h3>Template surat</h3><p className="muted">Menu ini hanya untuk pengguna yang sudah diaktifkan.</p></section>;
+
+  return (
+    <>
+      <section className="panel">
+        <div className="panel-head">
+          <div><h3><FileDown size={17} className="ico" />Template surat</h3><p>Unduh format surat (.docx), isi di Word, lalu unggah sebagai dokumen untuk ditandatangani.</p></div>
+          <div className="head-actions">
+            <span className="badge">{visible.length} template</span>
+            <button type="button" className="button ghost sm" disabled={!visible.length || !!bulk} onClick={downloadAll}><Download size={14} />{bulk && bulk.startsWith('Menyiapkan') ? bulk : 'Unduh semua (ZIP)'}</button>
+            {isSuper && missing.length > 0 && !error && <button type="button" className="button ghost sm" disabled={!!bulk} onClick={seed}><Sparkles size={14} />{bulk && bulk.startsWith('Membuat') ? bulk : `Buat template awal (${missing.length})`}</button>}
+            {isSuper && !error && <button type="button" className="button primary sm" onClick={() => setEdit('new')}><Plus size={14} />Tambah template</button>}
+          </div>
+        </div>
+        {error && <p className="notice">{error}</p>}
+        <div className="searchbox"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama atau jenis template…" /></div>
+        <div className="filter-row">
+          <label>Jenis surat<select value={typeF} onChange={(e) => setTypeF(e.target.value)}><option value="">Semua jenis</option>{JENIS_SURAT.map((j) => <option key={j.code} value={j.code}>{j.code} · {j.name}</option>)}</select></label>
+        </div>
+
+        <div className="tpl-grid">
+          {visible.map((t) => {
+            const j = jenisOf(t.letter_type);
+            return (
+              <article key={t.id} className={`tpl-card${t.active ? '' : ' off'}`}>
+                <div className="tpl-top">
+                  <span className="tpl-ico"><FileText size={20} /></span>
+                  <div className="tpl-title"><b>{t.title}</b>{j && <small>{j.code} · {j.name}</small>}</div>
+                  {!t.active && <span className="status pending">Nonaktif</span>}
+                </div>
+                {t.description && <p className="tpl-desc">{t.description}</p>}
+                <small className="tpl-meta">Versi {t.version} · {fmtSize(t.file_size) || '.docx'} · diperbarui {fmtDate(t.updated_at)}</small>
+                <div className="row-actions">
+                  <button type="button" className="button primary sm" disabled={busyId === t.id} onClick={() => download(t)}><Download size={14} />{busyId === t.id ? 'Mengunduh…' : 'Unduh .docx'}</button>
+                  {isSuper && <>
+                    <button type="button" className="button ghost sm" onClick={() => setEdit(t)}><Pencil size={13} />Ubah</button>
+                    <button type="button" className="button ghost sm" onClick={() => toggleActive(t)}>{t.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                    <button type="button" className="button danger sm" onClick={() => remove(t)}><Trash2 size={13} />Hapus</button>
+                  </>}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+        {!visible.length && !error && (
+          <p className="empty">{loading ? 'Memuat…' : rows.length ? 'Tidak ada template yang cocok.' : isSuper ? 'Belum ada template. Klik “Buat template awal” untuk membuat kerangka 20 jenis surat, atau “Tambah template” untuk mengunggah format Anda.' : 'Belum ada template. Super Admin dapat menambahkannya.'}</p>
+        )}
+      </section>
+
+      {edit && user && <TemplateForm userId={user.id} tpl={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={async (msg) => { setEdit(null); notify(msg, 'success'); await load(); }} />}
+      {dialog}
+    </>
+  );
+}
+
+function TemplateForm({ userId, tpl, onClose, onSaved }: { userId: string; tpl: Tpl | null; onClose: () => void; onSaved: (msg: string) => void | Promise<void> }) {
+  const [title, setTitle] = useState(tpl?.title || '');
+  const [type, setType] = useState(tpl?.letter_type || '');
+  const [desc, setDesc] = useState(tpl?.description || '');
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase) return;
+    setError('');
+    if (!tpl && !file) { setError('Pilih berkas .docx untuk template baru.'); return; }
+    setBusy(true);
+    let newPath = '';
+    try {
+      if (file) { const m = await checkDocx(file); if (m) throw new Error(m); }
+      const meta = { title: title.trim(), letter_type: type || null, description: desc.trim() || null, updated_by: userId, updated_at: new Date().toISOString() };
+      if (!tpl) {
+        const id = crypto.randomUUID();
+        newPath = `${id}/v1.docx`;
+        const up = await supabase.storage.from('templates').upload(newPath, file as File, { contentType: DOCX_MIME, upsert: false });
+        if (up.error) throw up.error;
+        const r = await supabase.from('letter_templates').insert({ id, ...meta, file_path: newPath, file_name: (file as File).name, file_size: (file as File).size, version: 1, active: true, created_by: userId });
+        if (r.error) throw r.error;
+        await onSaved('Template ditambahkan.');
+      } else if (file) {
+        const version = tpl.version + 1;
+        newPath = `${tpl.id}/v${version}.docx`;
+        const up = await supabase.storage.from('templates').upload(newPath, file, { contentType: DOCX_MIME, upsert: false });
+        if (up.error) throw up.error;
+        const r = await supabase.from('letter_templates').update({ ...meta, file_path: newPath, file_name: file.name, file_size: file.size, version }).eq('id', tpl.id);
+        if (r.error) throw r.error;
+        await supabase.storage.from('templates').remove([tpl.file_path]); // versi lama; gagal hapus tidak fatal
+        await onSaved(`Template diperbarui ke versi ${version}.`);
+      } else {
+        const r = await supabase.from('letter_templates').update(meta).eq('id', tpl.id);
+        if (r.error) throw r.error;
+        await onSaved('Template diperbarui.');
+      }
+    } catch (err: any) {
+      if (newPath) await supabase.storage.from('templates').remove([newPath]);
+      const m = String(err?.message || 'Gagal menyimpan.');
+      setError(notReady(m) ? READY_MSG : m);
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+      <form className="dlg wide" role="dialog" aria-modal="true" aria-labelledby="tp-title" onSubmit={save}>
+        <div className="dlg-head"><h3 id="tp-title">{tpl ? 'Ubah template' : 'Tambah template'}</h3><button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose} disabled={busy}><X size={17} /></button></div>
+        <div className="dlg-fields two">
+          <label className="dlg-field">Nama template<input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Contoh: Surat Undangan Rapat" /></label>
+          <label className="dlg-field">Jenis surat<select value={type} onChange={(e) => setType(e.target.value)}><option value="">— Umum / tidak spesifik —</option>{JENIS_SURAT.map((j) => <option key={j.code} value={j.code}>{j.code} · {j.name} ({j.abbr})</option>)}</select></label>
+          <label className="dlg-field full">Keterangan (opsional)<textarea rows={2} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Kapan template ini dipakai, bagian yang wajib diisi, dsb." /></label>
+          <label className="dlg-field full">{tpl ? 'Ganti file .docx (opsional)' : 'File .docx'}<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
+        </div>
+        <p className="muted small">{tpl ? `Versi sekarang: ${tpl.version}. Mengunggah file baru menggantikan file lama (versi naik, nomor ${tpl.version + 1}). ` : ''}Format .docx, maksimal 5 MB. Tandai bagian yang harus diisi dengan [kurung siku] agar mudah dikenali pengguna.</p>
+        {error && <p className="error">{error}</p>}
+        <div className="dlg-actions"><button type="button" className="button ghost" onClick={onClose} disabled={busy}>Batal</button><button className="button primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan'}</button></div>
+      </form>
+    </div>
+  );
+}

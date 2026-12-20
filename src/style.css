@@ -2793,3 +2793,16 @@ tbody tr { animation-name: fade-in; }
 .verify-icon.logo { background: transparent; box-shadow: none; width: 84px; height: 84px; }
 .verify-icon.logo img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 4px 8px rgba(20, 33, 61, 0.25)); }
 .footer-preview { width: 100%; max-width: 720px; border: 1px solid var(--line, #d8dfeb); border-radius: 10px; background: #fff; display: block; }
+
+/* v11: Template surat */
+.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-top: 14px; }
+.tpl-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--line, #d8dfeb); border-radius: 12px; background: #fff; }
+.tpl-card.off { opacity: 0.65; background: #f6f8fb; }
+.tpl-top { display: flex; align-items: flex-start; gap: 10px; }
+.tpl-ico { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #e7eefb; color: #1e3a8a; }
+.tpl-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tpl-title b { line-height: 1.25; overflow-wrap: anywhere; }
+.tpl-title small, .tpl-meta { color: #64748b; }
+.tpl-desc { margin: 0; font-size: 13px; color: #475569; line-height: 1.45; }
+.tpl-card .row-actions { margin-top: auto; padding-top: 4px; display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 480px) { .tpl-grid { grid-template-columns: 1fr; } }

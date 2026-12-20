@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, FileDown, FileText, Pencil, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { JENIS_SURAT, jenisOf, jenisLabel } from '../../lib/instansi';
+import { JENIS_SURAT, jenisLabel, sortGroups } from '../../lib/instansi';
+import type { DocGroup } from '../../types';
 import { safeName } from '../../lib/fileName';
 import { makeZip } from '../../lib/zip';
 import { buildTemplateDocx, DOCX_MIME } from '../../lib/docxTemplate';
@@ -9,11 +10,11 @@ import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
 
 type Tpl = {
-  id: string; title: string; letter_type: string | null; description: string | null; file_path: string; file_name: string;
+  id: string; title: string; group_id: string | null; letter_type: string | null; description: string | null; file_path: string; file_name: string;
   file_size: number | null; version: number; active: boolean; updated_at: string;
 };
 
-type Props = { user: any; role: string | null };
+type Props = { user: any; role: string | null; groups: DocGroup[] };
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const fmtSize = (n?: number | null) => (!n ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
@@ -38,10 +39,11 @@ async function checkDocx(file: File): Promise<string> {
 }
 
 const notReady = (m: string) => /relation|schema cache|bucket|not found/i.test(m);
-const READY_MSG = 'Fitur template surat belum aktif di database. Jalankan supabase/update-v9.sql di Supabase SQL Editor.';
+const READY_MSG = 'Fitur template surat belum aktif di database. Jalankan supabase/update-v9.sql lalu supabase/update-v10.sql di Supabase SQL Editor.';
+const UMUM = '__umum';
 
 /** Database template surat (.docx): semua pengguna aktif dapat mengunduh; hanya Super Admin yang mengelola. */
-export default function TemplatesPage({ user, role }: Props) {
+export default function TemplatesPage({ user, role, groups }: Props) {
   const isSuper = role === 'super_admin';
   const canSee = isSuper || role === 'admin' || role === 'secretary' || role === 'signer';
   const { notify } = useToast();
@@ -51,6 +53,7 @@ export default function TemplatesPage({ user, role }: Props) {
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [typeF, setTypeF] = useState('');
+  const [groupF, setGroupF] = useState('');
   const [edit, setEdit] = useState<Tpl | 'new' | null>(null);
   const [busyId, setBusyId] = useState('');
   const [bulk, setBulk] = useState('');
@@ -70,10 +73,25 @@ export default function TemplatesPage({ user, role }: Props) {
     const k = q.trim().toLowerCase();
     return rows.filter((t) => {
       if (typeF && t.letter_type !== typeF) return false;
+      if (groupF === UMUM ? t.group_id : groupF && t.group_id !== groupF) return false;
       if (!k) return true;
       return [t.title, t.description || '', jenisLabel(t.letter_type)].join(' ').toLowerCase().includes(k);
     });
-  }, [rows, q, typeF]);
+  }, [rows, q, typeF, groupF]);
+
+  const sortedGroups = useMemo(() => sortGroups(groups), [groups]);
+  const groupName = (id: string | null) => (id && groups.find((g) => g.id === id)?.name) || 'Umum (semua badan/departemen)';
+  /** Klasifikasi: badan/departemen (Umum lebih dulu), lalu jenis surat berurutan kode 01-20. */
+  const sections = useMemo(() => {
+    const known = new Set(groups.map((g) => g.id));
+    const order: (string | null)[] = [null, ...sortedGroups.map((g) => g.id)];
+    return order.map((gid) => {
+      const items = visible.filter((t) => (t.group_id && known.has(t.group_id) ? t.group_id : null) === gid);
+      const types = [...JENIS_SURAT.map((j) => ({ code: j.code, label: `${j.code} · ${j.name}` })), { code: '', label: 'Tanpa jenis tertentu' }]
+        .map((ty) => ({ ...ty, items: items.filter((t) => (t.letter_type || '') === ty.code) })).filter((ty) => ty.items.length);
+      return { gid, count: items.length, types, color: gid ? groups.find((g) => g.id === gid)?.color : undefined };
+    }).filter((sec) => sec.count > 0);
+  }, [visible, groups, sortedGroups]);
 
   const missing = useMemo(() => JENIS_SURAT.filter((j) => !rows.some((t) => t.letter_type === j.code)), [rows]);
 
@@ -99,7 +117,8 @@ export default function TemplatesPage({ user, role }: Props) {
       setBulk(`Menyiapkan ${i + 1}/${list.length}…`);
       const r = await supabase.storage.from('templates').download(t.file_path);
       if (r.error || !r.data) { fail++; continue; }
-      let name = `${t.letter_type ? t.letter_type + ' - ' : ''}${dlName(t)}`;
+      const jn = JENIS_SURAT.find((j) => j.code === t.letter_type);
+      let name = `${safeName(groupName(t.group_id), 60)}/${jn ? safeName(`${jn.code} - ${jn.name}`, 60) : 'Tanpa jenis'}/${dlName(t)}`;
       for (let n = 2; used.has(name.toLowerCase()); n++) name = name.replace(/(\.docx)?$/i, ` (${n}).docx`);
       used.add(name.toLowerCase());
       entries.push({ name, data: new Uint8Array(await r.data.arrayBuffer()) });
@@ -176,47 +195,56 @@ export default function TemplatesPage({ user, role }: Props) {
         {error && <p className="notice">{error}</p>}
         <div className="searchbox"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama atau jenis template…" /></div>
         <div className="filter-row">
+          <label>Badan/departemen<select value={groupF} onChange={(e) => setGroupF(e.target.value)}><option value="">Semua</option><option value={UMUM}>Umum (semua badan/departemen)</option>{sortedGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
           <label>Jenis surat<select value={typeF} onChange={(e) => setTypeF(e.target.value)}><option value="">Semua jenis</option>{JENIS_SURAT.map((j) => <option key={j.code} value={j.code}>{j.code} · {j.name}</option>)}</select></label>
         </div>
 
-        <div className="tpl-grid">
-          {visible.map((t) => {
-            const j = jenisOf(t.letter_type);
-            return (
-              <article key={t.id} className={`tpl-card${t.active ? '' : ' off'}`}>
-                <div className="tpl-top">
-                  <span className="tpl-ico"><FileText size={20} /></span>
-                  <div className="tpl-title"><b>{t.title}</b>{j && <small>{j.code} · {j.name}</small>}</div>
-                  {!t.active && <span className="status pending">Nonaktif</span>}
+        {sections.map((sec) => (
+          <details key={sec.gid || UMUM} className="tpl-sec" open>
+            <summary><i className="tpl-dot" style={sec.color ? { background: sec.color } : undefined} /><b>{groupName(sec.gid)}</b><span className="badge">{sec.count}</span></summary>
+            {sec.types.map((ty) => (
+              <div key={ty.code || 'none'} className="tpl-type">
+                <h5>{ty.label}<span>{ty.items.length}</span></h5>
+                <div className="tpl-grid">
+                  {ty.items.map((t) => (
+                    <article key={t.id} className={`tpl-card${t.active ? '' : ' off'}`}>
+                      <div className="tpl-top">
+                        <span className="tpl-ico"><FileText size={20} /></span>
+                        <div className="tpl-title"><b>{t.title}</b></div>
+                        {!t.active && <span className="status pending">Nonaktif</span>}
+                      </div>
+                      {t.description && <p className="tpl-desc">{t.description}</p>}
+                      <small className="tpl-meta">Versi {t.version} · {fmtSize(t.file_size) || '.docx'} · diperbarui {fmtDate(t.updated_at)}</small>
+                      <div className="row-actions">
+                        <button type="button" className="button primary sm" disabled={busyId === t.id} onClick={() => download(t)}><Download size={14} />{busyId === t.id ? 'Mengunduh…' : 'Unduh .docx'}</button>
+                        {isSuper && <>
+                          <button type="button" className="button ghost sm" onClick={() => setEdit(t)}><Pencil size={13} />Ubah</button>
+                          <button type="button" className="button ghost sm" onClick={() => toggleActive(t)}>{t.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                          <button type="button" className="button danger sm" onClick={() => remove(t)}><Trash2 size={13} />Hapus</button>
+                        </>}
+                      </div>
+                    </article>
+                  ))}
                 </div>
-                {t.description && <p className="tpl-desc">{t.description}</p>}
-                <small className="tpl-meta">Versi {t.version} · {fmtSize(t.file_size) || '.docx'} · diperbarui {fmtDate(t.updated_at)}</small>
-                <div className="row-actions">
-                  <button type="button" className="button primary sm" disabled={busyId === t.id} onClick={() => download(t)}><Download size={14} />{busyId === t.id ? 'Mengunduh…' : 'Unduh .docx'}</button>
-                  {isSuper && <>
-                    <button type="button" className="button ghost sm" onClick={() => setEdit(t)}><Pencil size={13} />Ubah</button>
-                    <button type="button" className="button ghost sm" onClick={() => toggleActive(t)}>{t.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
-                    <button type="button" className="button danger sm" onClick={() => remove(t)}><Trash2 size={13} />Hapus</button>
-                  </>}
-                </div>
-              </article>
-            );
-          })}
-        </div>
+              </div>
+            ))}
+          </details>
+        ))}
         {!visible.length && !error && (
           <p className="empty">{loading ? 'Memuat…' : rows.length ? 'Tidak ada template yang cocok.' : isSuper ? 'Belum ada template. Klik “Buat template awal” untuk membuat kerangka 20 jenis surat, atau “Tambah template” untuk mengunggah format Anda.' : 'Belum ada template. Super Admin dapat menambahkannya.'}</p>
         )}
       </section>
 
-      {edit && user && <TemplateForm userId={user.id} tpl={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={async (msg) => { setEdit(null); notify(msg, 'success'); await load(); }} />}
+      {edit && user && <TemplateForm userId={user.id} groups={sortedGroups} tpl={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={async (msg) => { setEdit(null); notify(msg, 'success'); await load(); }} />}
       {dialog}
     </>
   );
 }
 
-function TemplateForm({ userId, tpl, onClose, onSaved }: { userId: string; tpl: Tpl | null; onClose: () => void; onSaved: (msg: string) => void | Promise<void> }) {
+function TemplateForm({ userId, groups, tpl, onClose, onSaved }: { userId: string; groups: DocGroup[]; tpl: Tpl | null; onClose: () => void; onSaved: (msg: string) => void | Promise<void> }) {
   const [title, setTitle] = useState(tpl?.title || '');
   const [type, setType] = useState(tpl?.letter_type || '');
+  const [group, setGroup] = useState(tpl?.group_id || '');
   const [desc, setDesc] = useState(tpl?.description || '');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -231,7 +259,7 @@ function TemplateForm({ userId, tpl, onClose, onSaved }: { userId: string; tpl: 
     let newPath = '';
     try {
       if (file) { const m = await checkDocx(file); if (m) throw new Error(m); }
-      const meta = { title: title.trim(), letter_type: type || null, description: desc.trim() || null, updated_by: userId, updated_at: new Date().toISOString() };
+      const meta = { title: title.trim(), group_id: group || null, letter_type: type || null, description: desc.trim() || null, updated_by: userId, updated_at: new Date().toISOString() };
       if (!tpl) {
         const id = crypto.randomUUID();
         newPath = `${id}/v1.docx`;
@@ -267,6 +295,7 @@ function TemplateForm({ userId, tpl, onClose, onSaved }: { userId: string; tpl: 
         <div className="dlg-head"><h3 id="tp-title">{tpl ? 'Ubah template' : 'Tambah template'}</h3><button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose} disabled={busy}><X size={17} /></button></div>
         <div className="dlg-fields two">
           <label className="dlg-field">Nama template<input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Contoh: Surat Undangan Rapat" /></label>
+          <label className="dlg-field">Badan/departemen<select value={group} onChange={(e) => setGroup(e.target.value)}><option value="">— Umum (semua badan/departemen) —</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
           <label className="dlg-field">Jenis surat<select value={type} onChange={(e) => setType(e.target.value)}><option value="">— Umum / tidak spesifik —</option>{JENIS_SURAT.map((j) => <option key={j.code} value={j.code}>{j.code} · {j.name} ({j.abbr})</option>)}</select></label>
           <label className="dlg-field full">Keterangan (opsional)<textarea rows={2} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Kapan template ini dipakai, bagian yang wajib diisi, dsb." /></label>
           <label className="dlg-field full">{tpl ? 'Ganti file .docx (opsional)' : 'File .docx'}<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>

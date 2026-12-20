@@ -10,7 +10,10 @@ import { DEFAULT_FOOTER_TEXT, QR_DEFAULT_H_CM, QR_DEFAULT_W_CM, buildVerifyUrl, 
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { docFileName } from '../../lib/fileName';
 import CcWhatsApp from '../../components/CcWhatsApp';
-import { CM, ccMessage, tembusanLink, waLink, waValid } from '../../lib/appUrl';
+import RejectWhatsApp from '../../components/RejectWhatsApp';
+import NumberPlanner from '../documents/NumberPlanner';
+import { defaultPlan, fetchDocNumber, type NumberPlan } from '../../lib/numberPlan';
+import { CM, ccMessage, rejectReportText, signLink, tembusanLink, waLink, waValid } from '../../lib/appUrl';
 import type { AppSettings, CcRecipient, DocCc, DocGroup, DocSigner } from '../../types';
 
 type Signer = { id: string; full_name: string; position: string; signature_path: string | null; user_id?: string | null; status?: string };
@@ -102,12 +105,15 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   const [activeStepId, setActiveStepId] = useState('');
   const [rejecting, setRejecting] = useState(false);
   const [pendingOk, setPendingOk] = useState('');
+  /** pesan WhatsApp ke sekretaris setelah penolakan (tombol muncul di kartu hasil) */
+  const [rejectWa, setRejectWa] = useState<string | null>(null);
   const autoNum = useRef('');
 
   const [signerId, setSignerId] = useState('');
   const [signerName, setSignerName] = useState('');
   const [signerPosition, setSignerPosition] = useState('');
   const [docNumber, setDocNumber] = useState('');
+  const [numPlan, setNumPlan] = useState<NumberPlan>(defaultPlan);
   const [docTitle, setDocTitle] = useState('');
 
   const [result, setResult] = useState<Result | null>(null);
@@ -139,6 +145,14 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   const mySteps = docSteps.filter((st) => st.status === 'pending' && (isAdmin || (user && st.user_id === user.id)));
   const activeStep = docSteps.find((st) => st.id === activeStepId) || mySteps[0] || null;
   // Footer QR (verifikasi) dipasang oleh penandatangan TERAKHIR; langkah lain hanya membubuhkan tanda tangan.
+  // Tautan dari pesan WhatsApp (?doc=ID&aksi=tolak) langsung membuka dialog tolak/revisi setelah dokumen terbuka.
+  const aksiTolak = params.get('aksi') === 'tolak';
+  const autoReject = useRef<string | null>(null);
+  useEffect(() => {
+    if (!aksiTolak || !sourceDoc || !activeStep || autoReject.current === sourceDoc.id) return;
+    autoReject.current = sourceDoc.id;
+    setRejecting(true);
+  }, [aksiTolak, sourceDoc, activeStep]);
   const isFinal = sourceDoc ? (activeStep ? docSteps.every((st) => st.id === activeStep.id || st.status === 'signed') : false) : true;
 
   // Dokumen akhir yang memiliki tembusan tidak boleh diunduh sebelum seluruh tembusan meng-ACC (diatur di Manajemen Dokumen / Tembusan).
@@ -220,6 +234,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
     if (!d || !supabase || !d.file_path) return;
     setPendingBusy(true);
     setPendingErr('');
+    setRejectWa(null);
     try {
       const { data, error } = await supabase.storage.from('documents').download(d.file_path);
       if (error) throw error;
@@ -458,7 +473,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
 
   async function fillAutoNumber() {
     if (!supabase) return;
-    const r = await supabase.rpc('preview_document_number', { p_group: groupId || null, p_type: letterType || null });
+    const r = await fetchDocNumber('preview', { p_group: groupId || null, p_type: letterType || null }, numPlan);
     if (r.error) { setSaveMsg(/function|schema cache/i.test(r.error.message) ? 'Penomoran otomatis belum aktif. Jalankan supabase/workflow-setup.sql.' : r.error.message); return; }
     autoNum.current = r.data as string;
     setDocNumber(r.data as string);
@@ -505,9 +520,9 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
       } else {
         let number = docNumber.trim();
         if (!number || number === autoNum.current) { // nomor otomatis: ambil nomor resmi secara atomik
-          const rr = await supabase.rpc('next_document_number', { p_group: groupId || null, p_type: letterType || null });
-          if (rr.error) throw rr.error;
-          number = rr.data as string;
+          const rr = await fetchDocNumber('next', { p_group: groupId || null, p_type: letterType || null }, numPlan);
+          if (rr.error || !rr.data) throw rr.error || new Error('Gagal mengambil nomor surat.');
+          number = rr.data;
           setDocNumber(number);
         }
         const owner = signers.find((x) => x.id === signerId);
@@ -563,6 +578,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
     const r = await supabase.rpc('reject_document', { p_doc: sourceDoc.id, p_reason: reason });
     if (r.error) throw r.error;
     const label = `${sourceDoc.document_number} — ${sourceDoc.title}`;
+    setRejectWa(rejectReportText({ kind: 'signer', name: activeStep?.signer_name, number: sourceDoc.document_number, title: sourceDoc.title, reason, url: signLink(sourceDoc.id) }));
     setRejecting(false);
     setPdf(null); setSourceDoc(null); setActiveStepId(''); setResult(null); setViewResult(false); setSaveState('idle'); setSaveMsg('');
     setPendingOk(`Dokumen ${label} dikembalikan ke sekretaris dengan catatan Anda.`);
@@ -633,6 +649,13 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
           )}
           {pdfError && <p className="error">{pdfError}</p>}
           {pendingOk && <p className="ok">{pendingOk}</p>}
+          {rejectWa && (
+            <div className="notice">
+              <b>Kabari sekretaris lewat WhatsApp</b>
+              <p className="muted small" style={{ margin: '4px 0 8px' }}>Penolakan sudah tersimpan di aplikasi. Kirim pesan ini agar sekretaris segera memperbaiki dokumen.</p>
+              <RejectWhatsApp adminPhone={settings?.wa_admin_phone} text={rejectWa} country={settings?.wa_country_code} />
+            </div>
+          )}
           {pdf && (
             <dl className="kv">
               <dt>Berkas</dt><dd>{pdf.name}</dd>
@@ -774,7 +797,8 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
             </label>
             <label className="field">Nama<input value={signerName} readOnly={lockMeta} onChange={(e) => setSignerName(e.target.value)} placeholder="Nama lengkap penandatangan" maxLength={80} /></label>
             <label className="field">Jabatan<input value={signerPosition} onChange={(e) => setSignerPosition(e.target.value)} placeholder="Contoh: Ketua Umum HMTE" maxLength={80} /></label>
-            <label className="field">Nomor surat<input value={docNumber} readOnly={lockMeta} onChange={(e) => setDocNumber(e.target.value)} placeholder="001/HMTE/XI/2026" /></label>
+            {!sourceDoc && isAdmin && <NumberPlanner plan={numPlan} onChange={setNumPlan} />}
+            <label className="field">Nomor surat<input value={docNumber} readOnly={lockMeta} onChange={(e) => setDocNumber(e.target.value)} placeholder="001.02/BPH-HMTE/IN/XII/2026" /></label>
             {!sourceDoc && isAdmin && <button type="button" className="button ghost sm" onClick={fillAutoNumber}>Isi nomor otomatis</button>}
             <label className="field">Perihal<input value={docTitle} readOnly={lockMeta} onChange={(e) => setDocTitle(e.target.value)} placeholder="Surat Undangan Rapat" /></label>
             {groups.length > 0 && isAdmin && (
@@ -845,7 +869,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
         )}
       </div>
       {rejecting && sourceDoc && (
-        <ConfirmDialog title="Tolak / kembalikan dokumen?" confirmLabel="Kembalikan dokumen" askReason reasonLabel="Catatan untuk sekretaris (alasan penolakan / bagian yang perlu direvisi)" onConfirm={doReject} onClose={() => setRejecting(false)}>
+        <ConfirmDialog title="Tolak / kembalikan dokumen?" confirmLabel="Kembalikan dokumen" askReason reasonLabel="Catatan untuk sekretaris (alasan penolakan / bagian yang perlu direvisi)" onConfirm={doReject} onClose={() => { setRejecting(false); if (aksiTolak && docParam) setParams({ doc: docParam }, { replace: true }); }}>
           <p><b>{sourceDoc.document_number}</b> — {sourceDoc.title}</p>
           <p>Dokumen berstatus <b>Ditolak</b> dan dikembalikan ke sekretaris beserta catatan Anda. Setelah direvisi, dokumen diajukan ulang dari Manajemen Dokumen.</p>
         </ConfirmDialog>

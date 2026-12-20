@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Copy, Download, Eye, Lock, Mail, X } from 'lucide-react';
+import { CheckCircle2, Copy, Download, Eye, Lock, Mail, MessageCircleWarning, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import PdfViewer from '../esign/PdfViewer';
 import { statusLabel } from './DocTable';
@@ -45,6 +45,8 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
   const [ccPick, setCcPick] = useState<Set<string>>(new Set());
   const [ccBusy, setCcBusy] = useState(false);
   const [approving, setApproving] = useState<DocCc | null>(null);
+  /** penolakan yang diterima lewat balasan WhatsApp, dicatat sekretaris/admin atas nama penerima */
+  const [waReject, setWaReject] = useState<{ step?: DocSigner; cc?: DocCc } | null>(null);
   const [waNote, setWaNote] = useState('');
   const [numEdit, setNumEdit] = useState(false);
   const [newNum, setNewNum] = useState(doc.document_number);
@@ -112,6 +114,16 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
     const r = await supabase.rpc('approve_document_cc', { p_cc: approving.id, p_note: reason || null });
     if (r.error) throw new Error(friendlyDb(r.error.message));
     setApproving(null);
+    await onChanged();
+  }
+  async function recordWaReject({ reason }: { reason: string }) {
+    if (!supabase || !waReject) return;
+    const r = waReject.step
+      ? await supabase.rpc('reject_document_via_wa', { p_doc: doc.id, p_step: waReject.step.id, p_reason: reason })
+      : await supabase.rpc('reject_document_cc_via_wa', { p_cc: waReject.cc!.id, p_reason: reason });
+    if (r.error) throw new Error(/function|schema cache/i.test(r.error.message) ? 'Fitur belum aktif. Jalankan supabase/update-v11.sql.' : r.error.message);
+    setWaReject(null);
+    setMsg('');
     await onChanged();
   }
   async function reopenCc(c: DocCc) {
@@ -198,6 +210,7 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
                       <span className="row-actions">
                         {c.status === 'rejected' && canManage && <button type="button" className="button ghost sm" onClick={() => reopenCc(c)}>Buka kembali</button>}
                         {c.status === 'pending' && <CcWhatsApp cc={c} phone={ccPhone(c)} text={ccText(c)} country={settings?.wa_country_code} canMark={canManage} onMarked={onChanged} />}
+                        {c.status === 'pending' && canManage && <button type="button" className="button ghost sm" onClick={() => setWaReject({ cc: c })} title="Catat balasan WhatsApp “TOLAK: …” dari tembusan ini"><MessageCircleWarning size={13} />Catat penolakan WA</button>}
                         {isAdmin && <button type="button" className="button ghost sm" onClick={() => setApproving(c)}>ACC atas nama</button>}
                       </span>
                     )}
@@ -243,6 +256,7 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
                       <span className="row-actions">
                         <SignerWhatsApp step={s} phone={owner?.phone} text={text} country={settings?.wa_country_code} canMark={canManage} onMarked={onChanged} />
                         <a className="button ghost sm" href={mailLink('', `Permintaan tanda tangan: ${doc.document_number}`, mailText)}><Mail size={13} />Email</a>
+                        <button type="button" className="button ghost sm" onClick={() => setWaReject({ step: s })} title="Catat balasan WhatsApp “TOLAK: …” dari penandatangan ini"><MessageCircleWarning size={13} />Catat penolakan WA</button>
                       </span>
                     </div>
                   );
@@ -287,6 +301,12 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
           </div>
         </div>
       </div>
+      {waReject && (
+        <ConfirmDialog title="Catat penolakan dari WhatsApp?" confirmLabel="Catat penolakan" askReason reasonLabel="Alasan dari balasan WhatsApp (isi setelah “TOLAK:”, wajib min. 3 karakter)" onConfirm={recordWaReject} onClose={() => setWaReject(null)}>
+          <p><b>{doc.document_number}</b> — {doc.title}</p>
+          <p>Anda mencatat bahwa <b>{waReject.step?.signer_name || waReject.cc?.name}</b> {waReject.step ? 'menolak menandatangani' : 'meminta revisi'} dokumen ini lewat WhatsApp. {waReject.step ? 'Dokumen berstatus Ditolak dan dikembalikan untuk direvisi.' : 'Dokumen tetap terkunci sampai tembusan meng-ACC atau penolakan dibuka kembali.'} Tindakan tercatat di Riwayat Aktivitas (via WhatsApp, atas nama penerima).</p>
+        </ConfirmDialog>
+      )}
       {approving && (
         <ConfirmDialog title="ACC atas nama tembusan?" confirmLabel="ACC dokumen" danger={false} askReason reasonLabel="Catatan (wajib, min. 3 karakter)" onConfirm={approveCc} onClose={() => setApproving(null)}>
           <p>Anda meng-ACC <b>{doc.document_number}</b> atas nama <b>{approving.name}</b>. Tindakan ini tercatat di Riwayat Aktivitas.</p>

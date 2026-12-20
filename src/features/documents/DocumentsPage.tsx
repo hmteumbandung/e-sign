@@ -13,6 +13,8 @@ import DocumentDetail from './DocumentDetail';
 import GroupManager from './GroupManager';
 import SignerListEditor, { type SignMode } from './SignerListEditor';
 import { INSTANSI, JENIS_SURAT, inkOn, jenisLabel, jenisOf } from '../../lib/instansi';
+import { defaultPlan, fetchDocNumber, type NumberPlan } from '../../lib/numberPlan';
+import NumberPlanner from './NumberPlanner';
 import { downloadCsv, downloadXlsx, downloadZip, stamp, type Cell } from '../../lib/exporter';
 import type { AppSettings, CcRecipient, Doc, DocCc, DocGroup, DocSigner, Signer } from '../../types';
 
@@ -42,6 +44,7 @@ const fmtDT = (s?: string | null) => (s ? new Date(s).toLocaleString('id-ID', { 
 export default function DocumentsPage({ docs, steps, signers, groups, groupsReady, settings, reload, user, isAdmin = false, isSuperAdmin = false, docCc = [], ccRecipients = [] }: Props) {
   const [number, setNumber] = useState('');
   const [numTouched, setNumTouched] = useState(false);
+  const [plan, setPlan] = useState<NumberPlan>(defaultPlan);
   const autoNum = useRef('');
   const [title, setTitle] = useState('');
   const [ownerIds, setOwnerIds] = useState<string[]>(['']);
@@ -129,13 +132,13 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   useEffect(() => {
     if (!supabase || !canManage || numTouched) return;
     let off = false;
-    supabase.rpc('preview_document_number', { p_group: upGroup || null, p_type: upType || null }).then(({ data, error }) => {
+    fetchDocNumber('preview', { p_group: upGroup || null, p_type: upType || null }, plan).then(({ data, error }) => {
       if (off || error || !data) return;
-      autoNum.current = data as string;
-      setNumber(data as string);
+      autoNum.current = data;
+      setNumber(data);
     });
     return () => { off = true; };
-  }, [upGroup, upType, canManage, numTouched, docs.length]);
+  }, [upGroup, upType, plan, canManage, numTouched, docs.length]);
 
   /** Super Admin: isi daftar badan/departemen dengan contoh awal bila masih kosong (selanjutnya dapat diubah/dihapus bebas). */
   async function seedInstansi() {
@@ -352,8 +355,8 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
 
       let num = number.trim();
       if (!num || num === autoNum.current) { // ambil nomor resmi secara atomik (menghindari nomor ganda)
-        const rr = await supabase.rpc('next_document_number', { p_group: upGroup || null, p_type: upType || null });
-        if (rr.error) { if (!num) throw rr.error; } else num = rr.data as string;
+        const rr = await fetchDocNumber('next', { p_group: upGroup || null, p_type: upType || null }, plan);
+        if (rr.error) { if (!num) throw rr.error; } else if (rr.data) num = rr.data;
       }
       const first = owners.find((o) => o.id === chosen[0]);
       const ins = await supabase.from('documents').insert({
@@ -621,7 +624,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         {!user ? <p className="notice">Login admin diperlukan untuk mengunggah dokumen.</p> : (
           <form className="form-grid" onSubmit={upload}>
             <label>Nomor surat <small className="muted">(otomatis, dapat diubah)</small>
-              <input required value={number} onChange={(e) => { setNumTouched(true); setNumber(e.target.value); }} placeholder="001/HMTE/XI/2026" />
+              <input required value={number} onChange={(e) => { setNumTouched(true); setNumber(e.target.value); }} placeholder="001.02/BPH-HMTE/IN/XII/2026" />
             </label>
             <label>Perihal / nama dokumen<input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Surat Undangan Rapat" /></label>
             <label>Jenis surat
@@ -638,6 +641,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
                 </select>
               </label>
             )}
+            <NumberPlanner plan={plan} onChange={(p) => { setPlan(p); setNumTouched(false); }} />
             <label>File PDF<input required type="file" accept="application/pdf,.pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
             <div className="full">
               <span className="lbl">Penandatangan</span>

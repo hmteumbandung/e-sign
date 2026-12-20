@@ -8,7 +8,7 @@ import { buildVerifyUrl, renderQrBlock } from '../esign/pdfStamp';
 import type { AppSettings, CcRecipient, Profile } from '../../types';
 
 type Props = { settings: AppSettings; ccRecipients: CcRecipient[]; user: any; onSaved: () => void };
-const friendly = (m: string) => (/relation|schema cache|function/i.test(m) ? 'Fitur belum aktif di database. Jalankan supabase/update-v4.sql.' : /duplicate|unique/i.test(m) ? 'Akun tersebut sudah terhubung ke tembusan lain.' : m);
+const friendly = (m: string) => (/relation|schema cache|function/i.test(m) ? 'Fitur belum aktif di database. Jalankan supabase/update-v4.sql (dan update-v11.sql untuk tolak/revisi WhatsApp).' : /duplicate|unique/i.test(m) ? 'Akun tersebut sudah terhubung ke tembusan lain.' : m);
 
 /** Pengaturan khusus Super Admin: tinggi footer bawaan, WhatsApp tembusan, dan daftar tembusan. */
 export default function SuperAdminSettings({ settings, ccRecipients, user, onSaved }: Props) {
@@ -19,6 +19,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
   const [logoPct, setLogoPct] = useState(settings.footer_qr_logo_pct || 27);
   const [preview, setPreview] = useState<{ url: string; pt: number; fits: boolean } | null>(null);
   const [cc, setCc] = useState(settings.wa_country_code);
+  const [adminPhone, setAdminPhone] = useState(settings.wa_admin_phone);
   const [tpl, setTpl] = useState(settings.wa_cc_template || DEFAULT_CC_TEMPLATE);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -32,7 +33,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
   const { notify } = useToast();
   const { ask, dialog: confirmDialog } = useConfirm();
 
-  useEffect(() => { setHeight(String(settings.footer_height_cm)); setFontPt(settings.footer_font_pt ? String(settings.footer_font_pt) : ''); setQrLogo(settings.footer_qr_logo); setLogoPct(settings.footer_qr_logo_pct || 27); setCc(settings.wa_country_code); setTpl(settings.wa_cc_template || DEFAULT_CC_TEMPLATE); setSignTpl(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE); }, [settings]);
+  useEffect(() => { setHeight(String(settings.footer_height_cm)); setFontPt(settings.footer_font_pt ? String(settings.footer_font_pt) : ''); setQrLogo(settings.footer_qr_logo); setLogoPct(settings.footer_qr_logo_pct || 27); setCc(settings.wa_country_code); setAdminPhone(settings.wa_admin_phone); setTpl(settings.wa_cc_template || DEFAULT_CC_TEMPLATE); setSignTpl(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE); }, [settings]);
   // Pratinjau footer langsung (memakai tata letak yang sama dengan hasil PDF)
   useEffect(() => {
     const h = Number(height.replace(',', '.'));
@@ -63,6 +64,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
     if (fontPt.trim() !== '' && !(pt >= 5 && pt <= 16)) { setMsg({ kind: 'error', text: 'Ukuran huruf footer 5–16 pt (kosongkan untuk otomatis).' }); return; }
     const code = cc.replace(/[^0-9]/g, '');
     if (!code) { setMsg({ kind: 'error', text: 'Kode negara WhatsApp wajib diisi (mis. 62).' }); return; }
+    if (adminPhone.trim() && !waValid(adminPhone, code)) { setMsg({ kind: 'error', text: 'Nomor WhatsApp sekretaris belum sah. Contoh: 0812xxxxxxx atau 62812xxxxxxx.' }); return; }
     setBusy(true);
     const rows = [
       { key: 'footer_height_cm', value: String(Math.round(h * 100) / 100) },
@@ -72,6 +74,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
       { key: 'wa_country_code', value: code },
       { key: 'wa_cc_template', value: tpl.trim() === DEFAULT_CC_TEMPLATE ? '' : tpl.trim() },
       { key: 'wa_sign_template', value: signTpl.trim() === DEFAULT_SIGN_TEMPLATE ? '' : signTpl.trim() },
+      { key: 'wa_admin_phone', value: adminPhone.trim() },
     ].map((r) => ({ ...r, updated_by: user.id, updated_at: new Date().toISOString() }));
     const r = await sb.from('app_settings').upsert(rows);
     setBusy(false);
@@ -137,11 +140,14 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
           <div hidden={tab !== 'wa'}>
           <h4>Pesan WhatsApp ke tembusan</h4>
           <label>Kode negara nomor HP<input value={cc} inputMode="numeric" maxLength={4} onChange={(e) => setCc(e.target.value)} /></label>
+          <label>Nomor WhatsApp sekretaris/admin (penerima balasan tolak/revisi)<input value={adminPhone} inputMode="tel" placeholder="0812xxxxxxx" onChange={(e) => setAdminPhone(e.target.value)} /></label>
+          {adminPhone && !waValid(adminPhone, cc) && <p className="error">Nomor belum sah. Contoh: 0812xxxxxxx atau {cc || '62'}812xxxxxxx.</p>}
+          <p className="muted small">Penerima pesan (penandatangan/tembusan) yang menolak lewat aplikasi mendapat tombol untuk mengabari nomor ini. Balasan berformat <span className="mono">TOLAK: alasan</span> dicatat sekretaris lewat tombol “Catat penolakan WA” di Detail dokumen. Kosong = tombol menampilkan peringatan nomor belum diatur.</p>
           <label>Templat pesan<textarea className="footer-text" rows={8} maxLength={1200} value={tpl} onChange={(e) => setTpl(e.target.value)} /></label>
-          <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {badan} {tautan}'}</span>. Pesan dibuka lewat WhatsApp (tombol WhatsApp di Detail dokumen), nomor diambil dari daftar tembusan di bawah.</p>
+          <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {badan} {tautan} {tolak}'}</span>. {'{tolak}'} diganti petunjuk tolak/revisi lewat WhatsApp (templat lama tanpa {'{tolak}'} otomatis ditambah di akhir pesan). Pesan dibuka lewat WhatsApp (tombol WhatsApp di Detail dokumen), nomor diambil dari daftar tembusan di bawah.</p>
           <h4>Pesan WhatsApp sekretaris ke penandatangan</h4>
           <label>Templat permintaan tanda tangan<textarea className="footer-text" rows={8} maxLength={1200} value={signTpl} onChange={(e) => setSignTpl(e.target.value)} /></label>
-          <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {badan} {catatan} {tautan}'}</span>. {'{catatan}'} diisi sekretaris per dokumen (boleh kosong). Nomor HP diambil dari Database Pengurus.</p>
+          <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {badan} {catatan} {tautan} {tolak}'}</span>. {'{tolak}'} diganti petunjuk tolak/revisi lewat WhatsApp. {'{catatan}'} diisi sekretaris per dokumen (boleh kosong). Nomor HP diambil dari Database Pengurus.</p>
           <div className="notice"><b>Contoh pesan:</b><pre style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0', font: 'inherit' }}>{signMessage(signTpl, { name: 'Nama Penandatangan', number: '001/HMTE/XI/2026', title: 'Surat Undangan Rapat', group: 'Badan Pengurus Harian', note: 'Mohon ditandatangani sebelum Jumat', url: `${location.origin}${location.pathname}#/penandatanganan` })}</pre></div>
           <label>Uji kirim ke nomor HP<input value={testPhone} inputMode="tel" placeholder="0812xxxxxxx" onChange={(e) => setTestPhone(e.target.value)} /></label>
           {testPhone && !waValid(testPhone, cc) && <p className="error">Nomor belum sah. Contoh: 0812xxxxxxx atau {cc || '62'}812xxxxxxx.</p>}

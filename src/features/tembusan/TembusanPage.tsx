@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Download, Eye, Lock, RotateCcw, XCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { docFileName } from '../../lib/fileName';
 import CcWhatsApp from '../../components/CcWhatsApp';
-import { ccMessage, tembusanLink } from '../../lib/appUrl';
+import RejectWhatsApp from '../../components/RejectWhatsApp';
+import { ccMessage, rejectReportText, tembusanLink } from '../../lib/appUrl';
 import PdfViewer from '../esign/PdfViewer';
 import { GroupChip } from '../documents/DocTable';
 import type { AppSettings, CcRecipient, Doc, DocCc, DocGroup } from '../../types';
@@ -26,6 +27,8 @@ export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipien
   const [msg, setMsg] = useState('');
   const [approving, setApproving] = useState<DocCc | null>(null);
   const [rejecting, setRejecting] = useState<DocCc | null>(null);
+  /** pesan WhatsApp ke sekretaris setelah tembusan menolak */
+  const [rejectWa, setRejectWa] = useState<string | null>(null);
 
   const byDoc = useMemo(() => {
     const m = new Map<string, DocCc[]>();
@@ -50,6 +53,19 @@ export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipien
     return () => { off = true; };
   }, [openId, docs]);
 
+  // Tautan dari pesan WhatsApp (?doc=ID&aksi=tolak) langsung membuka dialog tolak/revisi untuk tembusan milik pengguna.
+  const aksiTolak = params.get('aksi') === 'tolak';
+  const autoReject = useRef<string | null>(null);
+  useEffect(() => {
+    if (!aksiTolak || !focus || !user || autoReject.current === focus) return;
+    const d = docs.find((x) => x.id === focus);
+    const c = (byDoc.get(focus) || []).find((x) => mine(x) && x.status === 'pending');
+    if (!d || !c) return;
+    autoReject.current = focus;
+    setRejecting(c);
+  }, [aksiTolak, focus, docs, byDoc, user]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeReject = () => { setRejecting(null); if (aksiTolak && focus) setParams({ doc: focus }, { replace: true }); };
+
   async function approve({ reason }: { reason: string }) {
     if (!supabase || !approving) return;
     const r = await supabase.rpc('approve_document_cc', { p_cc: approving.id, p_note: reason || null });
@@ -65,7 +81,9 @@ export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipien
     if (!supabase || !rejecting) return;
     const r = await supabase.rpc('reject_document_cc', { p_cc: rejecting.id, p_reason: reason });
     if (r.error) throw new Error(friendly(r.error.message));
-    setRejecting(null);
+    const rd = docs.find((x) => x.id === rejecting.document_id);
+    if (rd) setRejectWa(rejectReportText({ kind: 'cc', name: rejecting.name, number: rd.document_number, title: rd.title, reason, url: tembusanLink(rd.id) }));
+    closeReject();
     setMsg('Penolakan tersimpan. Dokumen tetap terkunci sampai tembusan meng-ACC atau admin membuka kembali.');
     await reload();
   }
@@ -96,6 +114,13 @@ export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipien
         </div>
       </div>
       {msg && <p className="ok" role="status">{msg}</p>}
+      {rejectWa && (
+        <div className="notice">
+          <b>Kabari sekretaris lewat WhatsApp</b>
+          <p className="muted small" style={{ margin: '4px 0 8px' }}>Penolakan sudah tersimpan di aplikasi. Kirim pesan ini agar sekretaris segera memperbaiki dokumen.</p>
+          <RejectWhatsApp adminPhone={settings?.wa_admin_phone} text={rejectWa} country={settings?.wa_country_code} />
+        </div>
+      )}
       {err && <p className="error">{err}</p>}
       {!list.length && <p className="muted">{tab === 'pending' ? 'Tidak ada dokumen yang menunggu ACC.' : 'Belum ada dokumen yang selesai di-ACC.'}</p>}
       <ul className="cc-list">
@@ -143,7 +168,7 @@ export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipien
         })}
       </ul>
       {rejecting && (
-        <ConfirmDialog title="Tolak / minta revisi dokumen?" confirmLabel="Kirim penolakan" askReason reasonLabel="Alasan / bagian yang perlu direvisi (wajib, min. 3 karakter)" onConfirm={reject} onClose={() => setRejecting(null)}>
+        <ConfirmDialog title="Tolak / minta revisi dokumen?" confirmLabel="Kirim penolakan" askReason reasonLabel="Alasan / bagian yang perlu direvisi (wajib, min. 3 karakter)" onConfirm={reject} onClose={closeReject}>
           <p><b>{docs.find((d) => d.id === rejecting.document_id)?.document_number}</b> — {docs.find((d) => d.id === rejecting.document_id)?.title}</p>
           <p>{mine(rejecting) ? 'Anda' : <>Atas nama <b>{rejecting.name}</b>, Anda</>} meminta dokumen ini direvisi. Dokumen tetap <b>terkunci</b> dan alasan tercatat di Riwayat Aktivitas. Sekretaris/admin dapat membuka kembali setelah klarifikasi.</p>
         </ConfirmDialog>

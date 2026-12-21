@@ -17,16 +17,23 @@ const order = new Map<string, number>(INSTANSI.map((i, n) => [norm(i.name), n]))
 export const PALET_HMTE: Record<string, string> = { HMTE: '#0B1F3A', BPH: '#344054', RISTEK: '#D93636', PSDM: '#E9B923', EKBIS: '#249B62', KOMINFO: '#2477C9' };
 
 /** Warna palet untuk sebuah badan/departemen (dikenali dari kode atau nama), atau undefined bila bukan salah satunya. */
-export function paletColor(g: { name: string; code?: string | null }): string | undefined {
-  const byCode = PALET_HMTE[(g.code || '').trim().toUpperCase()];
-  if (byCode) return byCode;
+export function paletKey(g: { name: string; code?: string | null }): string | undefined {
+  const c = (g.code || '').trim().toUpperCase();
+  if (PALET_HMTE[c]) return c;
   const i = INSTANSI.find((x) => norm(x.name) === norm(g.name));
-  if (i) return PALET_HMTE[i.code];
+  if (i && PALET_HMTE[i.code]) return i.code;
   // nama bebas yang memuat singkatan sebagai kata utuh, mis. "Departemen Kominfo", "Biro PSDM"
   const words = g.name.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
   const hit = Object.keys(PALET_HMTE).filter((k) => k !== 'HMTE' && words.includes(k));
-  if (hit.length === 1) return PALET_HMTE[hit[0]];
-  return undefined;
+  return hit.length === 1 ? hit[0] : undefined;
+}
+export function paletColor(g: { name: string; code?: string | null }): string | undefined {
+  const k = paletKey(g);
+  return k ? PALET_HMTE[k] : undefined;
+}
+/** Nama singkat untuk tab/chip: HMTE, BPH, RISTEK, PSDM, KOMINFO, EKBIS (selain itu memakai kode atau nama aslinya). */
+export function groupShort(g: { name: string; code?: string | null }): string {
+  return paletKey(g) || (g.code || '').trim() || g.name;
 }
 
 /** Warna teks yang terbaca di atas warna latar tertentu (putih untuk warna gelap, gelap untuk warna terang seperti kuning). */

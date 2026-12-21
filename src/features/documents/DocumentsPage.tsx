@@ -12,7 +12,7 @@ import EditDocumentPanel, { EDITABLE_STATUSES } from './EditDocumentPanel';
 import DocumentDetail from './DocumentDetail';
 import GroupManager from './GroupManager';
 import SignerListEditor, { type SignMode } from './SignerListEditor';
-import { INSTANSI, JENIS_SURAT, inkOn, jenisLabel, jenisOf } from '../../lib/instansi';
+import { INSTANSI, JENIS_SURAT, groupShort, inkOn, jenisLabel, jenisOf } from '../../lib/instansi';
 import { defaultPlan, fetchDocNumber, type NumberPlan } from '../../lib/numberPlan';
 import NumberPlanner from './NumberPlanner';
 import { downloadCsv, downloadXlsx, downloadZip, stamp, type Cell } from '../../lib/exporter';
@@ -499,9 +499,9 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
           <div className="gbar" role="tablist" aria-label="Badan/Departemen">
             <button type="button" role="tab" aria-selected={filter === 'all'} className={`gtab ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>Semua <b>{docs.length}</b></button>
             {groups.map((g) => (
-              <button type="button" role="tab" aria-selected={filter === g.id} key={g.id} className={`gtab gcolor ${filter === g.id ? 'on' : ''}`} style={{ ['--gc' as any]: g.color, ['--gi' as any]: inkOn(g.color) }} onClick={() => setFilter(g.id)}><i />{g.name} <b>{counts.m.get(g.id) || 0}</b></button>
+              <button type="button" role="tab" aria-selected={filter === g.id} key={g.id} className={`gtab gcolor ${filter === g.id ? 'on' : ''}`} style={{ ['--gc' as any]: g.color, ['--gi' as any]: inkOn(g.color) }} onClick={() => setFilter(g.id)} title={g.name}><i />{groupShort(g)} <b>{counts.m.get(g.id) || 0}</b></button>
             ))}
-            <button type="button" role="tab" aria-selected={filter === 'none'} className={`gtab ${filter === 'none' ? 'on' : ''}`} onClick={() => setFilter('none')}>Tanpa badan/departemen <b>{counts.none}</b></button>
+            <button type="button" role="tab" aria-selected={filter === 'none'} className={`gtab ${filter === 'none' ? 'on' : ''}`} onClick={() => setFilter('none')} title="Tanpa badan/departemen">Tanpa badan <b>{counts.none}</b></button>
           </div>
         )}
 

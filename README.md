@@ -350,3 +350,6 @@ Chip filter badan/departemen berwarna (dengan jumlah), pencarian + filter jenis 
 
 ## v12.9 — Template surat
 Chip badan/departemen dihapus; kembali memakai dropdown Badan/departemen + dropdown Jenis surat. Bagian per badan/departemen tertutup secara bawaan (terbuka otomatis saat mencari/memfilter). Tampilan bawaan: daftar ringkas.
+
+## v12.10 — Tab badan/departemen ringkas
+Tab filter di Manajemen Dokumen memakai nama singkat HMTE, BPH, RISTEK, PSDM, KOMINFO, EKBIS (nama lengkap tampil saat kursor diarahkan). Hanya tampilan; nama di database tidak berubah.

@@ -2856,3 +2856,7 @@ tbody tr { animation-name: fade-in; }
 .cert-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
 .cert-foot { text-align: center; margin-top: 12px; }
 @media (max-width: 520px) { .cert-data div { grid-template-columns: 1fr; gap: 2px; } }
+
+/* v12.5 — logo tanpa latar putih (transparan) */
+.brandmark { background: transparent !important; box-shadow: none !important; padding: 0 !important; border-radius: 0; overflow: visible; }
+.brandmark img { filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35)); }

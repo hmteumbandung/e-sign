@@ -333,3 +333,6 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 
 ## v12.4 — Warna badan/departemen
 Warna palet HMTE (HMTE #0B1F3A, BPH #344054, RISTEK #D93636, PSDM #E9B923, EKBIS #249B62, KOMINFO #2477C9) kini diterapkan otomatis di seluruh tampilan, mengenali kode atau nama (mis. "Departemen Kominfo"), tanpa harus menekan tombol "Terapkan palet" dan tanpa mengubah database.
+
+## v12.5 — Logo transparan
+Kotak putih di belakang logo (sidebar/brand) dihapus; file logo/favicon sudah transparan sejak awal.

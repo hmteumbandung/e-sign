@@ -75,7 +75,8 @@ export default function VerifyPage() {
     } catch (e: any) { setPreviewErr(e.message); } finally { setPreviewBusy(false); }
   }
   async function download(doc: VDoc) {
-    try { window.open(await signedUrl(doc, docFileName(doc.title, doc.document_number)), '_blank', 'noopener'); } catch (e: any) { setPreviewErr(e.message); }
+    // tautan unduhan lewat <a download> agar tidak diblokir pop-up (Safari/HP) setelah proses async
+    try { const a = document.createElement('a'); a.href = await signedUrl(doc, docFileName(doc.title, doc.document_number)); a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); } catch (e: any) { setPreviewErr(e.message); }
   }
 
   // ---- pindai QR dengan kamera (BarcodeDetector: Chrome/Edge/Android; lainnya gunakan kamera bawaan ponsel) ----

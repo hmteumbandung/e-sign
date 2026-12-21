@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Award, Download, ExternalLink, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Award, Download, Eye, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { LOGO_URL } from '../../lib/brand';
 import { supabase } from '../../lib/supabase';
 import { docFileName } from '../../lib/fileName';
+import PdfViewer from '../esign/PdfViewer';
 
 type Cert = {
   found: boolean; ambiguous?: boolean; document_number: string; title: string; status: string; issued_at: string | null; signed_at: string | null;
@@ -17,6 +18,9 @@ export default function CertificatePage() {
   const [cert, setCert] = useState<Cert | null>(null);
   const [state, setState] = useState<'load' | 'ok' | 'error'>('load');
   const [err, setErr] = useState('');
+  const [preview, setPreview] = useState<Uint8Array | null>(null);
+  const [page, setPage] = useState(1);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let off = false;
@@ -36,9 +40,17 @@ export default function CertificatePage() {
     if (r.error) throw new Error('Unduhan publik untuk sertifikat ini tidak diizinkan.');
     return r.data.signedUrl;
   }
-  async function open(download: boolean) {
+  async function download() {
     setErr('');
-    try { window.open(await url(download ? docFileName(cert!.title, cert!.document_number) : undefined), '_blank', 'noopener'); } catch (e: any) { setErr(e.message); }
+    try { const a = document.createElement('a'); a.href = await url(docFileName(cert!.title, cert!.document_number)); a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); } catch (e: any) { setErr(e.message); }
+  }
+  async function showPreview() {
+    setErr(''); setBusy(true);
+    try {
+      const res = await fetch(await url());
+      if (!res.ok) throw new Error('Gagal memuat sertifikat.');
+      setPreview(new Uint8Array(await res.arrayBuffer())); setPage(1);
+    } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
 
   const ok = state === 'ok' && cert?.found && cert.status === 'verified';
@@ -63,11 +75,12 @@ export default function CertificatePage() {
           </dl>
           {cert.downloadable ? (
             <div className="cert-actions">
-              <button className="button primary" onClick={() => open(true)}><Download size={16} />Unduh sertifikat</button>
-              <button className="button ghost" onClick={() => open(false)}><ExternalLink size={16} />Lihat</button>
+              <button className="button primary" onClick={download}><Download size={16} />Unduh sertifikat</button>
+              <button className="button ghost" onClick={showPreview} disabled={busy || Boolean(preview)}><Eye size={16} />{busy ? 'Memuat…' : 'Pratinjau'}</button>
             </div>
           ) : <p className="muted small">Berkas sertifikat ini tidak tersedia untuk diunduh publik.</p>}
           {err && <p className="error small">{err}</p>}
+          {preview && <div className="verify-preview cert-preview"><PdfViewer data={preview} page={page} onPageChange={setPage} /></div>}
         </>}
         {revoked && cert && <><ShieldAlert size={44} /><h2>Sertifikat Dicabut</h2><p>{cert.title} · {cert.document_number}</p>{cert.revoked_reason && <p>Alasan: {cert.revoked_reason}</p>}</>}
         {state === 'ok' && cert?.found && !ok && !revoked && <><ShieldAlert size={44} /><h2>Belum terverifikasi</h2><p>Dokumen ini belum berstatus terverifikasi.</p></>}

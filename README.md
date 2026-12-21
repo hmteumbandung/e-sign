@@ -342,3 +342,8 @@ Semua unduhan (satuan, ZIP massal, tembusan, verifikasi, sertifikat, hasil TTE) 
 
 ## v12.7 — Menu Template Surat lebih nyaman
 Chip filter badan/departemen berwarna (dengan jumlah), pencarian + filter jenis dalam satu baris, tampilan **Daftar ringkas** (bawaan) atau **Kartu** (pilihan diingat), hanya bagian pertama yang terbuka saat tanpa filter, tombol admin dirapikan (menu "Alat admin" + ikon Ubah/Aktifkan/Hapus), tombol unduh ZIP menyesuaikan hasil filter. Tanpa perubahan database.
+
+## v12.8 — Pratinjau & unduhan publik
+- Halaman verifikasi (`#/v/KODE`) dan halaman sertifikat (`#/sertifikat/KODE`) menampilkan **Pratinjau** (di halaman) dan **Unduh** tanpa login. Unduhan memakai tautan `<a download>` agar tidak diblokir pop-up di HP.
+- Syarat: dokumen berstatus Terverifikasi, "akses publik" aktif (bawaan aktif), dan (bila ada tembusan) semua tembusan sudah ACC.
+- SQL opsional `supabase/update-v12-publik.sql` (aman diulang) memastikan izin baca publik di storage terpasang.

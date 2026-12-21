@@ -2895,3 +2895,4 @@ tbody tr { animation-name: fade-in; }
   .tpl-type-sel select { max-width: none; width: 100%; } .tpl-type-sel { flex: 1 1 100%; }
   .tpl-admin-menu { right: auto; left: 0; }
 }
+.tpl-toolbar .tpl-type-sel select { max-width: 300px; }

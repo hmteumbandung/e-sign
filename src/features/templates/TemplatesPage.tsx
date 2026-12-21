@@ -97,15 +97,6 @@ export default function TemplatesPage({ user, role, groups }: Props) {
     }).filter((sec) => sec.count > 0);
   }, [visible, groups, sortedGroups]);
 
-  /** jumlah template per badan/departemen (setelah pencarian & filter jenis) untuk chip filter */
-  const groupCounts = useMemo(() => {
-    const k = q.trim().toLowerCase();
-    const known = new Set(groups.map((g) => g.id));
-    const base = rows.filter((t) => (!typeF || t.letter_type === typeF) && (!k || [t.title, t.description || '', jenisLabel(t.letter_type)].join(' ').toLowerCase().includes(k)));
-    const m = new Map<string, number>();
-    for (const t of base) { const key = t.group_id && known.has(t.group_id) ? t.group_id : UMUM; m.set(key, (m.get(key) || 0) + 1); }
-    return { all: base.length, m };
-  }, [rows, q, typeF, groups]);
   const narrowed = Boolean(q.trim() || typeF || groupF);
   const missing = useMemo(() => JENIS_SURAT.filter((j) => !rows.some((t) => t.letter_type === j.code)), [rows]);
 
@@ -287,17 +278,13 @@ export default function TemplatesPage({ user, role, groups }: Props) {
         {error && <p className="notice">{error}</p>}
         <div className="tpl-toolbar">
           <div className="searchbox"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari template, mis. undangan, peminjaman, SK…" aria-label="Cari template" />{q && <button type="button" className="icon-btn sm" aria-label="Hapus pencarian" onClick={() => setQ('')}><X size={15} /></button>}</div>
+          <label className="tpl-type-sel"><span className="sr-only">Badan/departemen</span><select value={groupF} onChange={(e) => setGroupF(e.target.value)} aria-label="Badan/departemen"><option value="">Semua badan/departemen</option><option value={UMUM}>Umum (semua badan/departemen)</option>{sortedGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
           <label className="tpl-type-sel"><span className="sr-only">Jenis surat</span><select value={typeF} onChange={(e) => setTypeF(e.target.value)} aria-label="Jenis surat"><option value="">Semua jenis surat</option>{JENIS_SURAT.map((j) => <option key={j.code} value={j.code}>{j.code} · {j.name}</option>)}</select></label>
           <div className="tpl-viewtoggle" role="group" aria-label="Tampilan"><button type="button" className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} title="Daftar ringkas" onClick={() => pickView('list')}><List size={16} /></button><button type="button" className={view === 'grid' ? 'on' : ''} aria-pressed={view === 'grid'} title="Kartu" onClick={() => pickView('grid')}><LayoutGrid size={16} /></button></div>
         </div>
-        <div className="tpl-chips" role="tablist" aria-label="Badan/departemen">
-          <button type="button" role="tab" aria-selected={!groupF} className={`tpl-chip${!groupF ? ' on' : ''}`} onClick={() => setGroupF('')}>Semua<b>{groupCounts.all}</b></button>
-          {(groupCounts.m.get(UMUM) || groupF === UMUM) ? <button type="button" role="tab" aria-selected={groupF === UMUM} className={`tpl-chip${groupF === UMUM ? ' on' : ''}`} onClick={() => setGroupF(groupF === UMUM ? '' : UMUM)}>Umum<b>{groupCounts.m.get(UMUM) || 0}</b></button> : null}
-          {sortedGroups.map((g) => <button type="button" role="tab" aria-selected={groupF === g.id} key={g.id} className={`tpl-chip${groupF === g.id ? ' on' : ''}`} style={{ ['--gc' as any]: g.color }} onClick={() => setGroupF(groupF === g.id ? '' : g.id)}><i />{g.name.length > 26 ? (g.code || g.name) : g.name}<b>{groupCounts.m.get(g.id) || 0}</b></button>)}
-        </div>
 
-        {sections.map((sec, secIdx) => (
-          <details key={`${sec.gid || UMUM}-${narrowed}`} className="tpl-sec" open={narrowed || secIdx === 0 || undefined} style={{ ['--gc' as any]: sec.color || '#64748B' }}>
+        {sections.map((sec) => (
+          <details key={`${sec.gid || UMUM}-${narrowed}`} className="tpl-sec" open={narrowed || undefined} style={{ ['--gc' as any]: sec.color || '#64748B' }}>
             <summary><i className="tpl-dot" /><b>{groupName(sec.gid)}</b><span className="badge">{sec.count}</span></summary>
             {sec.types.map((ty) => (
               <div key={ty.code || 'none'} className="tpl-type">

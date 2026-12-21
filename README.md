@@ -347,3 +347,6 @@ Chip filter badan/departemen berwarna (dengan jumlah), pencarian + filter jenis 
 - Halaman verifikasi (`#/v/KODE`) dan halaman sertifikat (`#/sertifikat/KODE`) menampilkan **Pratinjau** (di halaman) dan **Unduh** tanpa login. Unduhan memakai tautan `<a download>` agar tidak diblokir pop-up di HP.
 - Syarat: dokumen berstatus Terverifikasi, "akses publik" aktif (bawaan aktif), dan (bila ada tembusan) semua tembusan sudah ACC.
 - SQL opsional `supabase/update-v12-publik.sql` (aman diulang) memastikan izin baca publik di storage terpasang.
+
+## v12.9 — Template surat
+Chip badan/departemen dihapus; kembali memakai dropdown Badan/departemen + dropdown Jenis surat. Bagian per badan/departemen tertutup secara bawaan (terbuka otomatis saat mencari/memfilter). Tampilan bawaan: daftar ringkas.

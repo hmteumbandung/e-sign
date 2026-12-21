@@ -261,7 +261,7 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 - Dashboard: panel **Tembusan belum ACC** (lebih dari batas pengingat atau minta revisi) dengan tombol WhatsApp pengingat.
 
 ### Pembaruan v7.1
-- Nama berkas unduhan surat kini **"Perihal (No Surat).pdf"** (karakter terlarang seperti `/` diganti `-`), baik unduhan satu surat, hasil TTE, maupun di dalam ZIP.
+- Nama berkas unduhan surat kini **"No Surat - Perihal.pdf"** (karakter terlarang seperti `/` diganti `-`), baik unduhan satu surat, hasil TTE, maupun di dalam ZIP.
 
 ### Pembaruan v7.2
 - Setelah sekretaris **Upload dan hitung SHA-256**, aplikasi langsung membuka WhatsApp ke penandatangan (nomor dari Database Pengurus) dengan templat pesan Super Admin. Ada centang untuk mematikan buka-otomatis dan daftar tombol WhatsApp/Salin di bawah formulir. Berurutan: penandatangan pertama; bebas urutan: semua. Tanpa SQL baru.
@@ -276,7 +276,7 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 - Perbaikan error TypeScript mode `strict` pada upload (`docId` bisa `null`) yang membuat `npm run build` gagal pada v7.2–v7.5, sehingga fitur WhatsApp setelah upload tidak ikut ter-deploy. Pastikan `npm run build` selesai tanpa error sebelum deploy.
 
 ### Pembaruan v8 (gabungan dengan signature-hub-hmte-v2)
-- Menggabungkan versi v2 (tema biru-navy + teal, menu samping berkelompok, istilah **Badan/Departemen**, warna kelompok lebih kalem, placeholder pesan `{badan}`) dengan fitur v7.1–v7.6: nama unduhan "Perihal (No Surat).pdf", WhatsApp otomatis setelah upload (v7.6 memuat perbaikan error build `strict`), animasi halus, tolak/revisi tembusan, dan pengingat tembusan.
+- Menggabungkan versi v2 (tema biru-navy + teal, menu samping berkelompok, istilah **Badan/Departemen**, warna kelompok lebih kalem, placeholder pesan `{badan}`) dengan fitur v7.1–v7.6: nama unduhan "No Surat - Perihal.pdf", WhatsApp otomatis setelah upload (v7.6 memuat perbaikan error build `strict`), animasi halus, tolak/revisi tembusan, dan pengingat tembusan.
 - Tidak ada SQL baru dibanding v7. Placeholder lama `{lembaga}` tetap dikenali.
 
 ### Pembaruan v8.1
@@ -336,3 +336,6 @@ Warna palet HMTE (HMTE #0B1F3A, BPH #344054, RISTEK #D93636, PSDM #E9B923, EKBIS
 
 ## v12.5 — Logo transparan
 Kotak putih di belakang logo (sidebar/brand) dihapus; file logo/favicon sudah transparan sejak awal.
+
+## v12.6 — Penamaan berkas
+Semua unduhan (satuan, ZIP massal, tembusan, verifikasi, sertifikat, hasil TTE) kini bernama **"No Surat - Perihal.pdf"**. Karakter terlarang seperti "/" pada nomor surat diganti "-".

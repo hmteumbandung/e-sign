@@ -339,3 +339,6 @@ Kotak putih di belakang logo (sidebar/brand) dihapus; file logo/favicon sudah tr
 
 ## v12.6 — Penamaan berkas
 Semua unduhan (satuan, ZIP massal, tembusan, verifikasi, sertifikat, hasil TTE) kini bernama **"No Surat - Perihal.pdf"**. Karakter terlarang seperti "/" pada nomor surat diganti "-".
+
+## v12.7 — Menu Template Surat lebih nyaman
+Chip filter badan/departemen berwarna (dengan jumlah), pencarian + filter jenis dalam satu baris, tampilan **Daftar ringkas** (bawaan) atau **Kartu** (pilihan diingat), hanya bagian pertama yang terbuka saat tanpa filter, tombol admin dirapikan (menu "Alat admin" + ikon Ubah/Aktifkan/Hapus), tombol unduh ZIP menyesuaikan hasil filter. Tanpa perubahan database.

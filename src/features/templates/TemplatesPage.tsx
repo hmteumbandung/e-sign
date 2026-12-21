@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, FileDown, FileText, Pencil, Plus, Search, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { Download, FileDown, FileText, LayoutGrid, List, Pencil, Plus, Power, Search, Settings2, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { JENIS_SURAT, jenisLabel, sortGroups } from '../../lib/instansi';
 import type { DocGroup } from '../../types';
@@ -58,6 +58,8 @@ export default function TemplatesPage({ user, role, groups }: Props) {
   const [groupF, setGroupF] = useState('');
   const [edit, setEdit] = useState<Tpl | 'new' | null>(null);
   const [busyId, setBusyId] = useState('');
+  const [view, setView] = useState<'list' | 'grid'>(() => { try { return localStorage.getItem('sh-tpl-view') === 'grid' ? 'grid' : 'list'; } catch { return 'list'; } });
+  const pickView = (v: 'list' | 'grid') => { setView(v); try { localStorage.setItem('sh-tpl-view', v); } catch { /* abaikan */ } };
   const [bulk, setBulk] = useState('');
 
   async function load() {
@@ -95,6 +97,16 @@ export default function TemplatesPage({ user, role, groups }: Props) {
     }).filter((sec) => sec.count > 0);
   }, [visible, groups, sortedGroups]);
 
+  /** jumlah template per badan/departemen (setelah pencarian & filter jenis) untuk chip filter */
+  const groupCounts = useMemo(() => {
+    const k = q.trim().toLowerCase();
+    const known = new Set(groups.map((g) => g.id));
+    const base = rows.filter((t) => (!typeF || t.letter_type === typeF) && (!k || [t.title, t.description || '', jenisLabel(t.letter_type)].join(' ').toLowerCase().includes(k)));
+    const m = new Map<string, number>();
+    for (const t of base) { const key = t.group_id && known.has(t.group_id) ? t.group_id : UMUM; m.set(key, (m.get(key) || 0) + 1); }
+    return { all: base.length, m };
+  }, [rows, q, typeF, groups]);
+  const narrowed = Boolean(q.trim() || typeF || groupF);
   const missing = useMemo(() => JENIS_SURAT.filter((j) => !rows.some((t) => t.letter_type === j.code)), [rows]);
 
   async function download(t: Tpl) {
@@ -264,42 +276,49 @@ export default function TemplatesPage({ user, role, groups }: Props) {
           <div><h3><FileDown size={17} className="ico" />Template surat</h3><p>Unduh format surat (.docx), isi di Word, lalu unggah sebagai dokumen untuk ditandatangani.</p></div>
           <div className="head-actions">
             <span className="badge">{visible.length} template</span>
-            <button type="button" className="button ghost sm" disabled={!visible.length || !!bulk} onClick={downloadAll}><Download size={14} />{bulk && bulk.startsWith('Menyiapkan') ? bulk : 'Unduh semua (ZIP)'}</button>
+            <button type="button" className="button ghost sm" disabled={!visible.length || !!bulk} onClick={downloadAll}><Download size={14} />{bulk && bulk.startsWith('Menyiapkan') ? bulk : narrowed ? `Unduh hasil (ZIP · ${visible.length})` : 'Unduh semua (ZIP)'}</button>
+            {isSuper && !error && <details className="tpl-admin"><summary className="button ghost sm"><Settings2 size={14} />Alat admin</summary><div className="tpl-admin-menu">
             {isSuper && missing.length > 0 && !error && <button type="button" className="button ghost sm" disabled={!!bulk} onClick={seed}><Sparkles size={14} />{bulk && bulk.startsWith('Membuat') ? bulk : `Buat template awal (${missing.length})`}</button>}
             {isSuper && !error && <label className={`button ghost sm${bulk ? ' disabled' : ''}`} title="Pilih berkas ZIP (mis. Template_Surat_BPH.zip) atau .docx; nama berkas: NN_..._KODE.docx"><Upload size={14} />{bulk && /^(Membaca|Mengunggah)/.test(bulk) ? bulk : 'Impor ZIP/DOCX'}<input type="file" hidden multiple accept=".zip,.docx,application/zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={!!bulk} onChange={(e) => { const fl = Array.from((e.target.files || []) as ArrayLike<File>); e.target.value = ''; importFiles(fl); }} /></label>}
+            </div></details>}
             {isSuper && !error && <button type="button" className="button primary sm" onClick={() => setEdit('new')}><Plus size={14} />Tambah template</button>}
           </div>
         </div>
         {error && <p className="notice">{error}</p>}
-        <div className="searchbox"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama atau jenis template…" /></div>
-        <div className="filter-row">
-          <label>Badan/departemen<select value={groupF} onChange={(e) => setGroupF(e.target.value)}><option value="">Semua</option><option value={UMUM}>Umum (semua badan/departemen)</option>{sortedGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
-          <label>Jenis surat<select value={typeF} onChange={(e) => setTypeF(e.target.value)}><option value="">Semua jenis</option>{JENIS_SURAT.map((j) => <option key={j.code} value={j.code}>{j.code} · {j.name}</option>)}</select></label>
+        <div className="tpl-toolbar">
+          <div className="searchbox"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari template, mis. undangan, peminjaman, SK…" aria-label="Cari template" />{q && <button type="button" className="icon-btn sm" aria-label="Hapus pencarian" onClick={() => setQ('')}><X size={15} /></button>}</div>
+          <label className="tpl-type-sel"><span className="sr-only">Jenis surat</span><select value={typeF} onChange={(e) => setTypeF(e.target.value)} aria-label="Jenis surat"><option value="">Semua jenis surat</option>{JENIS_SURAT.map((j) => <option key={j.code} value={j.code}>{j.code} · {j.name}</option>)}</select></label>
+          <div className="tpl-viewtoggle" role="group" aria-label="Tampilan"><button type="button" className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} title="Daftar ringkas" onClick={() => pickView('list')}><List size={16} /></button><button type="button" className={view === 'grid' ? 'on' : ''} aria-pressed={view === 'grid'} title="Kartu" onClick={() => pickView('grid')}><LayoutGrid size={16} /></button></div>
+        </div>
+        <div className="tpl-chips" role="tablist" aria-label="Badan/departemen">
+          <button type="button" role="tab" aria-selected={!groupF} className={`tpl-chip${!groupF ? ' on' : ''}`} onClick={() => setGroupF('')}>Semua<b>{groupCounts.all}</b></button>
+          {(groupCounts.m.get(UMUM) || groupF === UMUM) ? <button type="button" role="tab" aria-selected={groupF === UMUM} className={`tpl-chip${groupF === UMUM ? ' on' : ''}`} onClick={() => setGroupF(groupF === UMUM ? '' : UMUM)}>Umum<b>{groupCounts.m.get(UMUM) || 0}</b></button> : null}
+          {sortedGroups.map((g) => <button type="button" role="tab" aria-selected={groupF === g.id} key={g.id} className={`tpl-chip${groupF === g.id ? ' on' : ''}`} style={{ ['--gc' as any]: g.color }} onClick={() => setGroupF(groupF === g.id ? '' : g.id)}><i />{g.name.length > 26 ? (g.code || g.name) : g.name}<b>{groupCounts.m.get(g.id) || 0}</b></button>)}
         </div>
 
-        {sections.map((sec) => (
-          <details key={sec.gid || UMUM} className="tpl-sec" open style={{ ['--gc' as any]: sec.color || '#64748B' }}>
+        {sections.map((sec, secIdx) => (
+          <details key={`${sec.gid || UMUM}-${narrowed}`} className="tpl-sec" open={narrowed || secIdx === 0 || undefined} style={{ ['--gc' as any]: sec.color || '#64748B' }}>
             <summary><i className="tpl-dot" /><b>{groupName(sec.gid)}</b><span className="badge">{sec.count}</span></summary>
             {sec.types.map((ty) => (
               <div key={ty.code || 'none'} className="tpl-type">
                 <h5>{ty.label}<span>{ty.items.length}</span></h5>
-                <div className="tpl-grid">
+                <div className={`tpl-grid ${view}`}>
                   {ty.items.map((t) => (
                     <article key={t.id} className={`tpl-card${t.active ? '' : ' off'}`}>
                       <div className="tpl-top">
                         <span className="tpl-ico"><FileText size={20} /></span>
                         <div className="tpl-title"><b>{t.title}</b></div>
-                        {!t.active && <span className="status pending">Nonaktif</span>}
+                        {!t.active && <span className="status bad">Nonaktif</span>}
                       </div>
                       {t.description && <p className="tpl-desc">{t.description}</p>}
-                      <small className="tpl-meta">Versi {t.version} · {fmtSize(t.file_size) || '.docx'} · diperbarui {fmtDate(t.updated_at)}</small>
+                      <small className="tpl-meta">v{t.version} · {fmtSize(t.file_size) || '.docx'} · {fmtDate(t.updated_at)}</small>
                       <div className="row-actions">
-                        <button type="button" className="button primary sm" disabled={busyId === t.id} onClick={() => download(t)}><Download size={14} />{busyId === t.id ? 'Mengunduh…' : 'Unduh .docx'}</button>
-                        {isSuper && <>
-                          <button type="button" className="button ghost sm" onClick={() => setEdit(t)}><Pencil size={13} />Ubah</button>
-                          <button type="button" className="button ghost sm" onClick={() => toggleActive(t)}>{t.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
-                          <button type="button" className="button danger sm" onClick={() => remove(t)}><Trash2 size={13} />Hapus</button>
-                        </>}
+                        <button type="button" className="button primary sm" disabled={busyId === t.id} onClick={() => download(t)}><Download size={14} />{busyId === t.id ? 'Mengunduh…' : 'Unduh'}</button>
+                        {isSuper && <span className="tpl-adm">
+                          <button type="button" className="icon-btn sm" title="Ubah / ganti file" aria-label={`Ubah ${t.title}`} onClick={() => setEdit(t)}><Pencil size={14} /></button>
+                          <button type="button" className="icon-btn sm" title={t.active ? 'Nonaktifkan' : 'Aktifkan'} aria-label={`${t.active ? 'Nonaktifkan' : 'Aktifkan'} ${t.title}`} onClick={() => toggleActive(t)}><Power size={14} /></button>
+                          <button type="button" className="icon-btn sm danger" title="Hapus" aria-label={`Hapus ${t.title}`} onClick={() => remove(t)}><Trash2 size={14} /></button>
+                        </span>}
                       </div>
                     </article>
                   ))}

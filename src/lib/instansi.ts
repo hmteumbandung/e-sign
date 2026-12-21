@@ -21,7 +21,12 @@ export function paletColor(g: { name: string; code?: string | null }): string | 
   const byCode = PALET_HMTE[(g.code || '').trim().toUpperCase()];
   if (byCode) return byCode;
   const i = INSTANSI.find((x) => norm(x.name) === norm(g.name));
-  return i ? PALET_HMTE[i.code] : undefined;
+  if (i) return PALET_HMTE[i.code];
+  // nama bebas yang memuat singkatan sebagai kata utuh, mis. "Departemen Kominfo", "Biro PSDM"
+  const words = g.name.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  const hit = Object.keys(PALET_HMTE).filter((k) => k !== 'HMTE' && words.includes(k));
+  if (hit.length === 1) return PALET_HMTE[hit[0]];
+  return undefined;
 }
 
 /** Warna teks yang terbaca di atas warna latar tertentu (putih untuk warna gelap, gelap untuk warna terang seperti kuning). */
@@ -71,3 +76,8 @@ export const JENIS_SURAT = [
 
 export const jenisOf = (code?: string | null) => JENIS_SURAT.find((j) => j.code === code);
 export const jenisLabel = (code?: string | null) => { const j = jenisOf(code); return j ? `${j.code} · ${j.name} (${j.abbr})` : ''; };
+
+/** Daftar badan/departemen dengan warna palet resmi HMTE diterapkan di seluruh tampilan (tanpa harus mengubah database). */
+export function withPalette(list: DocGroup[]): DocGroup[] {
+  return list.map((g) => { const c = paletColor(g); return c ? { ...g, color: c } : g; });
+}

@@ -5,7 +5,7 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import { paletColor } from '../../lib/instansi';
 import type { Doc, DocGroup } from '../../types';
 
-export const GROUP_COLORS = ['#0B1F3A', '#344054', '#D93636', '#E9B923', '#249B62', '#2477C9', '#64748B'];
+export const GROUP_COLORS = ['#0B1F3A', '#344054', '#D93636', '#E9B923', '#249B62', '#2477C9', '#0E7490', '#4F5FD0', '#64748B'];
 
 type NumFields = { code: string; fmt: string; reset: string };
 function NumberingFields({ v, onChange }: { v: NumFields; onChange: (n: NumFields) => void }) {

@@ -93,10 +93,12 @@ export type AppSettings = {
   footer_qr_logo: boolean;
   /** lebar logo di QR, % lebar QR (12-40) */
   footer_qr_logo_pct: number;
+  /** sisi barcode sertifikat (cm, persegi); bawaan 4. Diatur Super Admin. */
+  cert_qr_cm: number;
   /** nomor WhatsApp sekretaris/admin penerima balasan tolak/revisi; kosong = belum diatur. Diatur Super Admin. */
   wa_admin_phone: string;
 };
-export const DEFAULT_SETTINGS: AppSettings = { footer_text: '', number_format: '{no}/HMTE/{bulan_romawi}/{tahun}', number_reset: 'month', number_pad: '3', reminder_days: 3, footer_height_cm: 2, wa_country_code: '62', wa_cc_template: '', wa_sign_template: '', footer_font_pt: 0, footer_qr_logo: true, footer_qr_logo_pct: 27, wa_admin_phone: '' };
+export const DEFAULT_SETTINGS: AppSettings = { footer_text: '', number_format: '{no}/HMTE/{bulan_romawi}/{tahun}', number_reset: 'month', number_pad: '3', reminder_days: 3, footer_height_cm: 2, wa_country_code: '62', wa_cc_template: '', wa_sign_template: '', footer_font_pt: 0, footer_qr_logo: true, footer_qr_logo_pct: 27, cert_qr_cm: 4, wa_admin_phone: '' };
 
 /** Daftar tembusan (master) yang dikelola Super Admin. */
 export type CcRecipient = {

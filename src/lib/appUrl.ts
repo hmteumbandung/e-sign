@@ -33,7 +33,7 @@ export function mailLink(to: string | null | undefined, subject: string, body: s
 }
 
 export function signRequestText(opts: { name?: string | null; number: string; title: string; url: string }) {
-  return `Yth. ${opts.name || 'Bapak/Ibu'},\n\nMohon tanda tangan elektronik untuk dokumen:\n${opts.number} - ${opts.title}\n\nBuka tautan berikut (login terlebih dahulu):\n${opts.url}\n\nTerima kasih.\nSIGNATURE HUB HMTE UMBandung`;
+  return `Yth. ${opts.name || 'Bapak/Ibu'},\n\nMohon tanda tangan elektronik untuk dokumen:\n${opts.number} - ${opts.title}\n\nBuka tautan berikut (login terlebih dahulu):\n${opts.url}\n\nTerima kasih.\nE-SIGN HMTE UM BANDUNG`;
 }
 
 /** Tautan yang langsung membuka dialog tolak/revisi pada dokumen (penerima tetap harus login). */
@@ -47,7 +47,7 @@ export function rejectBlock(url: string) {
 export const tembusanLink = (docId?: string) => `${appBaseUrl()}#/tembusan${docId ? `?doc=${encodeURIComponent(docId)}` : ''}`;
 
 export const DEFAULT_CC_TEMPLATE =
-  'Yth. {nama},\n\nDokumen berikut telah ditandatangani secara elektronik dan menunggu ACC Anda sebagai tembusan:\n{nomor} - {perihal}\nBadan/Departemen: {badan}\n\nBuka tautan berikut (login terlebih dahulu) untuk melihat dan meng-ACC:\n{tautan}\n\nDokumen baru dapat diunduh setelah seluruh tembusan meng-ACC.\n\n{tolak}\n\nTerima kasih.\nSIGNATURE HUB HMTE UMBandung';
+  'Yth. {nama},\n\nDokumen berikut telah ditandatangani secara elektronik dan menunggu ACC Anda sebagai tembusan:\n{nomor} - {perihal}\nBadan/Departemen: {badan}\n\nBuka tautan berikut (login terlebih dahulu) untuk melihat dan meng-ACC:\n{tautan}\n\nDokumen baru dapat diunduh setelah seluruh tembusan meng-ACC.\n\n{tolak}\n\nTerima kasih.\nE-SIGN HMTE UM BANDUNG';
 
 /** Mengisi templat pesan WhatsApp tembusan. Placeholder: {nama} {nomor} {perihal} {badan} {tautan} {tolak} */
 export function ccMessage(template: string | undefined, v: { name?: string | null; number: string; title: string; group?: string | null; url: string }) {
@@ -65,7 +65,7 @@ export function ccMessage(template: string | undefined, v: { name?: string | nul
 export const CM = 28.3465; // poin PDF per sentimeter
 
 export const DEFAULT_SIGN_TEMPLATE =
-  'Yth. {nama},\n\nMohon tanda tangan elektronik untuk dokumen:\n{nomor} - {perihal}\nBadan/Departemen: {badan}\n{catatan}\nBuka tautan berikut (login terlebih dahulu):\n{tautan}\n\n{tolak}\n\nTerima kasih.\nSIGNATURE HUB HMTE UMBandung';
+  'Yth. {nama},\n\nMohon tanda tangan elektronik untuk dokumen:\n{nomor} - {perihal}\nBadan/Departemen: {badan}\n{catatan}\nBuka tautan berikut (login terlebih dahulu):\n{tautan}\n\n{tolak}\n\nTerima kasih.\nE-SIGN HMTE UM BANDUNG';
 
 /** Pesan WhatsApp sekretaris ke penandatangan. Placeholder: {nama} {nomor} {perihal} {badan} {catatan} {tautan} {tolak} */
 export function signMessage(template: string | undefined, v: { name?: string | null; number: string; title: string; group?: string | null; note?: string; url: string }) {
@@ -91,5 +91,5 @@ export function signMessage(template: string | undefined, v: { name?: string | n
  */
 export function rejectReportText(v: { kind: 'signer' | 'cc'; name?: string | null; number: string; title: string; reason?: string; url: string }) {
   const peran = v.kind === 'signer' ? 'penandatangan' : 'tembusan';
-  return `TOLAK: ${(v.reason || '').trim() || '<alasan / bagian yang perlu direvisi>'}\n\nYth. Sekretaris HMTE,\n${v.name || 'Saya'} (${peran}) menolak / meminta revisi dokumen:\n${v.number} - ${v.title}\n\nTautan: ${v.url}\n\nSIGNATURE HUB HMTE UMBandung`;
+  return `TOLAK: ${(v.reason || '').trim() || '<alasan / bagian yang perlu direvisi>'}\n\nYth. Sekretaris HMTE,\n${v.name || 'Saya'} (${peran}) menolak / meminta revisi dokumen:\n${v.number} - ${v.title}\n\nTautan: ${v.url}\n\nE-SIGN HMTE UM BANDUNG`;
 }

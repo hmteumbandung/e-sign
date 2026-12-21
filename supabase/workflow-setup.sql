@@ -1,4 +1,4 @@
--- SIGNATURE HUB HMTE UMBandung
+-- E-SIGN HMTE UM BANDUNG
 -- Alur persetujuan (tolak/revisi, banyak penandatangan), penomoran otomatis, verifikasi publik via fungsi,
 -- riwayat verifikasi, pengaturan bersama, surat masuk + disposisi, dan pemicu notifikasi opsional.
 -- Jalankan SETELAH schema.sql, account-setup.sql, esign-setup.sql (terbaru), dan features-setup.sql. Aman diulang.

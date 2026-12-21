@@ -1,4 +1,4 @@
--- SIGNATURE HUB HMTE UMBandung
+-- E-SIGN HMTE UM BANDUNG
 -- Fitur tambahan: kelompok surat, kode singkat QR, hapus dokumen terverifikasi, hapus data pengurus/tanda tangan,
 -- profil & hapus akun. Jalankan SETELAH schema.sql, account-setup.sql, dan esign-setup.sql (versi terbaru).
 -- Aman dijalankan berulang kali.

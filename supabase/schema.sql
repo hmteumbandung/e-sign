@@ -1,4 +1,4 @@
--- SIGNATURE HUB HMTE UMBandung - initial schema
+-- E-SIGN HMTE UM BANDUNG - initial schema
 create extension if not exists pgcrypto;
 
 create table if not exists public.profiles (

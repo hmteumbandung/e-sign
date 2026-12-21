@@ -41,6 +41,8 @@ export type StampInfo = {
   qrLogo?: boolean;
   /** lebar logo sebagai % lebar QR (12-40; bawaan 27). Di atas 33% QR otomatis memakai koreksi kesalahan H (kotak lebih rapat). */
   qrLogoPct?: number;
+  /** mode sertifikat: hanya barcode persegi (tanpa kode & teks footer), tautan ke halaman verifikasi sertifikat */
+  certificate?: boolean;
 };
 
 export async function sha256Hex(data: ArrayBuffer | Uint8Array): Promise<string> {
@@ -61,6 +63,11 @@ export function buildVerifyUrl(verificationId: string) {
   return `${base}#/v/${shortCode(verificationId)}`;
 }
 
+/** URL halaman khusus verifikasi sertifikat (…/#/sertifikat/KODE10) untuk barcode sertifikat. */
+export function buildCertUrl(verificationId: string) {
+  return buildVerifyUrl(verificationId).replace('#/v/', '#/sertifikat/');
+}
+
 export function formatSignedAt(d: Date) {
   const s = new Intl.DateTimeFormat('id-ID', {
     timeZone: 'Asia/Jakarta', day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
@@ -74,7 +81,7 @@ export function shortCode(verificationId: string) {
 }
 
 export const DEFAULT_FOOTER_TEXT =
-  'Dokumen ini telah ditandatangani secara elektronik oleh {penandatangan} ({jabatan}) pada {waktu} menggunakan SIGNATURE HUB HMTE UMBandung. ' +
+  'Dokumen ini telah ditandatangani secara elektronik oleh {penandatangan} ({jabatan}) pada {waktu} menggunakan E-SIGN HMTE UM BANDUNG. ' +
   'Keaslian dokumen dapat diperiksa dengan memindai QR Code atau memasukkan kode di bawah QR pada halaman Verifikasi Dokumen.';
 
 /** Mengisi placeholder pada templat teks footer. */
@@ -168,6 +175,7 @@ function wrapLines(font: PDFFont, size: number, text: string, maxWidth: number) 
 /** Tata letak footer: QR + kode singkat di kiri, teks keterangan rata tengah di kanan; huruf mengecil otomatis agar muat. */
 export async function layoutFooter(info: StampInfo, aspect: number = QR_BLOCK_ASPECT): Promise<FooterModel> {
   const font = await getMetricsFont();
+  if (info.certificate) return layoutCertificate(info);
   const W = BLOCK_W, H = Math.max(110, Math.round(BLOCK_W * aspect));
   const codeFont = Math.max(14, Math.min(30, Math.round(H * 0.12)));
   const codeH = codeFont + 6;
@@ -225,6 +233,28 @@ export async function layoutFooter(info: StampInfo, aspect: number = QR_BLOCK_AS
     fontSize: size,
     fontPt: Math.round(size * PT_PER_UNIT * 10) / 10,
     fontFits: !manual || size >= wanted - 0.01,
+  };
+}
+
+/** Barcode sertifikat: QR persegi memenuhi seluruh blok, logo HMTE di tengah, tanpa teks apa pun. */
+function layoutCertificate(info: StampInfo): FooterModel {
+  const W = BLOCK_W, H = BLOCK_W;
+  const pct = Math.min(40, Math.max(12, Number(info.qrLogoPct) || 27));
+  const qr = (QRCode as any).create(info.verifyUrl, { errorCorrectionLevel: pct > 33 ? 'H' : 'M' });
+  const n: number = qr.modules.size;
+  const cells = new Uint8Array(n * n);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) cells[r * n + c] = qr.modules.get(r, c) ? 1 : 0;
+  let p = Math.floor((n * pct) / 100);
+  if (p % 2 === 0) p -= 1;
+  p = Math.max(5, p);
+  const mod = W / (n + 2), lo = Math.floor((n - p) / 2);
+  for (let r = lo; r < lo + p; r++) for (let c = lo; c < lo + p; c++) cells[r * n + c] = 0;
+  const plate = { x: (lo + 1) * mod, y: (lo + 1) * mod, size: p * mod };
+  const inset = plate.size * 0.04;
+  return {
+    W, H, qr: { x: 0, y: 0, size: W, n, cells },
+    logo: { x: plate.x + inset, y: plate.y + inset, size: plate.size - inset * 2, plate },
+    code: { text: '', size: 0, cx: 0, baseline: 0 }, lines: [], fontSize: 0, fontPt: 0, fontFits: true,
   };
 }
 
@@ -425,8 +455,8 @@ export async function stampPdf(
     }
   }
 
-  pdf.setProducer('SIGNATURE HUB HMTE UMBandung');
-  pdf.setSubject(`Ditandatangani elektronik. ID Verifikasi: ${info.verificationId}`);
+  pdf.setProducer('E-SIGN HMTE UM BANDUNG');
+  pdf.setSubject(info.certificate ? `Sertifikat terverifikasi. ID Verifikasi: ${info.verificationId}` : `Ditandatangani elektronik. ID Verifikasi: ${info.verificationId}`);
   pdf.setKeywords([`verification-id:${info.verificationId}`, `original-sha256:${info.originalSha256}`]);
   pdf.setModificationDate(info.signedAt);
 

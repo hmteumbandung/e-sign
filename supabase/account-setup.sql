@@ -1,4 +1,4 @@
--- SIGNATURE HUB HMTE UMBandung
+-- E-SIGN HMTE UM BANDUNG
 -- Jalankan SETELAH schema.sql pada Supabase SQL Editor.
 
 -- Tambahan data profil untuk registrasi dan persetujuan akun.

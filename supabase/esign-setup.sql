@@ -1,4 +1,4 @@
--- SIGNATURE HUB HMTE UMBandung
+-- E-SIGN HMTE UM BANDUNG
 -- Fitur Penandatanganan Elektronik. Jalankan SETELAH schema.sql dan account-setup.sql.
 -- Aman dijalankan berulang kali.
 

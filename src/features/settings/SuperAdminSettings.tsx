@@ -17,6 +17,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
   const [fontPt, setFontPt] = useState(settings.footer_font_pt ? String(settings.footer_font_pt) : '');
   const [qrLogo, setQrLogo] = useState(settings.footer_qr_logo);
   const [logoPct, setLogoPct] = useState(settings.footer_qr_logo_pct || 27);
+  const [certCm, setCertCm] = useState(String(settings.cert_qr_cm || 4));
   const [preview, setPreview] = useState<{ url: string; pt: number; fits: boolean } | null>(null);
   const [cc, setCc] = useState(settings.wa_country_code);
   const [adminPhone, setAdminPhone] = useState(settings.wa_admin_phone);
@@ -33,7 +34,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
   const { notify } = useToast();
   const { ask, dialog: confirmDialog } = useConfirm();
 
-  useEffect(() => { setHeight(String(settings.footer_height_cm)); setFontPt(settings.footer_font_pt ? String(settings.footer_font_pt) : ''); setQrLogo(settings.footer_qr_logo); setLogoPct(settings.footer_qr_logo_pct || 27); setCc(settings.wa_country_code); setAdminPhone(settings.wa_admin_phone); setTpl(settings.wa_cc_template || DEFAULT_CC_TEMPLATE); setSignTpl(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE); }, [settings]);
+  useEffect(() => { setHeight(String(settings.footer_height_cm)); setFontPt(settings.footer_font_pt ? String(settings.footer_font_pt) : ''); setQrLogo(settings.footer_qr_logo); setLogoPct(settings.footer_qr_logo_pct || 27); setCertCm(String(settings.cert_qr_cm || 4)); setCc(settings.wa_country_code); setAdminPhone(settings.wa_admin_phone); setTpl(settings.wa_cc_template || DEFAULT_CC_TEMPLATE); setSignTpl(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE); }, [settings]);
   // Pratinjau footer langsung (memakai tata letak yang sama dengan hasil PDF)
   useEffect(() => {
     const h = Number(height.replace(',', '.'));
@@ -62,6 +63,8 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
     if (!Number.isFinite(h) || h < 1 || h > 10) { setMsg({ kind: 'error', text: 'Tinggi footer 1–10 cm.' }); return; }
     const pt = fontPt.trim() === '' ? 0 : Number(fontPt.replace(',', '.'));
     if (fontPt.trim() !== '' && !(pt >= 5 && pt <= 16)) { setMsg({ kind: 'error', text: 'Ukuran huruf footer 5–16 pt (kosongkan untuk otomatis).' }); return; }
+    const cm = Number(certCm.replace(',', '.'));
+    if (!(cm >= 2 && cm <= 10)) { setMsg({ kind: 'error', text: 'Ukuran barcode sertifikat 2–10 cm.' }); return; }
     const code = cc.replace(/[^0-9]/g, '');
     if (!code) { setMsg({ kind: 'error', text: 'Kode negara WhatsApp wajib diisi (mis. 62).' }); return; }
     if (adminPhone.trim() && !waValid(adminPhone, code)) { setMsg({ kind: 'error', text: 'Nomor WhatsApp sekretaris belum sah. Contoh: 0812xxxxxxx atau 62812xxxxxxx.' }); return; }
@@ -71,6 +74,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
       { key: 'footer_font_pt', value: pt ? String(Math.round(pt * 10) / 10) : '' },
       { key: 'footer_qr_logo', value: qrLogo ? '1' : '0' },
       { key: 'footer_qr_logo_pct', value: String(logoPct) },
+      { key: 'cert_qr_cm', value: String(Math.round(cm * 10) / 10) },
       { key: 'wa_country_code', value: code },
       { key: 'wa_cc_template', value: tpl.trim() === DEFAULT_CC_TEMPLATE ? '' : tpl.trim() },
       { key: 'wa_sign_template', value: signTpl.trim() === DEFAULT_SIGN_TEMPLATE ? '' : signTpl.trim() },
@@ -130,6 +134,9 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
             <p className="muted small">Bawaan 27%. Makin besar logo makin sulit QR dipindai: sampai 33% masih cukup aman; di atas 33% QR otomatis dibuat lebih rapat dan lebih sulit dibaca HP. Pindai hasil cetak dengan HP sebelum dipakai.</p>
             {logoPct > 33 && <p className="error small">Peringatan: logo besar membuat QR lebih sulit dipindai.</p>}
           </>}
+          <h4>Barcode sertifikat</h4>
+          <label>Ukuran barcode sertifikat (cm, persegi)<input type="number" step="0.5" min={2} max={10} value={certCm} onChange={(e) => setCertCm(e.target.value)} /></label>
+          <p className="muted small">Berlaku untuk dokumen berjenis <b>16 · Sertifikat</b>: hanya barcode dengan logo HMTE di tengah (tanpa kode dan tulisan footer). Bawaan 4 × 4 cm. Saat dipindai, barcode membuka halaman khusus verifikasi sertifikat. Ukuran logo mengikuti pengaturan di atas.</p>
           <div className="notice"><b>Pratinjau footer</b>
             {preview ? <>
               <img className="footer-preview" src={preview.url} alt="Pratinjau footer QR" style={{ marginTop: 8 }} />

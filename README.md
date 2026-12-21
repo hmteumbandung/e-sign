@@ -1,3 +1,7 @@
+# E-SIGN HMTE UM BANDUNG
+
+> Sebelumnya bernama SIGNATURE HUB HMTE. Nama folder, nama paket, dan tautan repo tidak diubah.
+
 # SIGNATURE HUB HMTE UMBandung
 
 Starter MVP React + Vite + TypeScript + Supabase untuk database pengurus/tanda tangan, arsip PDF, dan verifikasi metadata + SHA-256.
@@ -320,8 +324,12 @@ Setelah `git pull`, jalankan `npm install` lalu `npm run build` / `npm run dev`.
 
 - **v12.1 Impor template resmi (ZIP/DOCX):** di menu Template Surat, Super Admin menekan **Impor ZIP/DOCX** lalu memilih berkas `Template_Surat_<KODE>.zip` (boleh banyak sekaligus) atau `.docx` satuan. Nama berkas `NN_..._KODE.docx`: `NN` = jenis surat (01-20), `KODE` = kode badan/departemen (BPH, EKBIS, HMTE, KOMINFO, PSDM, RISTEK; harus sama dengan kolom Kode di Kelola Badan/Departemen). Template yang sudah ada (badan/departemen + jenis sama) diperbarui dan versinya naik; yang belum ada ditambahkan. Berkas dibaca langsung di peramban (tanpa pustaka), tidak ada SQL baru (butuh `update-v9.sql` dan `update-v10.sql`).
 
-- **v12.2 Palet warna resmi HMTE di seluruh antarmuka:** tema aplikasi kini memakai palet HMTE (Midnight Navy `#0B1F3A`, Charcoal Gray `#344054`, Crimson Red `#D93636`, Golden Yellow `#E9B923`, Emerald Green `#249B62`, Electric Blue `#2477C9`).
-  - **Midnight Navy:** sidebar, banner, judul, dan teks utama. **Electric Blue:** tombol/aksi utama, tautan, fokus, logo. **Charcoal Gray:** teks sekunder. **Crimson Red:** tolak, bahaya, galat. **Emerald Green:** berhasil/disetujui/terverifikasi. **Golden Yellow:** menunggu/peringatan. Warna teal acak diganti keluarga Electric Blue. Warna `theme-color` peramban mengikuti Midnight Navy.
-  - Warna per badan/departemen (HMTE navy, BPH charcoal, RISTEK crimson, PSDM gold, EKBIS emerald, KOMINFO blue) tetap seperti sebelumnya dan sesuai palet. Pilihan warna di Kelola Badan/Departemen dipersempit ke enam warna palet ditambah abu-abu netral.
-  - Variabel CSS `--hmte-navy`, `--hmte-charcoal`, `--hmte-crimson`, `--hmte-gold`, `--hmte-emerald`, `--hmte-blue` tersedia di `:root`. Tidak ada perubahan database. Warna tinta tanda tangan (hitam / biru tua) tidak diubah.
+## v12.3 — Barcode & halaman verifikasi sertifikat
 
+- Dokumen berjenis **16 · Sertifikat** distempel dengan **barcode saja** (QR persegi, logo HMTE di tengah, tanpa kode/tulisan footer), bawaan **4 × 4 cm**, satu halaman. Ukuran diatur Super Admin: Pengaturan → tab Footer → "Barcode sertifikat" (2–10 cm, kunci `cert_qr_cm` di `app_settings`).
+- Barcode mengarah ke halaman khusus `…/#/sertifikat/KODE10` (publik): "Sertifikat Terverifikasi", judul, nomor, tanggal terbit, kode, SHA-256, dan tombol **Unduh sertifikat** (selama "akses publik" dokumen aktif — bawaan aktif).
+- Memakai fungsi `verify_document` yang sudah ada; tidak ada tabel/kolom baru. SQL opsional: jalankan ulang `update-v8.sql` atau `update-v11.sql` agar kunci `cert_qr_cm` masuk daftar pengaman (bila trigger itu dipasang).
+- Dokumen non-sertifikat tidak berubah (footer lama + `#/v/KODE`).
+
+## v12.4 — Warna badan/departemen
+Warna palet HMTE (HMTE #0B1F3A, BPH #344054, RISTEK #D93636, PSDM #E9B923, EKBIS #249B62, KOMINFO #2477C9) kini diterapkan otomatis di seluruh tampilan, mengenali kode atau nama (mis. "Departemen Kominfo"), tanpa harus menekan tombol "Terapkan palet" dan tanpa mengubah database.

@@ -6,7 +6,7 @@ import { isConfigured, supabase } from '../../lib/supabase';
 import PdfViewer, { type OverlayItem } from './PdfViewer';
 import SignaturePad from './SignaturePad';
 import { processPngBytes, processUploadedPng, type SignatureAsset } from './signatureImage';
-import { DEFAULT_FOOTER_TEXT, QR_DEFAULT_H_CM, QR_DEFAULT_W_CM, buildVerifyUrl, formatSignedAt, renderQrBlock, sha256Hex, shortCode, stampPdf } from './pdfStamp';
+import { buildCertUrl, DEFAULT_FOOTER_TEXT, QR_DEFAULT_H_CM, QR_DEFAULT_W_CM, buildVerifyUrl, formatSignedAt, renderQrBlock, sha256Hex, shortCode, stampPdf } from './pdfStamp';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { docFileName } from '../../lib/fileName';
 import CcWhatsApp from '../../components/CcWhatsApp';
@@ -140,6 +140,9 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   const [hDraft, setHDraft] = useState(String(defH));
   useEffect(() => { setWDraft(String(qrWcm)); setHDraft(String(qrHcm)); }, [qrWcm, qrHcm]);
   const qrAspect = qrHcm / qrWcm;
+  const isCert = letterType === '16'; // jenis 16 = Sertifikat: hanya barcode ber-logo, tautan ke halaman verifikasi sertifikat
+  const certCm = Math.min(10, Math.max(2, Number(settings?.cert_qr_cm) || 4));
+  const verifyUrlFor = (id: string) => (isCert ? buildCertUrl(id) : buildVerifyUrl(id));
   const qrW = Math.min(1, (qrWcm * CM) / pageWpt);
   const sigPageList = useMemo(() => {
     if (sigScope === 'all') return Array.from({ length: numPages || 1 }, (_, i) => i + 1);
@@ -285,13 +288,19 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
 
   /** Mengatur ukuran footer (cm). Bila masih "menempel" di bawah halaman, posisinya dirapikan ulang. */
   function applyQrSize(wCm: number, hCm: number) {
-    const w = r2(Math.max(4, Math.min(pageWpt / CM - 0.5, wCm)));
+    const w = r2(Math.max(isCert ? 2 : 4, Math.min(pageWpt / CM - 0.5, wCm)));
     const h = r2(Math.max(1, Math.min(10, hCm)));
     setQrWcm(w);
     setQrHcm(h);
     const fw = Math.min(1, (w * CM) / pageWpt);
     setQrPos((p) => (snapped.current ? { x: (1 - fw) / 2, y: Math.max(0, 1 - fw * (h / w) * pageRatio.current - 0.015) } : { ...p, x: Math.min(p.x, 1 - fw) }));
   }
+  useEffect(() => {
+    if (!pdf || !pageWpt) return;
+    snapped.current = true;
+    if (isCert) applyQrSize(certCm, certCm); else applyQrSize(QR_DEFAULT_W_CM, defH);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCert, certCm]);
   function snapFooter() { snapped.current = true; applyQrSize(qrWcm, qrHcm); }
   function resetQrSize() { snapped.current = true; applyQrSize(QR_DEFAULT_W_CM, defH); }
   function onAspect(ratio: number, wPt: number) {
@@ -300,8 +309,8 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
     if (needSnap.current) { // dokumen baru dibuka: ukuran bawaan 17 x 2 cm, di tengah bagian bawah
       needSnap.current = false;
       snapped.current = true;
-      const wCm = Math.min(QR_DEFAULT_W_CM, wPt / CM - 1);
-      const hCm = (wCm * defH) / QR_DEFAULT_W_CM;
+      const wCm = isCert ? Math.min(certCm, wPt / CM - 0.5) : Math.min(QR_DEFAULT_W_CM, wPt / CM - 1);
+      const hCm = isCert ? wCm : (wCm * defH) / QR_DEFAULT_W_CM;
       const fw = (wCm * CM) / wPt;
       setQrWcm(r2(wCm));
       setQrHcm(r2(hCm));
@@ -378,7 +387,8 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
     const t = window.setTimeout(() => {
       renderQrBlock({
         verificationId,
-        verifyUrl: buildVerifyUrl(verificationId),
+        verifyUrl: verifyUrlFor(verificationId),
+        certificate: isCert,
         signerName: signerName || 'Nama penandatangan',
         signerPosition,
         originalSha256: pdf.sha256,
@@ -386,13 +396,13 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
         documentNumber: docNumber,
         footerText,
         footerFontPt: settings?.footer_font_pt || 0,
-        qrLogo: settings?.footer_qr_logo !== false,
+        qrLogo: isCert || settings?.footer_qr_logo !== false,
         qrLogoPct: settings?.footer_qr_logo_pct || 27,
         signers: docSteps.length > 1 ? docSteps.map((st) => ({ name: st.signer_name, position: st.signer_position || '' })) : undefined,
       }, qrAspect).then((r) => { if (!off) setQrPreview(r.dataUrl); });
     }, 150);
     return () => { off = true; window.clearTimeout(t); };
-  }, [pdf, verificationId, signerName, signerPosition, docNumber, footerText, qrAspect, stepsByDoc, sourceDoc, settings?.footer_font_pt, settings?.footer_qr_logo, settings?.footer_qr_logo_pct]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pdf, verificationId, isCert, signerName, signerPosition, docNumber, footerText, qrAspect, stepsByDoc, sourceDoc, settings?.footer_font_pt, settings?.footer_qr_logo, settings?.footer_qr_logo_pct]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sigSrc = useMemo(() => (signature ? (vectorPen && sigVec ? vectorToDataUrl(sigVec) : signature.dataUrl) : ''), [signature, vectorPen, sigVec]);
   const items: OverlayItem[] = [];
@@ -403,9 +413,9 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   }
   if (pdf && qrPreview && isFinal) {
     // "Pasang footer QR di semua halaman": satu salinan pratinjau per halaman (bergerak bersama), sesuai hasil akhir
-    const qrPages = qrAllPages && numPages > 0 ? Array.from({ length: numPages }, (_, i) => i + 1) : [stampPage];
+    const qrPages = qrAllPages && !isCert && numPages > 0 ? Array.from({ length: numPages }, (_, i) => i + 1) : [stampPage];
     for (const pg of qrPages) {
-      items.push({ id: qrAllPages ? `qr@${pg}` : 'qr', page: pg, label: 'Footer QR verifikasi', src: qrPreview, aspect: qrAspect, x: qrPos.x, y: qrPos.y, w: qrW, minW: Math.min(1, (4 * CM) / pageWpt), maxW: 1 });
+      items.push({ id: qrAllPages && !isCert ? `qr@${pg}` : 'qr', page: pg, label: isCert ? 'Barcode sertifikat' : 'Footer QR verifikasi', src: qrPreview, aspect: qrAspect, x: qrPos.x, y: qrPos.y, w: qrW, minW: Math.min(1, ((isCert ? 2 : 4) * CM) / pageWpt), maxW: 1 });
     }
   }
 
@@ -460,7 +470,8 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
       const signedAt = new Date();
       const info = {
         verificationId: id,
-        verifyUrl: buildVerifyUrl(id),
+        verifyUrl: verifyUrlFor(id),
+        certificate: isCert,
         signerName: signerName.trim(),
         signerPosition: signerPosition.trim(),
         originalSha256: sourceDoc?.original_sha256 || pdf.sha256, // langkah lanjutan: hash dokumen asli sebelum tanda tangan pertama
@@ -468,12 +479,12 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
         documentNumber: docNumber.trim(),
         footerText,
         footerFontPt: settings?.footer_font_pt || 0,
-        qrLogo: settings?.footer_qr_logo !== false,
+        qrLogo: isCert || settings?.footer_qr_logo !== false,
         qrLogoPct: settings?.footer_qr_logo_pct || 27,
         signers: docSteps.length > 1 ? docSteps.map((st) => ({ name: st.signer_name, position: st.signer_position || '' })) : undefined,
       };
       const qr = isFinal ? await renderQrBlock(info, qrAspect) : null;
-      const placement = { page: stampPage, sig: sigPos, sigPages: sigPageList, qr: qr ? { x: qrPos.x, y: qrPos.y, w: qrW } : null, qrAllPages: qrAllPages && Boolean(qr), qrAspect, extras: extras.map(({ page: pg, x, y, w }) => ({ page: pg, x, y, w })) };
+      const placement = { page: stampPage, sig: sigPos, sigPages: sigPageList, qr: qr ? { x: qrPos.x, y: qrPos.y, w: qrW } : null, qrAllPages: qrAllPages && !isCert && Boolean(qr), qrAspect, extras: extras.map(({ page: pg, x, y, w }) => ({ page: pg, x, y, w })) };
       const out = await stampPdf(pdf.bytes, vectorPen && sigVec ? { ...signature, vector: sigVec } : signature, qr, placement, info);
       setResult({ bytes: out.bytes, sha256: out.sha256, verificationId: id, verifyUrl: info.verifyUrl, signedAt, originalSha256: info.originalSha256, qrDataUrl: qr?.dataUrl ?? '', placement });
       setViewResult(true);
@@ -814,7 +825,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
                   <button type="button" className="button ghost sm" disabled={!pdf} onClick={resetQrSize}><RotateCcw size={13} />Bawaan {QR_DEFAULT_W_CM} × {defH} cm</button>
                 </div>
                 <p className="muted small">Bawaan {QR_DEFAULT_W_CM} × {defH} cm (tinggi diatur Super Admin) di tengah bawah halaman (halaman ini {r2(pageWpt / CM)} cm lebar). Footer juga dapat diseret dan ditarik sudutnya. Bila QR sulit dipindai setelah dicetak, tambah tinggi footer (±2,5–3 cm).</p>
-                <label className="check"><input type="checkbox" checked={qrAllPages} onChange={(e) => setQrAllPages(e.target.checked)} />Pasang footer QR di semua halaman</label>
+                {isCert ? <p className="notice small">Mode sertifikat: hanya barcode {certCm} × {certCm} cm dengan logo HMTE (tanpa tulisan footer), dipasang di satu halaman. Saat dipindai membuka halaman verifikasi sertifikat.</p> : <label className="check"><input type="checkbox" checked={qrAllPages} onChange={(e) => setQrAllPages(e.target.checked)} />Pasang footer QR di semua halaman</label>}
                 <label className="field">Teks footer (dapat diubah)
                   <textarea className="footer-text" rows={5} value={footerText} maxLength={600} onChange={(e) => { footerTouched.current = true; setFooterText(e.target.value); }} />
                 </label>

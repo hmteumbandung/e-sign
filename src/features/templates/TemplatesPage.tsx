@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import GroupIcon from '../../components/GroupIcon';
-import { Download, Eye, FileDown, FileText, LayoutGrid, List, Pencil, Plus, Power, Search, Settings2, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { Download, Eye, FileDown, FileText, LayoutGrid, List, Pencil, Plus, Power, Search, Settings2, Trash2, Upload, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { JENIS_SURAT, jenisLabel, sortGroups } from '../../lib/instansi';
 import type { DocGroup } from '../../types';
@@ -8,8 +8,7 @@ import { safeName } from '../../lib/fileName';
 import { makeZip } from '../../lib/zip';
 import { extractZipEntry, readZipEntries } from '../../lib/zipRead';
 import { parseTemplateName } from '../../lib/templateImport';
-import { buildTemplateDocx, DOCX_MIME } from '../../lib/docxTemplate';
-import { docxToHtml } from '../../lib/docxPreview';
+import TemplatePreview from './TemplatePreview';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
 
@@ -25,6 +24,7 @@ const fmtSize = (n?: number | null) => (!n ? '' : n < 1024 * 1024 ? `${Math.max(
 const fmtDate = (s: string) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(s));
 const dlName = (t: Tpl) => `${safeName(t.title) || 'template-surat'}.docx`;
 
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -101,7 +101,6 @@ export default function TemplatesPage({ user, role, groups }: Props) {
   }, [visible, groups, sortedGroups]);
 
   const narrowed = Boolean(q.trim() || typeF || groupF);
-  const missing = useMemo(() => JENIS_SURAT.filter((j) => !rows.some((t) => t.letter_type === j.code)), [rows]);
 
   async function download(t: Tpl) {
     if (!supabase) return;
@@ -137,32 +136,21 @@ export default function TemplatesPage({ user, role, groups }: Props) {
     notify(fail ? `${entries.length} template diunduh, ${fail} gagal.` : `${entries.length} template diunduh dalam satu ZIP.`, fail ? 'warn' : 'success');
   }
 
-  /** Membuat template dasar (kerangka isi) untuk jenis surat yang belum punya template. */
-  async function seed() {
-    if (!supabase || !user || !missing.length) return;
-    const ok = await ask({
-      title: 'Buat template awal?', confirmLabel: 'Buat template', danger: false,
-      body: <>Akan dibuat <b>{missing.length}</b> template dasar (.docx) untuk jenis surat yang belum punya template. Isinya hanya kerangka dengan isian berwarna kuning; ganti dengan format resmi (kop, tata letak) lewat tombol <b>Ubah</b>.</>,
-    });
+  // Template bawaan lama (belum pernah diganti berkasnya) dikenali dari deskripsi & versi.
+  const builtin = useMemo(() => rows.filter((t) => t.version === 1 && t.description?.startsWith('Template dasar.')), [rows]);
+
+  async function removeBuiltin() {
+    if (!supabase || !builtin.length) return;
+    const ok = await ask({ title: 'Hapus template bawaan?', confirmLabel: 'Hapus', danger: true, body: <><b>{builtin.length}</b> template bawaan akan dihapus permanen. Template yang Anda unggah tidak ikut terhapus.</> });
     if (!ok) return;
-    let done = 0;
-    for (const j of missing) {
-      setBulk(`Membuat ${done + 1}/${missing.length}…`);
-      const id = crypto.randomUUID();
-      const path = `${id}/v1.docx`;
-      const bytes = buildTemplateDocx(j.code, j.name);
-      const up = await supabase.storage.from('templates').upload(path, new Blob([bytes as BlobPart], { type: DOCX_MIME }), { contentType: DOCX_MIME, upsert: false });
-      if (up.error) { setBulk(''); notify(notReady(up.error.message) ? READY_MSG : `Gagal membuat template: ${up.error.message}`, 'error'); await load(); return; }
-      const title = `Template ${j.name}`;
-      const ins = await supabase.from('letter_templates').insert({
-        id, title, letter_type: j.code, description: 'Template dasar. Ganti dengan format resmi bila perlu.', file_path: path, file_name: `${safeName(title)}.docx`,
-        file_size: bytes.length, version: 1, active: true, created_by: user.id, updated_by: user.id,
-      });
-      if (ins.error) { await supabase.storage.from('templates').remove([path]); setBulk(''); notify(`Gagal menyimpan template: ${ins.error.message}`, 'error'); await load(); return; }
-      done++;
+    setBulk('Menghapus…');
+    const r = await supabase.from('letter_templates').delete().in('id', builtin.map((t) => t.id)).select('file_path');
+    if (r.error) notify(`Gagal menghapus: ${r.error.message}`, 'error');
+    else {
+      if (r.data?.length) await supabase.storage.from('templates').remove(r.data.map((x: any) => x.file_path));
+      notify(`${r.data?.length || 0} template bawaan dihapus.`, 'success');
     }
     setBulk('');
-    notify(`${done} template awal dibuat.`, 'success');
     await load();
   }
 
@@ -260,6 +248,8 @@ export default function TemplatesPage({ user, role, groups }: Props) {
     await load();
   }
 
+  const ordered = sections.flatMap((sec) => sec.types.flatMap((ty) => ty.items)); // urutan sama dengan daftar
+
   if (!user) return <section className="panel"><h3>Template surat</h3><p className="muted">Login terlebih dahulu.</p></section>;
   if (!canSee) return <section className="panel"><h3>Template surat</h3><p className="muted">Menu ini hanya untuk pengguna yang sudah diaktifkan.</p></section>;
 
@@ -272,7 +262,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
             <span className="badge">{visible.length} template</span>
             <button type="button" className="button ghost sm" disabled={!visible.length || !!bulk} onClick={downloadAll}><Download size={14} />{bulk && bulk.startsWith('Menyiapkan') ? bulk : narrowed ? `Unduh hasil (ZIP · ${visible.length})` : 'Unduh semua (ZIP)'}</button>
             {isSuper && !error && <details className="tpl-admin"><summary className="button ghost sm"><Settings2 size={14} />Alat admin</summary><div className="tpl-admin-menu">
-            {isSuper && missing.length > 0 && !error && <button type="button" className="button ghost sm" disabled={!!bulk} onClick={seed}><Sparkles size={14} />{bulk && bulk.startsWith('Membuat') ? bulk : `Buat template awal (${missing.length})`}</button>}
+            {isSuper && builtin.length > 0 && <button type="button" className="button ghost sm" disabled={!!bulk} onClick={removeBuiltin}><Trash2 size={14} />Hapus template bawaan ({builtin.length})</button>}
             {isSuper && !error && <label className={`button ghost sm${bulk ? ' disabled' : ''}`} title="Pilih berkas ZIP (mis. Template_Surat_BPH.zip) atau .docx; nama berkas: NN_..._KODE.docx"><Upload size={14} />{bulk && /^(Membaca|Mengunggah)/.test(bulk) ? bulk : 'Impor ZIP/DOCX'}<input type="file" hidden multiple accept=".zip,.docx,application/zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={!!bulk} onChange={(e) => { const fl = Array.from((e.target.files || []) as ArrayLike<File>); e.target.value = ''; importFiles(fl); }} /></label>}
             </div></details>}
             {isSuper && !error && <button type="button" className="button primary sm" onClick={() => setEdit('new')}><Plus size={14} />Tambah template</button>}
@@ -319,12 +309,12 @@ export default function TemplatesPage({ user, role, groups }: Props) {
           </details>
         ))}
         {!visible.length && !error && (
-          <p className="empty">{loading ? 'Memuat…' : rows.length ? 'Tidak ada template yang cocok.' : isSuper ? 'Belum ada template. Klik “Buat template awal” untuk membuat kerangka 20 jenis surat, atau “Tambah template” untuk mengunggah format Anda.' : 'Belum ada template. Super Admin dapat menambahkannya.'}</p>
+          <p className="empty">{loading ? 'Memuat…' : rows.length ? 'Tidak ada template yang cocok.' : isSuper ? 'Belum ada template. Klik “Tambah template” untuk mengunggah format Anda, atau impor ZIP lewat Alat admin.' : 'Belum ada template. Super Admin dapat menambahkannya.'}</p>
         )}
       </section>
 
       {edit && user && <TemplateForm userId={user.id} groups={sortedGroups} tpl={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={async (msg) => { setEdit(null); notify(msg, 'success'); await load(); }} />}
-      {preview && <TemplatePreview tpl={preview} onClose={() => setPreview(null)} onDownload={() => download(preview)} />}
+      {preview && <TemplatePreview tpl={preview} subtitle={`${groupName(preview.group_id)} · ${jenisLabel(preview.letter_type) || 'Umum'}`} index={ordered.findIndex((t) => t.id === preview.id)} total={ordered.length} onStep={(d) => setPreview(ordered[ordered.findIndex((t) => t.id === preview.id) + d] || preview)} onClose={() => setPreview(null)} onDownload={() => download(preview)} />}
       {dialog}
     </>
   );
@@ -398,48 +388,3 @@ function TemplateForm({ userId, groups, tpl, onClose, onSaved }: { userId: strin
 }
 
 /** Pratinjau isi template (.docx) di dalam aplikasi: perkiraan tampilan; hasil akhir dilihat di Word. */
-function TemplatePreview({ tpl, onClose, onDownload }: { tpl: Tpl; onClose: () => void; onDownload: () => void }) {
-  const [html, setHtml] = useState('');
-  const [pageW, setPageW] = useState(794);
-  const [zoom, setZoom] = useState(1);
-  const [error, setError] = useState('');
-  const box = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let off = false; let release: (() => void) | undefined;
-    (async () => {
-      if (!supabase) return;
-      const r = await supabase.storage.from('templates').download(tpl.file_path);
-      if (off) return;
-      if (r.error || !r.data) { setError(`Gagal memuat template: ${r.error?.message || 'berkas tidak ditemukan'}`); return; }
-      try {
-        const out = await docxToHtml(await r.data.arrayBuffer());
-        if (off) { out.release(); return; }
-        release = out.release; setPageW(out.pageWidth); setHtml(out.html);
-      } catch (e: any) { if (!off) setError(e?.message || 'Pratinjau tidak dapat dibuat untuk berkas ini. Silakan unduh.'); }
-    })();
-    return () => { off = true; release?.(); };
-  }, [tpl.file_path]);
-
-  useEffect(() => {
-    const fit = () => { const w = box.current?.clientWidth || 0; if (w) setZoom(Math.min(1, (w - 24) / pageW)); };
-    fit(); window.addEventListener('resize', fit);
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', k);
-    return () => { window.removeEventListener('resize', fit); window.removeEventListener('keydown', k); };
-  }, [pageW, html, onClose]);
-
-  return (
-    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="dlg tpl-preview" role="dialog" aria-modal="true" aria-labelledby="tpv-title">
-        <div className="dlg-head"><h3 id="tpv-title">{tpl.title}</h3><button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose}><X size={17} /></button></div>
-        <div className="tpv-body" ref={box}>
-          {!html && !error && <p className="muted tpv-msg">Memuat pratinjau…</p>}
-          {error && <p className="notice tpv-msg">{error}</p>}
-          {html && <div className="tpv-sheet" style={{ zoom }} dangerouslySetInnerHTML={{ __html: html }} />}
-        </div>
-        <div className="dlg-actions"><small className="muted tpv-note">Perkiraan tampilan; hasil akhir sesuai di Microsoft Word.</small><button type="button" className="button ghost" onClick={onClose}>Tutup</button><button type="button" className="button primary" onClick={onDownload}><Download size={15} />Unduh .docx</button></div>
-      </div>
-    </div>
-  );
-}

@@ -326,7 +326,7 @@ export type StampResult = { bytes: Uint8Array; sha256: string; pageCount: number
 
 export async function stampPdf(
   original: Uint8Array,
-  signature: { bytes: Uint8Array; width: number; height: number; /** bila ada, tanda tangan digambar sebagai vektor bertinta pulpen, bukan bitmap */ vector?: SigVector | null },
+  signature: { bytes: Uint8Array; width: number; height: number; /** bila ada, tanda tangan digambar sebagai vektor bertinta pulpen, bukan bitmap */ vector?: SigVector | null } | null, // null = barcode saja
   qrBlock: { model: FooterModel } | null,
   placement: Placement,
   info: StampInfo,
@@ -386,17 +386,19 @@ export async function stampPdf(
     return { origin: o, rot, w, h };
   };
 
-  const vec = signature.vector || null;
-  const sigAspect = signature.height / signature.width;
-  // Tanda tangan utama: halaman utama + halaman lain yang dipilih (posisi pecahan sama, tiap halaman memakai ukurannya sendiri)
-  const sigPages = placement.sigPages?.length ? [...new Set(placement.sigPages)] : [placement.page];
-  for (const n of sigPages) {
-    const pg = pages[n - 1];
-    if (pg) { if (vec) drawVector(pg, vec, placement.sig); else await draw(pg, signature.bytes, placement.sig, sigAspect); }
-  }
-  for (const ex of placement.extras ?? []) {
-    const pg = pages[ex.page - 1];
-    if (pg) { if (vec) drawVector(pg, vec, ex); else await draw(pg, signature.bytes, ex, sigAspect); }
+  if (signature) {
+    const vec = signature.vector || null;
+    const sigAspect = signature.height / signature.width;
+    // Tanda tangan utama: halaman utama + halaman lain yang dipilih (posisi pecahan sama, tiap halaman memakai ukurannya sendiri)
+    const sigPages = placement.sigPages?.length ? [...new Set(placement.sigPages)] : [placement.page];
+    for (const n of sigPages) {
+      const pg = pages[n - 1];
+      if (pg) { if (vec) drawVector(pg, vec, placement.sig); else await draw(pg, signature.bytes, placement.sig, sigAspect); }
+    }
+    for (const ex of placement.extras ?? []) {
+      const pg = pages[ex.page - 1];
+      if (pg) { if (vec) drawVector(pg, vec, ex); else await draw(pg, signature.bytes, ex, sigAspect); }
+    }
   }
 
   if (qrBlock && placement.qr) {

@@ -1,0 +1,94 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Download, Minus, Plus, X } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+
+type Item = { id: string; title: string; file_path: string; version: number };
+type Props = { tpl: Item; subtitle: string; index: number; total: number; onStep: (d: number) => void; onClose: () => void; onDownload: () => void };
+
+/** Pratinjau berkas .docx yang diunggah: halaman, kop, dan tata letak mengikuti isi berkas. */
+export default function TemplatePreview({ tpl, subtitle, index, total, onStep, onClose, onDownload }: Props) {
+  const stage = useRef<HTMLDivElement>(null);
+  const doc = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<'load' | 'ok' | 'error'>('load');
+  const [error, setError] = useState('');
+  const [pages, setPages] = useState(0);
+  const [fit, setFit] = useState(1);
+  const [zoom, setZoom] = useState<number | null>(null); // null = pas lebar layar
+  const scale = zoom ?? fit;
+  const step = (d: number) => setZoom(Math.min(2, Math.max(0.3, Math.round((scale + d) * 10) / 10)));
+
+  const measure = useCallback(() => {
+    const page = doc.current?.querySelector<HTMLElement>('section.tpv');
+    const w = stage.current?.clientWidth || 0;
+    if (page?.offsetWidth && w) setFit(Math.min(1, (w - 32) / page.offsetWidth));
+  }, []);
+
+  useEffect(() => {
+    let off = false;
+    const host = doc.current!;
+    host.innerHTML = '';
+    setState('load'); setError(''); setPages(0); setZoom(null);
+    stage.current?.scrollTo(0, 0);
+    (async () => {
+      try {
+        if (!supabase) throw new Error('Database belum terhubung.');
+        const r = await supabase.storage.from('templates').download(tpl.file_path);
+        if (r.error || !r.data) throw new Error(r.error?.message || 'berkas tidak ditemukan');
+        const { renderAsync } = await import('docx-preview');
+        const box = document.createElement('div'); // render terpisah agar berkas lama tidak menimpa yang baru
+        await renderAsync(r.data, box, undefined, { className: 'tpv', experimental: true, ignoreLastRenderedPageBreak: false, renderAltChunks: false, useBase64URL: true });
+        if (off) return;
+        box.querySelectorAll('a[href]').forEach((a) => { if (!/^(https?:|mailto:|#)/i.test(a.getAttribute('href') || '')) a.removeAttribute('href'); else a.setAttribute('target', '_blank'); });
+        host.append(...Array.from(box.childNodes));
+        setPages(host.querySelectorAll('section.tpv').length);
+        await new Promise((ok) => setTimeout(ok, 600)); // tunggu posisi tab dihitung (pada skala 100%)
+        if (off) return;
+        setState('ok');
+        requestAnimationFrame(measure);
+      } catch (e: any) {
+        if (!off) { setError(e?.message || 'format tidak didukung'); setState('error'); }
+      }
+    })();
+    return () => { off = true; };
+  }, [tpl.file_path, measure]);
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowLeft' && index > 0) onStep(-1);
+      else if (e.key === 'ArrowRight' && index < total - 1) onStep(1);
+    };
+    window.addEventListener('keydown', k);
+    window.addEventListener('resize', measure);
+    return () => { window.removeEventListener('keydown', k); window.removeEventListener('resize', measure); };
+  }, [index, total, onStep, onClose, measure]);
+
+  return (
+    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="tpv-dlg" role="dialog" aria-modal="true" aria-labelledby="tpv-title">
+        <header className="tpv-bar">
+          <div className="tpv-name"><h3 id="tpv-title">{tpl.title}</h3><small>{subtitle} · v{tpl.version}{pages > 0 && ` · ${pages} halaman`}</small></div>
+          <button type="button" className="button primary sm" onClick={onDownload}><Download size={14} />Unduh</button>
+          <button type="button" className="icon-btn" aria-label="Tutup pratinjau" autoFocus onClick={onClose}><X size={18} /></button>
+        </header>
+        <div className="tpv-stage" ref={stage}>
+          {state === 'load' && <p className="tpv-msg" role="status">Memuat pratinjau…</p>}
+          {state === 'error' && <p className="notice">Pratinjau gagal dimuat: {error}. Unduh berkas untuk membukanya di Word.</p>}
+          <div ref={doc} style={{ zoom: state === 'ok' ? scale : 1, visibility: state === 'ok' ? 'visible' : 'hidden' }} />
+        </div>
+        <footer className="tpv-bar tpv-foot">
+          <div className="tpv-group">
+            <button type="button" className="icon-btn" aria-label="Template sebelumnya" disabled={index <= 0} onClick={() => onStep(-1)}><ChevronLeft size={18} /></button>
+            <span>{index + 1} / {total}</span>
+            <button type="button" className="icon-btn" aria-label="Template berikutnya" disabled={index >= total - 1} onClick={() => onStep(1)}><ChevronRight size={18} /></button>
+          </div>
+          <div className="tpv-group">
+            <button type="button" className="icon-btn" aria-label="Perkecil" onClick={() => step(-0.1)}><Minus size={16} /></button>
+            <button type="button" className="button ghost sm" title="Pas lebar layar" onClick={() => setZoom(null)}>{Math.round(scale * 100)}%</button>
+            <button type="button" className="icon-btn" aria-label="Perbesar" onClick={() => step(0.1)}><Plus size={16} /></button>
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}

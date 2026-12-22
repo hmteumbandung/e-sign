@@ -5,6 +5,7 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import { useConfirm } from '../../components/useConfirm';
 import { downloadCsv, downloadXlsx, stamp, type Cell } from '../../lib/exporter';
 import type { Signer } from '../../types';
+import { ErrorNote, EmptyRow } from '../../components/StateBlocks';
 
 type Letter = {
   id: string; agenda_no: string | null; letter_number: string | null; sender: string; subject: string; letter_date: string | null;
@@ -98,7 +99,7 @@ export default function IncomingPage({ user, role, signers }: Props) {
             {staff && <button type="button" className="button primary sm" onClick={() => setAdding(true)}><Plus size={14} />Catat surat masuk</button>}
           </div>
         </div>
-        {error && <p className="notice">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
         <div className="searchbox"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari no. agenda, nomor surat, pengirim, atau perihal…" /></div>
         <div className="filter-row">
           <label>Status<select value={statusF} onChange={(e) => setStatusF(e.target.value)}><option value="">Semua</option>{Object.entries(LSTATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -126,7 +127,7 @@ export default function IncomingPage({ user, role, signers }: Props) {
                   </tr>
                 );
               })}
-              {!visible.length && <tr><td colSpan={8} className="empty">{loading ? 'Memuat…' : letters.length ? 'Tidak ada surat yang cocok.' : 'Belum ada surat masuk.'}</td></tr>}
+              {!visible.length && <EmptyRow colSpan={8} loading={loading} title={letters.length ? 'Tidak ada surat yang cocok.' : 'Belum ada surat masuk.'} />}
             </tbody>
           </table>
         </div>
@@ -188,7 +189,7 @@ function AddLetter({ userId, nextAgenda, onClose, onSaved }: { userId: string; n
           <label className="dlg-field">Lampiran PDF (opsional)<input type="file" accept="application/pdf,.pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
           <label className="dlg-field full">Catatan<textarea rows={2} value={v.notes} onChange={set('notes')} /></label>
         </div>
-        {error && <p className="error">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
         <div className="dlg-actions"><button type="button" className="button ghost" onClick={onClose} disabled={busy}>Batal</button><button className="button primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan'}</button></div>
       </form>
     </div>
@@ -286,7 +287,7 @@ function LetterDetail({ letter, disps, signers, staff, userId, onClose, onChange
             <button className="button primary sm"><Plus size={13} />Tambah disposisi</button>
           </form>
         )}
-        {msg && <p className="error">{msg}</p>}
+        {msg && <ErrorNote>{msg}</ErrorNote>}
       </div>
     </div>
   );

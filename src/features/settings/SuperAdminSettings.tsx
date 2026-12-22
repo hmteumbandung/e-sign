@@ -10,6 +10,7 @@ import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
 import { buildVerifyUrl, renderQrBlock } from '../esign/pdfStamp';
 import type { AppSettings, CcRecipient, Profile } from '../../types';
+import { ErrorNote, ResultNote } from '../../components/StateBlocks';
 
 type Props = { signers: Signer[]; settings: AppSettings; ccRecipients: CcRecipient[]; user: any; onSaved: () => void };
 const friendly = (m: string) => (/relation|schema cache|function/i.test(m) ? 'Fitur belum aktif di database. Jalankan supabase/update-v4.sql (dan update-v11.sql untuk tolak/revisi WhatsApp).' : /duplicate|unique/i.test(m) ? 'Akun tersebut sudah terhubung ke tembusan lain.' : m);
@@ -138,7 +139,7 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
           {qrLogo && <>
             <label>Ukuran logo di QR: <b>{logoPct}%</b> dari lebar QR<input type="range" min={12} max={40} step={1} value={logoPct} onChange={(e) => setLogoPct(Number(e.target.value))} /></label>
             <p className="muted small">Bawaan 27%. Makin besar logo makin sulit QR dipindai: sampai 33% masih cukup aman; di atas 33% QR otomatis dibuat lebih rapat dan lebih sulit dibaca HP. Pindai hasil cetak dengan HP sebelum dipakai.</p>
-            {logoPct > 33 && <p className="error small">Peringatan: logo besar membuat QR lebih sulit dipindai.</p>}
+            {logoPct > 33 && <ErrorNote small>Peringatan: logo besar membuat QR lebih sulit dipindai.</ErrorNote>}
           </>}
           <h4>Barcode sertifikat</h4>
           <label>Ukuran barcode sertifikat (cm, persegi)<input type="number" step="0.5" min={2} max={10} value={certCm} onChange={(e) => setCertCm(e.target.value)} /></label>
@@ -176,7 +177,7 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
           </select></label>
           {(() => { const p = secretaryOf(adminPhone, signers); return p && waValid(p.phone, cc)
             ? <p className="muted small">Dikirim ke {p.full_name}, +{waNumber(p.phone, cc)}.</p>
-            : <p className="error">{p ? `Nomor HP ${p.full_name} kosong/tidak valid. Isi di Database Pengurus.` : 'Sekretaris Umum tidak ditemukan. Pilih dari daftar.'}</p>; })()}
+            : <ErrorNote>{p ? `Nomor HP ${p.full_name} kosong/tidak valid. Isi di Database Pengurus.` : 'Sekretaris Umum tidak ditemukan. Pilih dari daftar.'}</ErrorNote>; })()}
           <p className="muted small">Setelah penandatangan/tembusan menolak atau meminta revisi, atau tembusan meng-ACC, aplikasi menampilkan tombol untuk mengabari nomor ini lewat WhatsApp. Balasan berformat <span className="mono">TOLAK: alasan</span> dicatat sekretaris lewat tombol “Catat penolakan WA” di Detail dokumen. Nomor mengikuti Database Pengurus.</p>
           <label>Templat pesan<textarea className="footer-text" rows={8} maxLength={1200} value={tpl} onChange={(e) => setTpl(e.target.value)} /></label>
           <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {badan} {tautan} {tolak}'}</span>. {'{tolak}'} diganti petunjuk tolak/revisi lewat WhatsApp (templat lama tanpa {'{tolak}'} otomatis ditambah di akhir pesan). Pesan dibuka lewat WhatsApp (tombol WhatsApp di Detail dokumen), nomor diambil dari daftar tembusan di bawah.</p>
@@ -185,12 +186,12 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
           <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {badan} {catatan} {tautan} {tolak}'}</span>. {'{tolak}'} diganti petunjuk tolak/revisi lewat WhatsApp. {'{catatan}'} diisi sekretaris per dokumen (boleh kosong). Nomor HP diambil dari Database Pengurus.</p>
           <div className="notice"><b>Contoh pesan:</b><pre style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0', font: 'inherit' }}>{signMessage(signTpl, { name: 'Nama Penandatangan', number: '001/HMTE/XI/2026', title: 'Surat Undangan Rapat', group: 'Badan Pengurus Harian', note: 'Mohon ditandatangani sebelum Jumat', url: `${location.origin}${location.pathname}#/penandatanganan` })}</pre></div>
           <label>Uji kirim ke nomor HP<input value={testPhone} inputMode="tel" placeholder="0812xxxxxxx" onChange={(e) => setTestPhone(e.target.value)} /></label>
-          {testPhone && !waValid(testPhone, cc) && <p className="error">Nomor belum sah. Contoh: 0812xxxxxxx atau {cc || '62'}812xxxxxxx.</p>}
+          {testPhone && !waValid(testPhone, cc) && <ErrorNote>Nomor belum sah. Contoh: 0812xxxxxxx atau {cc || '62'}812xxxxxxx.</ErrorNote>}
           {waValid(testPhone, cc) && <p className="muted small">Akan dikirim ke +{waNumber(testPhone, cc)}. <a className="button ghost sm" href={waLink(testPhone, sample, cc)} target="_blank" rel="noopener noreferrer"><MessageCircle size={13} />Kirim pesan uji</a></p>}
           <div className="notice"><b>Contoh pesan:</b><pre style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0', font: 'inherit' }}>{sample}</pre></div>
           </div>
           <button className="button primary" disabled={busy}><Save size={15} />{busy ? 'Menyimpan…' : 'Simpan pengaturan'}</button>
-          {msg && <p className={msg.kind === 'ok' ? 'ok' : 'error'} role="status">{msg.text}</p>}
+          {msg && <ResultNote kind={msg.kind}>{msg.text}</ResultNote>}
         </form>
       </section>
 
@@ -199,7 +200,7 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
           <div><h3>Daftar tembusan</h3><p>Penerima tembusan dokumen. Dokumen yang sudah ditandatangani baru dapat diunduh setelah semua tembusannya meng-ACC. Hubungkan ke akun agar penerima dapat meng-ACC sendiri di menu Tembusan.</p></div>
           <button type="button" className="button primary sm" onClick={() => setEdit({ name: '', position: '', phone: '', user_id: null, is_default: false, active: true })}><Plus size={14} />Tambah</button>
         </div>
-        {rMsg && <p className="error">{rMsg}</p>}
+        {rMsg && <ErrorNote>{rMsg}</ErrorNote>}
         {edit && (
           <form className="form-grid" onSubmit={saveRecipient}>
             <label>Nama<input required maxLength={80} value={edit.name || ''} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>

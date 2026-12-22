@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { paletColor } from '../../lib/instansi';
 import type { Doc, DocGroup } from '../../types';
+import { ErrorNote } from '../../components/StateBlocks';
 
 export const GROUP_COLORS = ['#0B1F3A', '#344054', '#D93636', '#E9B923', '#249B62', '#2477C9', '#0E7490', '#4F5FD0', '#64748B'];
 
@@ -117,7 +118,7 @@ export default function GroupManager({ groups, docs, userId, onChanged, onClose 
         <div className="group-add-row" style={{ gridColumn: '1 / -1' }}><NumberingFields v={num} onChange={setNum} /></div>
         <div className="group-add-row"><ColorPicker value={color} onChange={setColor} /><button className="button primary sm" disabled={busy || !name.trim()}><FolderPlus size={14} />Tambah badan/departemen</button></div>
       </form>
-      {error && <p className="error">{error}</p>}
+      {error && <ErrorNote>{error}</ErrorNote>}
       {palette.length > 0 && <div className="notice"><b>Palet warna HMTE:</b> {palette.length} badan/departemen ({palette.map((g) => g.code || g.name).join(', ')}) belum memakai warna resminya. <button type="button" className="button primary sm" disabled={busy} onClick={applyPalette}>Terapkan palet warna HMTE</button></div>}
 
       <ul className="group-list">

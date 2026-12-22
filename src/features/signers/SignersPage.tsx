@@ -7,6 +7,7 @@ import EditSignerDialog from './EditSignerDialog';
 import ImportSignersDialog from './ImportSignersDialog';
 import { downloadCsv, downloadXlsx, stamp } from '../../lib/exporter';
 import type { Doc, Profile, Signer } from '../../types';
+import { ResultNote, EmptyRow } from '../../components/StateBlocks';
 
 type Props = {
   signers: Signer[];
@@ -215,7 +216,7 @@ export default function SignersPage({ signers, docs = [], reload, user, isAdmin 
             <button type="button" className="button ghost sm" onClick={() => setSelected(new Set())}>Batal pilih</button>
           </div>
         )}
-        {rowMsg && <p className={rowMsg.kind === 'ok' ? 'ok' : 'error'} role="status">{rowMsg.text}</p>}
+        {rowMsg && <ResultNote kind={rowMsg.kind}>{rowMsg.text}</ResultNote>}
 
         <input ref={uploadRef} type="file" accept="image/png" hidden onChange={onPickSignature} />
         <div className="table-wrap">
@@ -259,7 +260,7 @@ export default function SignersPage({ signers, docs = [], reload, user, isAdmin 
                   )}
                 </tr>
               ))}
-              {!filtered.length && <tr><td colSpan={isAdmin ? 10 : 7} className="empty">{signers.length ? 'Tidak ada data yang cocok.' : 'Belum ada data pengurus.'}</td></tr>}
+              {!filtered.length && <EmptyRow colSpan={isAdmin ? 10 : 7} title={signers.length ? 'Tidak ada data yang cocok.' : 'Belum ada data pengurus.'} />}
             </tbody>
           </table>
         </div>

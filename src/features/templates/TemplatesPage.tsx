@@ -11,6 +11,7 @@ import { parseTemplateName } from '../../lib/templateImport';
 import TemplatePreview from './TemplatePreview';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
+import { ErrorNote, Loading, EmptyBox } from '../../components/StateBlocks';
 
 type Tpl = {
   id: string; title: string; group_id: string | null; letter_type: string | null; description: string | null; file_path: string; file_name: string;
@@ -268,7 +269,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
             {isSuper && !error && <button type="button" className="button primary sm" onClick={() => setEdit('new')}><Plus size={14} />Tambah template</button>}
           </div>
         </div>
-        {error && <p className="notice">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
         <div className="tpl-toolbar">
           <div className="searchbox"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari template, mis. undangan, peminjaman, SK…" aria-label="Cari template" />{q && <button type="button" className="icon-btn sm" aria-label="Hapus pencarian" onClick={() => setQ('')}><X size={15} /></button>}</div>
           <label className="tpl-type-sel"><span className="sr-only">Badan/departemen</span><select value={groupF} onChange={(e) => setGroupF(e.target.value)} aria-label="Badan/departemen"><option value="">Semua badan/departemen</option><option value={UMUM}>Umum (semua badan/departemen)</option>{sortedGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
@@ -309,7 +310,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
           </details>
         ))}
         {!visible.length && !error && (
-          <p className="empty">{loading ? 'Memuat…' : rows.length ? 'Tidak ada template yang cocok.' : isSuper ? 'Belum ada template. Klik “Tambah template” untuk mengunggah format Anda, atau impor ZIP lewat Alat admin.' : 'Belum ada template. Super Admin dapat menambahkannya.'}</p>
+          loading ? <Loading /> : <EmptyBox title={rows.length ? 'Tidak ada template yang cocok.' : isSuper ? 'Belum ada template. Klik “Tambah template” untuk mengunggah format Anda, atau impor ZIP lewat Alat admin.' : 'Belum ada template. Super Admin dapat menambahkannya.'} />
         )}
       </section>
 
@@ -380,7 +381,7 @@ function TemplateForm({ userId, groups, tpl, onClose, onSaved }: { userId: strin
           <label className="dlg-field full">{tpl ? 'Ganti file .docx (opsional)' : 'File .docx'}<input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
         </div>
         <p className="muted small">{tpl ? `Versi sekarang: ${tpl.version}. Mengunggah file baru menggantikan file lama (versi naik, nomor ${tpl.version + 1}). ` : ''}Format .docx, maksimal 5 MB. Tandai bagian yang harus diisi dengan [kurung siku] agar mudah dikenali pengguna.</p>
-        {error && <p className="error">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
         <div className="dlg-actions"><button type="button" className="button ghost" onClick={onClose} disabled={busy}>Batal</button><button className="button primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan'}</button></div>
       </form>
     </div>

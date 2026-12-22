@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { DEFAULT_FOOTER_TEXT } from '../esign/pdfStamp';
 import SuperAdminSettings from './SuperAdminSettings';
 import type { AppSettings, CcRecipient } from '../../types';
+import { ResultNote } from '../../components/StateBlocks';
 
 type Props = { signers: Signer[]; settings: AppSettings; user: any; isAdmin: boolean; isSuperAdmin?: boolean; ccRecipients?: CcRecipient[]; onSaved: () => void };
 
@@ -79,7 +80,7 @@ export default function SettingsPage({ signers, settings, user, isAdmin, isSuper
         <label>Teks bawaan footer<textarea className="footer-text" rows={5} maxLength={600} value={footer} onChange={(e) => setFooter(e.target.value)} /></label>
         <p className="muted small">Placeholder: <span className="mono">{'{penandatangan} {jabatan} {waktu} {kode} {nomor}'}</span>. Dipakai semua pengguna saat menandatangani; tetap dapat disesuaikan per dokumen.</p>
         <button className="button primary" disabled={busy}><Save size={15} />{busy ? 'Menyimpan…' : 'Simpan pengaturan'}</button>
-        {msg && <p className={msg.kind === 'ok' ? 'ok' : 'error'} role="status">{msg.text}</p>}
+        {msg && <ResultNote kind={msg.kind}>{msg.text}</ResultNote>}
       </form>
     </section>
     {isSuperAdmin && <SuperAdminSettings signers={signers} settings={settings} ccRecipients={ccRecipients} user={user} onSaved={onSaved} />}

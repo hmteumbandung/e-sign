@@ -365,3 +365,7 @@ Setelah konfirmasi di aplikasi, muncul panel "Kabari sekretaris lewat WhatsApp" 
 
 ## v12.14 — Menu sidebar dapat diatur Super Admin
 Pengaturan → tab **Menu sidebar**: centang menu yang tampil untuk **Sekretaris** dan **Penandatangan** (Admin/Super Admin selalu melihat semua; Dashboard & Akun Saya selalu tampil). Disimpan di `app_settings` kunci `sidebar_menu` (JSON daftar menu yang disembunyikan, jadi menu baru otomatis tampil). Hanya mengatur tampilan sidebar, bukan hak akses data. Tanpa SQL baru (opsional: jalankan ulang update-v8/v11.sql bila memakai trigger pengaman pengaturan).
+
+## v12.22 — Konsistensi & perawatan
+- **Status seragam:** `src/components/StateBlocks.tsx` menyediakan `ErrorNote` (pesan gagal, `role="alert"`), `ResultNote` (berhasil/gagal), `Loading` (pemintal + teks), `EmptyBox`/`EmptyRow` (tampilan kosong dengan judul dan petunjuk). Seluruh `<p className="error">`, "Memuat…" dan sel `.empty` buatan sendiri di halaman Surat Masuk, Pengurus, Dokumen, Template, Penandatanganan, Tembusan, Verifikasi, Pengaturan, Akun dan App.tsx diganti dengan komponen ini. Gaya baru ada di akhir `src/styles/lanjutan.css`.
+- **ESignPage dipecah sebagian:** tipe + fungsi bantu → `esignUtils.ts`, kartu hasil → `ResultCard.tsx`, kartu langkah → `StepCard.tsx`. `ESignPage.tsx` turun dari 967 ke ±900 baris; logika status utama (stamp, arsip, tolak) sengaja belum dipindah.

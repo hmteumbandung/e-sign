@@ -4,6 +4,7 @@ import { KeyRound, LogOut, Mail, ShieldAlert, Trash2, UserRound } from 'lucide-r
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { ROLE_LABEL, type Profile } from '../../types';
+import { ResultNote } from '../../components/StateBlocks';
 
 type Props = {
   user: any;
@@ -16,7 +17,7 @@ const statusLabel: Record<string, string> = { active: 'Aktif', pending: 'Menungg
 const fmt = (s?: string) => (s ? new Date(s).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'long' }) : '—');
 
 type Msg = { kind: 'ok' | 'error'; text: string } | null;
-function Note({ m }: { m: Msg }) { return m ? <p className={m.kind === 'ok' ? 'ok' : 'error'} role="status">{m.text}</p> : null; }
+function Note({ m }: { m: Msg }) { return m ? <ResultNote kind={m.kind}>{m.text}</ResultNote> : null; }
 
 /** Halaman "Akun Saya": ubah profil, email, password, keluar dari semua perangkat, dan hapus akun. */
 export default function AccountPage({ user, profile, onProfileChanged, onSignedOut }: Props) {

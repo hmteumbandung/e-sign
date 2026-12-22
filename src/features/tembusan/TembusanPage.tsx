@@ -10,6 +10,7 @@ import { accReportText, ccMessage, rejectReportText, tembusanLink } from '../../
 import PdfViewer from '../esign/PdfViewer';
 import { GroupChip } from '../documents/DocTable';
 import type { AppSettings, CcRecipient, Doc, DocCc, DocGroup } from '../../types';
+import { ErrorNote } from '../../components/StateBlocks';
 
 type Props = { canStaff?: boolean; docs: Doc[]; docCc: DocCc[]; ccRecipients?: CcRecipient[]; groups: DocGroup[]; settings: AppSettings; user: any; isAdmin: boolean; reload: () => void | Promise<void> };
 
@@ -132,7 +133,7 @@ export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipien
           <RejectWhatsApp adminPhone={settings?.wa_admin_phone} text={accWa} country={settings?.wa_country_code} />
         </div>
       )}
-      {err && <p className="error">{err}</p>}
+      {err && <ErrorNote>{err}</ErrorNote>}
       {!list.length && <p className="muted">{tab === 'pending' ? 'Tidak ada dokumen yang menunggu ACC.' : 'Belum ada dokumen yang selesai di-ACC.'}</p>}
       <ul className="cc-list">
         {list.map((d) => {

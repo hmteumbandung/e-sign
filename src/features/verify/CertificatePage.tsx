@@ -5,6 +5,7 @@ import { LOGO_URL } from '../../lib/brand';
 import { supabase } from '../../lib/supabase';
 import { docFileName } from '../../lib/fileName';
 import PdfViewer from '../esign/PdfViewer';
+import { ErrorNote, Loading } from '../../components/StateBlocks';
 
 type Cert = {
   found: boolean; ambiguous?: boolean; document_number: string; title: string; status: string; issued_at: string | null; signed_at: string | null;
@@ -59,7 +60,7 @@ export default function CertificatePage() {
     <section className="cert-page">
       <div className={`cert-card ${ok ? 'ok' : revoked || state === 'error' || (state === 'ok' && !cert?.found) ? 'bad' : ''}`}>
         <img className="cert-logo" src={LOGO_URL} alt="Logo HMTE" width={64} height={64} />
-        {state === 'load' && <p className="muted">Memeriksa sertifikat…</p>}
+        {state === 'load' && <Loading text="Memeriksa sertifikat…" />}
         {state === 'error' && <><ShieldAlert size={44} /><h2>Tidak dapat memeriksa</h2><p>{err}</p></>}
         {state === 'ok' && !cert?.found && <><ShieldAlert size={44} /><h2>Sertifikat tidak ditemukan</h2><p>{cert?.ambiguous ? 'Kode ini cocok dengan lebih dari satu dokumen. Hubungi pengelola HMTE.' : 'Kode pada barcode tidak terdaftar di sistem E-SIGN HMTE UM BANDUNG.'}</p></>}
         {ok && cert && <>
@@ -79,7 +80,7 @@ export default function CertificatePage() {
               <button className="button ghost" onClick={showPreview} disabled={busy || Boolean(preview)}><Eye size={16} />{busy ? 'Memuat…' : 'Pratinjau'}</button>
             </div>
           ) : <p className="muted small">Berkas sertifikat ini tidak tersedia untuk diunduh publik.</p>}
-          {err && <p className="error small">{err}</p>}
+          {err && <ErrorNote small>{err}</ErrorNote>}
           {preview && <div className="verify-preview cert-preview"><PdfViewer data={preview} page={page} onPageChange={setPage} /></div>}
         </>}
         {revoked && cert && <><ShieldAlert size={44} /><h2>Sertifikat Dicabut</h2><p>{cert.title} · {cert.document_number}</p>{cert.revoked_reason && <p>Alasan: {cert.revoked_reason}</p>}</>}

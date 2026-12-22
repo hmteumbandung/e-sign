@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Eraser, Undo2 } from 'lucide-react';
 import { canvasToAsset, trimCanvas, type SignatureAsset } from './signatureImage';
+import { ErrorNote } from '../../components/StateBlocks';
 
 type Point = { x: number; y: number; p: number };
 type Stroke = Point[];
@@ -140,7 +141,7 @@ export default function SignaturePad({ onUse }: { onUse: (asset: SignatureAsset)
         <button type="button" className="button ghost" onClick={undo} disabled={empty}><Undo2 size={15} />Urungkan</button>
         <button type="button" className="button ghost" onClick={clear} disabled={empty}><Eraser size={15} />Hapus</button>
       </div>
-      {error && <p className="error">{error}</p>}
+      {error && <ErrorNote>{error}</ErrorNote>}
       <button type="button" className="button primary" onClick={use} disabled={empty}>Gunakan tanda tangan ini</button>
     </div>
   );

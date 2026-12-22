@@ -7,6 +7,7 @@ import { docFileName } from '../../lib/fileName';
 import { useToast } from '../../components/Toast';
 import { sha256Hex } from '../esign/pdfStamp';
 import PdfViewer from '../esign/PdfViewer';
+import { ErrorNote } from '../../components/StateBlocks';
 
 type VSigner = { step: number; name: string; position: string | null; status: string; signed_at: string | null };
 type VDoc = {
@@ -132,7 +133,7 @@ export default function VerifyPage() {
             ? <button type="button" className="button ghost" onClick={() => { setScanErr(''); setScanning(true); }}><Camera size={15} />Pindai QR dengan kamera</button>
             : <small className="muted">Pindai QR: gunakan aplikasi kamera ponsel, atau buka halaman ini di Chrome/Edge untuk pemindai bawaan.</small>}
         </div>
-        {scanErr && <p className="error">{scanErr}</p>}
+        {scanErr && <ErrorNote>{scanErr}</ErrorNote>}
       </form>
 
       {scanning && (
@@ -193,7 +194,7 @@ export default function VerifyPage() {
                 </div>
               )}
               {d.status === 'verified' && !d.downloadable && <small className="muted">{d.cc_pending ? `Pratinjau dan unduhan tersedia setelah seluruh tembusan meng-ACC (${d.cc_approved ?? 0}/${d.cc_total ?? 0}).` : 'Pratinjau dan unduhan publik dinonaktifkan untuk dokumen ini.'}</small>}
-              {previewErr && <p className="error">{previewErr}</p>}
+              {previewErr && <ErrorNote>{previewErr}</ErrorNote>}
               {preview && <div className="verify-preview"><PdfViewer data={preview} page={page} onPageChange={setPage} /></div>}
               <small>Catatan: ID yang ditemukan membuktikan dokumen tercatat di sistem HMTE, bukan sertifikat elektronik tersertifikasi. Status final mengikuti status dokumen dan kecocokan hash file.</small>
             </>

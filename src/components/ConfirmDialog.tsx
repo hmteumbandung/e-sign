@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { ErrorNote } from './StateBlocks';
 
 type Props = {
   title: string;
@@ -73,7 +74,7 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Hapus',
             <input ref={!askReason && !askPassword ? first : undefined} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
           </label>
         )}
-        {error && <p className="error">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
         <div className="dlg-actions">
           <button type="button" className="button ghost" onClick={onClose} disabled={busy}>Batal</button>
           <button className={`button ${danger ? 'danger-solid' : 'primary'}`} disabled={!ok || busy}>{busy ? 'Memproses…' : confirmLabel}</button>

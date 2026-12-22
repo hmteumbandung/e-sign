@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import SentConfirm from './SentConfirm';
 import { Check, Copy, MessageCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useToast } from './Toast';
@@ -16,6 +17,7 @@ export default function CcWhatsApp({ cc, phone, text, country = '62', canMark = 
 }) {
   const { notify } = useToast();
   const [copied, setCopied] = useState(false);
+  const [asked, setAsked] = useState(false);
   const ok = waValid(phone, country);
 
   async function copy() {
@@ -31,13 +33,14 @@ export default function CcWhatsApp({ cc, phone, text, country = '62', canMark = 
   return (
     <span className="cc-wa">
       {ok ? (
-        <a className="button ghost sm" href={waLink(phone, text, country)} target="_blank" rel="noopener noreferrer" onClick={mark} title={`Kirim ke +${waNumber(phone, country)}`}>
+        <a className="button ghost sm" href={waLink(phone, text, country)} target="_blank" rel="noopener noreferrer" onClick={() => setAsked(!cc.wa_sent_at)} title={`Kirim ke +${waNumber(phone, country)}`}>
           <MessageCircle size={13} />{cc.wa_sent_at ? 'Kirim lagi' : 'WhatsApp'}
         </a>
       ) : (
         <span className="wa-warn" title="Isi nomor HP di Pengaturan → Daftar tembusan">{phone ? 'Nomor HP tidak valid' : 'Nomor HP kosong'}</span>
       )}
       <button type="button" className="button ghost sm" onClick={copy} title="Salin teks pesan">{copied ? <Check size={13} /> : <Copy size={13} />}Salin</button>
+      {canMark && !cc.wa_sent_at && <SentConfirm asked={asked} onAsk={() => setAsked(true)} onNo={() => setAsked(false)} onYes={() => { setAsked(false); void mark(); }} />}
       {cc.wa_sent_at && <small className="muted">terkirim {fmt(cc.wa_sent_at)}</small>}
     </span>
   );

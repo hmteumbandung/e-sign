@@ -4,7 +4,11 @@ import { HashRouter } from "react-router-dom";
 import App from "./App";
 import { initMotionOrigin } from "./lib/motionOrigin";
 import { ToastProvider } from "./components/Toast";
-import "./style.css";
+import "./styles/dasar.css";
+import "./styles/esign.css";
+import "./styles/alur.css";
+import "./styles/tema.css";
+import "./styles/lanjutan.css";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <HashRouter>

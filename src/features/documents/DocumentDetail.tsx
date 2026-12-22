@@ -10,6 +10,7 @@ import CcWhatsApp from '../../components/CcWhatsApp';
 import SignerWhatsApp from '../../components/SignerWhatsApp';
 import { ccMessage, mailLink, signLink, signMessage, signRequestText, tembusanLink, verifyLink } from '../../lib/appUrl';
 import type { AppSettings, CcRecipient, Doc, DocCc, DocGroup, DocSigner, Signer } from '../../types';
+import { ErrorNote } from '../../components/StateBlocks';
 
 type Props = {
   doc: Doc;
@@ -276,7 +277,7 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
                 {doc.status === 'verified' && <button type="button" className="button ghost sm" onClick={() => copy('ver', verifyLink(doc.verification_id))}><Copy size={13} />{copied === 'ver' ? 'Tersalin' : 'Salin tautan verifikasi'}</button>}
               </div>
             )}
-            {msg && <p className="error">{msg}</p>}
+            {msg && <ErrorNote>{msg}</ErrorNote>}
           </div>
 
           <div className="detail-preview">
@@ -294,7 +295,7 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
                 )}
                 <PdfViewer data={bytes} page={page} onPageChange={setPage} />
                 {!bytes && !fileErr && <p className="muted">Memuat pratinjau…</p>}
-                {fileErr && <p className="error">{fileErr}</p>}
+                {fileErr && <ErrorNote>{fileErr}</ErrorNote>}
                 <button type="button" className="button primary" onClick={download} disabled={locked} title={locked ? 'Menunggu ACC tembusan' : undefined}>{locked ? <Lock size={15} /> : <Download size={15} />}{locked ? 'Terkunci: menunggu ACC tembusan' : 'Unduh PDF'}</button>
               </>
             ) : <p className="muted">Dokumen belum memiliki file.</p>}

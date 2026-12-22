@@ -3,6 +3,7 @@ import { Download, FileUp, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { downloadXlsx, readTable } from '../../lib/exporter';
 import type { Signer } from '../../types';
+import { ErrorNote } from '../../components/StateBlocks';
 
 type Props = { existing: Signer[]; defaultPeriod?: string; onClose: () => void; onDone: (n: number) => void | Promise<void> };
 type Row = { full_name: string; student_id: string; position: string; department: string; period: string; phone: string; status: string; error?: string; skip?: string };
@@ -84,7 +85,7 @@ export default function ImportSignersDialog({ existing, defaultPeriod = '', onCl
           <button type="button" className="button ghost" onClick={() => downloadXlsx('templat-pengurus.xlsx', [{ name: 'Pengurus', rows: [['Nama', 'NIM', 'Jabatan', 'Departemen', 'Periode', 'Telepon', 'Status'], ['Contoh Nama', '2101234', 'Sekretaris Umum', 'Sekretariat', defaultPeriod || 'Kabinet Resonansi', '081234567890', 'aktif']] }])}><Download size={15} />Unduh templat</button>
           {fileName && <span className="muted small">{fileName}</span>}
         </div>
-        {error && <p className="error">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
         {rows.length > 0 && (
           <>
             <p><b>{valid.length}</b> siap diimpor · {rows.filter((r) => r.skip).length} dilewati · {rows.filter((r) => r.error).length} bermasalah</p>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { ChevronLeft, ChevronRight, Move } from 'lucide-react';
+import { Loading } from '../../components/StateBlocks';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -146,7 +147,7 @@ export default function PdfViewer({ data, page, onPageChange, onLoaded, onAspect
         </div>
       )}
       {!data && <div className="pdfv-empty">Pilih berkas PDF untuk melihat pratinjau dokumen.</div>}
-      {loading && <div className="pdfv-empty">Memuat dokumen…</div>}
+      {loading && <div className="pdfv-empty"><Loading text="Memuat dokumen…" /></div>}
       {error && <div className="pdfv-empty error">{error}</div>}
       <div className="pdfv-page" style={{ width: size.w || undefined, height: size.h || undefined, display: doc && !error ? 'block' : 'none' }}>
         <canvas ref={canvasRef} style={{ width: size.w, height: size.h }} />

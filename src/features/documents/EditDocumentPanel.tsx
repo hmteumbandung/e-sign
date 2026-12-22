@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { sha256Hex } from '../esign/pdfStamp';
 import SignerListEditor, { type SignMode } from './SignerListEditor';
 import type { DocGroup, DocSigner, Signer } from '../../types';
+import { ErrorNote } from '../../components/StateBlocks';
 
 export type EditableDoc = {
   id: string; document_number: string; title: string; signer_name: string | null; signer_user_id?: string | null;
@@ -127,7 +128,7 @@ export default function EditDocumentPanel({ doc, steps, signers, groups = [], is
           <SignerListEditor owners={activeOwners} value={ownerIds} mode={mode} disabled={lockSigners} onChange={(v, m) => { setOwnerIds(v); setMode(m); }} />
           {lockSigners && <p className="muted small">Sudah ada penandatangan yang menandatangani, sehingga daftar penandatangan dan file dikunci. Tolak dokumen terlebih dahulu bila perlu mengubahnya.</p>}
         </div>
-        {error && <p className="error" style={{ gridColumn: '1 / -1' }}>{error}</p>}
+        {error && <ErrorNote style={{ gridColumn: '1 / -1' }}>{error}</ErrorNote>}
         <div className="form-actions">
           <button className="button primary" disabled={busy}><Save size={16} />{busy ? 'Menyimpan…' : 'Simpan perubahan'}</button>
           {(rejected || doc.status === 'draft' || doc.status === 'archived') && (

@@ -1,6 +1,7 @@
 import { jenisOf } from '../../lib/instansi';
 import GroupIcon from '../../components/GroupIcon';
 import type { Doc, DocGroup } from '../../types';
+import { EmptyRow } from '../../components/StateBlocks';
 
 export const statusLabel: Record<string, string> = { draft: 'Draf', pending: 'Menunggu TTE', verified: 'Terverifikasi', rejected: 'Ditolak', revoked: 'Dicabut', archived: 'Diarsipkan' };
 
@@ -72,7 +73,7 @@ export default function DocTable({ docs, actions, meId, mineIds, groups, renderG
               </tr>
             );
           })}
-          {!docs.length && <tr><td colSpan={cols} className="empty"><b>{emptyText || 'Belum ada dokumen tersimpan.'}</b></td></tr>}
+          {!docs.length && <EmptyRow colSpan={cols} title={emptyText || 'Belum ada dokumen tersimpan.'} />}
         </tbody>
       </table>
     </div>

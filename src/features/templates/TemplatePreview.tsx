@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Download, Minus, Plus, X } from 'lucide-reac
 import PdfViewer from '../esign/PdfViewer';
 import { paginate } from './paginate';
 import { supabase } from '../../lib/supabase';
+import { ErrorNote, Loading } from '../../components/StateBlocks';
 
 type Item = { id: string; title: string; file_path: string; version: number };
 type Props = { tpl: Item; subtitle: string; index: number; total: number; onStep: (d: number) => void; onClose: () => void; onDownload: () => void; canUpload?: boolean };
@@ -97,8 +98,8 @@ export default function TemplatePreview({ tpl, subtitle, index, total, onStep, o
           <button type="button" className="icon-btn" aria-label="Tutup pratinjau" autoFocus onClick={onClose}><X size={18} /></button>
         </header>
         <div className="tpv-stage" ref={stage}>
-          {state === 'load' && <p className="tpv-msg" role="status">Memuat pratinjau…</p>}
-          {state === 'error' && <p className="notice">Pratinjau gagal dimuat: {error}. Unduh berkas untuk membukanya di Word.</p>}
+          {state === 'load' && <div className="tpv-msg"><Loading text="Memuat pratinjau…" /></div>}
+          {state === 'error' && <ErrorNote>Pratinjau gagal dimuat: {error}. Unduh berkas untuk membukanya di Word.</ErrorNote>}
           {upload && <p className="tpv-msg" role="status">{upload}</p>}
           {pdf && <div className="tpv-pdf"><PdfViewer data={pdf} page={pdfPage} onPageChange={setPdfPage} /></div>}
           <div ref={doc} style={{ zoom: state === 'ok' ? scale : 1, visibility: state === 'ok' ? 'visible' : 'hidden' }} />

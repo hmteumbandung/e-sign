@@ -18,6 +18,7 @@ import { defaultPlan, fetchDocNumber, type NumberPlan } from '../../lib/numberPl
 import NumberPlanner from './NumberPlanner';
 import { downloadCsv, downloadXlsx, downloadZip, stamp, type Cell } from '../../lib/exporter';
 import type { AppSettings, CcRecipient, Doc, DocCc, DocGroup, DocSigner, Signer } from '../../types';
+import { ResultNote } from '../../components/StateBlocks';
 
 type Props = {
   docs: Doc[];
@@ -188,10 +189,10 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     window.open(r.data.signedUrl, '_blank', 'noopener');
   }
 
-  async function revoke(d: Doc) {
+  const [revoking, setRevoking] = useState<Doc | null>(null);
+  async function revoke(d: Doc, reason: string) {
     if (!supabase) return;
-    const reason = window.prompt(`Cabut dokumen ${d.document_number}? Tindakan ini permanen.\nTulis alasan pencabutan:`);
-    if (!reason || !reason.trim()) return;
+    setRevoking(null);
     const r = await supabase.from('documents').update({ status: 'revoked', revoked_reason: reason.trim() }).eq('id', d.id).select('id');
     if (r.error) { notify(r.error.message); return; }
     if (!r.data?.length) { notify('Dokumen tidak dapat dicabut.'); return; }
@@ -387,7 +388,6 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         if (firstOk && waTab) {
           waTab.location.href = waLink(phoneOf(firstOk), signMessage(settings?.wa_sign_template, { name: firstOk.signer_name, number: num, title, group: gname, url: signLink(docId!) }), settings?.wa_country_code);
           opened = true;
-          supabase.rpc('mark_document_signer_sent', { p_step: firstOk.id });
         }
       }
       if (waTab && !opened) { try { waTab.close(); } catch { /* abaikan */ } }
@@ -442,7 +442,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
           : <button className="button ghost sm" onClick={() => openFile(d)}>Unduh</button>)}
         {EDITABLE_STATUSES.includes(d.status) && <button className="button ghost sm" onClick={() => setEditing(d)}>{d.status === 'rejected' ? 'Revisi' : 'Edit'}</button>}
         {EDITABLE_STATUSES.includes(d.status) && <button className="button danger sm" onClick={() => removeUnsigned(d)}>Hapus</button>}
-        {isAdmin && d.status === 'verified' && <button className="button danger sm" onClick={() => revoke(d)}>Cabut</button>}
+        {isAdmin && d.status === 'verified' && <button className="button danger sm" onClick={() => setRevoking(d)}>Cabut</button>}
         {isAdmin && (d.status === 'verified' || d.status === 'revoked') && <button className="button danger sm" title="Hapus permanen dokumen bertanda tangan" onClick={() => setPurging(d)}><Trash2 size={13} />Hapus permanen</button>}
       </div>
     ) : undefined}
@@ -650,7 +650,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
             </div>
             {numTouched && <div className="full"><button type="button" className="button ghost sm" onClick={() => setNumTouched(false)}>Kembali ke nomor otomatis</button></div>}
             <label className="check small" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={autoWa} onChange={(e) => setAutoWa(e.target.checked)} />Setelah upload, langsung buka WhatsApp untuk memberi tahu penandatangan</label>
-            {upMsg && <p className={upMsg.kind === 'ok' ? 'ok' : 'error'} style={{ gridColumn: '1 / -1' }}>{upMsg.text}</p>}
+            {upMsg && <ResultNote kind={upMsg.kind} style={{ gridColumn: '1 / -1' }}>{upMsg.text}</ResultNote>}
             {signNotify && (
               <div className="cc-notify" style={{ gridColumn: '1 / -1' }} role="region" aria-label="Kirim WhatsApp ke penandatangan">
                 <h4><MessageCircle size={16} />Beri tahu penandatangan lewat WhatsApp</h4>
@@ -696,6 +696,11 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
             <li>QR / kode pada salinan yang sudah dicetak atau dikirim akan menampilkan <b>“Dokumen tidak ditemukan”</b> saat diverifikasi.</li>
             <li>Bila tujuannya hanya membatalkan keabsahan, gunakan <b>Cabut</b>: dokumen tetap ada dan verifikasi menampilkan status DICABUT.</li>
           </ul>
+        </ConfirmDialog>
+      )}
+      {revoking && (
+        <ConfirmDialog title="Cabut dokumen?" confirmLabel="Cabut dokumen" askReason reasonLabel="Alasan pencabutan" onConfirm={({ reason }) => revoke(revoking, reason.trim())} onClose={() => setRevoking(null)}>
+          <p><b>{revoking.document_number}</b> akan dicabut. Tindakan ini permanen.</p>
         </ConfirmDialog>
       )}
     </>

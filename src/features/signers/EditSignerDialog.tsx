@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Save, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import type { Signer } from '../../types';
+import { ErrorNote } from '../../components/StateBlocks';
 
 type Props = { signer: Signer; onClose: () => void; onSaved: () => void | Promise<void> };
 
@@ -57,7 +58,7 @@ export default function EditSignerDialog({ signer, onClose, onSaved }: Props) {
             </select>
           </label>
         </div>
-        {error && <p className="error">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
         <div className="dlg-actions">
           <button type="button" className="button ghost" onClick={onClose} disabled={busy}>Batal</button>
           <button className="button primary" disabled={busy}><Save size={15} />{busy ? 'Menyimpan…' : 'Simpan'}</button>

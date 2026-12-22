@@ -1,59 +1,25 @@
 import { JENIS_SURAT } from '../../lib/instansi';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlignVerticalJustifyEnd, Ban, CheckCircle2, Copy, Download, FileUp, Hash, Image as ImageIcon, MessageCircle, PenLine, QrCode, RotateCcw, Save, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import { AlignVerticalJustifyEnd, Ban, FileUp, Image as ImageIcon, PenLine, QrCode, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
 import { isConfigured, supabase } from '../../lib/supabase';
 import PdfViewer, { type OverlayItem } from './PdfViewer';
 import SignaturePad from './SignaturePad';
 import { processPngBytes, processUploadedPng, type SignatureAsset } from './signatureImage';
-import { buildCertUrl, DEFAULT_FOOTER_TEXT, QR_DEFAULT_H_CM, QR_DEFAULT_W_CM, buildVerifyUrl, formatSignedAt, renderQrBlock, sha256Hex, shortCode, stampPdf } from './pdfStamp';
+import { buildCertUrl, DEFAULT_FOOTER_TEXT, QR_DEFAULT_H_CM, QR_DEFAULT_W_CM, buildVerifyUrl, renderQrBlock, sha256Hex, shortCode, stampPdf } from './pdfStamp';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { docFileName } from '../../lib/fileName';
-import CcWhatsApp from '../../components/CcWhatsApp';
-import SignerWhatsApp from '../../components/SignerWhatsApp';
 import RejectWhatsApp from '../../components/RejectWhatsApp';
 import NumberPlanner from '../documents/NumberPlanner';
 import { defaultPlan, fetchDocNumber, type NumberPlan } from '../../lib/numberPlan';
 import { traceSignature, vectorToDataUrl, type SigVector } from './signatureVector';
 import { CM, ccMessage, rejectReportText, signLink, signMessage, tembusanLink, waLink, waValid } from '../../lib/appUrl';
-import type { AppSettings, CcRecipient, DocCc, DocGroup, DocSigner } from '../../types';
+import type { DocCc, DocSigner } from '../../types';
+import { ErrorNote } from '../../components/StateBlocks';
 
-type Signer = { id: string; full_name: string; position: string; signature_path: string | null; user_id?: string | null; status?: string; phone?: string | null };
-type Props = { certMenu?: boolean; signers: Signer[]; groups?: DocGroup[]; settings?: AppSettings; ccRecipients?: CcRecipient[]; docCc?: DocCc[]; onSettingsSaved?: () => void; user: any; role: string | null; reload: () => void };
-type PendingDoc = { id: string; document_number: string; title: string; signer_name: string | null; signer_user_id?: string | null; verification_id: string; sha256: string | null; file_path: string | null; group_id?: string | null; letter_type?: string | null; sign_mode?: string; revision?: number; original_sha256?: string | null };
-type Extra = { id: string; page: number; x: number; y: number; w: number };
-type Pos = { x: number; y: number; w: number };
-type Tab = 'draw' | 'upload' | 'db';
-type Result = {
-  bytes: Uint8Array;
-  sha256: string;
-  verificationId: string;
-  verifyUrl: string;
-  signedAt: Date;
-  originalSha256: string;
-  qrDataUrl: string;
-  placement: { page: number; sig: Pos; sigPages: number[]; qr: Pos | null; qrAllPages: boolean; qrAspect: number; extras: { page: number; x: number; y: number; w: number }[] };
-};
-
-const SIG_MIN = 0.08, SIG_MAX = 0.6;
-const r2 = (n: number) => Math.round(n * 100) / 100;
-const FOOTER_KEY = 'sh-footer-text';
-const loadFooterText = () => { try { return localStorage.getItem(FOOTER_KEY) || ''; } catch { return ''; } };
-const short = (h: string) => `${h.slice(0, 12)}…${h.slice(-8)}`;
-const fmtSize = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
-/** "1,3-5" -> [1,3,4,5] (hanya halaman yang ada, tanpa duplikat, terurut). */
-function parsePages(text: string, max: number): number[] {
-  const out = new Set<number>();
-  for (const tok of text.split(/[,;\s]+/).filter(Boolean)) {
-    const m = tok.match(/^(\d+)(?:-(\d+))?$/);
-    if (!m) continue;
-    let a = Number(m[1]), b = m[2] ? Number(m[2]) : a;
-    if (a > b) [a, b] = [b, a];
-    for (let n = Math.max(1, a); n <= Math.min(max, b); n++) out.add(n);
-  }
-  return [...out].sort((x, y) => x - y);
-}
-const wibDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(d);
+import { SIG_MIN, SIG_MAX, r2, FOOTER_KEY, loadFooterText, short, fmtSize, parsePages, wibDate, type Props, type PendingDoc, type Extra, type Pos, type Tab, type Result } from './esignUtils';
+import StepCard from './StepCard';
+import ResultCard from './ResultCard';
 
 export default function ESignPage({ signers, groups = [], settings, ccRecipients = [], docCc = [], onSettingsSaved, user, role, reload, certMenu = false }: Props) {
   const isAdmin = role === 'super_admin' || role === 'admin';
@@ -608,7 +574,6 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
           if (waTab && waValid(phone, settings?.wa_country_code)) {
             waTab.location.href = waLink(phone, text, settings?.wa_country_code);
             opened = true;
-            if (canShareFooter) supabase.rpc('mark_document_signer_sent', { p_step: next.id }).then(() => reload());
           }
         }
       }
@@ -625,7 +590,6 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
           if (first && waTab) {
             waTab.location.href = waLink(phoneOf(first), ccMessage(settings?.wa_cc_template, { name: first.name, number, title: docTitle.trim(), group: gname, url: tembusanLink(savedId) }), settings?.wa_country_code);
             opened = true;
-            supabase.rpc('mark_document_cc_sent', { p_cc: first.id }).then(() => reload());
           }
         }
       }
@@ -697,7 +661,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
       </section>
 
       <div className="esign-side">
-        <Step n={1} title="Dokumen PDF" done={Boolean(pdf)}>
+        <StepCard n={1} title="Dokumen PDF" done={Boolean(pdf)}>
           <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { loadPdf(e.target.files?.[0]); e.target.value = ''; }} />
           {isConfigured && user && (
             <div className="seg wide" role="tablist" aria-label="Sumber dokumen">
@@ -714,10 +678,10 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
                 {pending.map((d) => <option key={d.id} value={d.id}>{d.document_number} — {d.title}{(stepsByDoc[d.id]?.length || 0) > 1 ? ` (${stepsByDoc[d.id].filter((x) => x.status === 'signed').length}/${stepsByDoc[d.id].length} TTD)` : ''}</option>)}
               </select>
               <button type="button" className="button ghost" onClick={refreshPending} disabled={pendingBusy}>Muat ulang daftar</button>
-              {pendingErr && <p className="error">{pendingErr}</p>}
+              {pendingErr && <ErrorNote>{pendingErr}</ErrorNote>}
             </div>
           )}
-          {pdfError && <p className="error">{pdfError}</p>}
+          {pdfError && <ErrorNote>{pdfError}</ErrorNote>}
           {pendingOk && <p className="ok">{pendingOk}</p>}
           {rejectWa && (
             <div className="notice">
@@ -755,9 +719,9 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
               {activeStep && <button type="button" className="button danger" onClick={() => setRejecting(true)}><Ban size={15} />Tolak / kembalikan dokumen</button>}
             </div>
           )}
-        </Step>
+        </StepCard>
 
-        <Step n={2} title="Tanda tangan" done={qrOnly || Boolean(signature)}>
+        <StepCard n={2} title="Tanda tangan" done={qrOnly || Boolean(signature)}>
           {certMenu && (
             <div className="seg wide" role="group" aria-label="Isi pengesahan sertifikat">
               <button type="button" aria-pressed={!certQrOnly} className={!certQrOnly ? 'on' : ''} onClick={() => { setCertQrOnly(false); setResult(null); setViewResult(false); setSaveState('idle'); }}><PenLine size={14} />Tanda tangan + barcode</button>
@@ -795,7 +759,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
               )}
             </div>
           )}
-          {uploadError && <p className="error">{uploadError}</p>}
+          {uploadError && <ErrorNote>{uploadError}</ErrorNote>}
           {signature && (
             <label className="check" title="Menjiplak kontur goresan menjadi vektor (ketebalan sama) dan memberi kesan tinta pulpen. Hasil tajam di zoom/cetak berapa pun.">
               <input type="checkbox" checked={vectorPen} onChange={(e) => setVectorPen(e.target.checked)} />Jiplak jadi vektor bertinta pulpen{vectorPen && !sigVec && !vecNote ? ' (memproses…)' : ''}
@@ -813,9 +777,9 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
             </div>
           )}
           </>)}
-        </Step>
+        </StepCard>
 
-        <Step n={3} title="Posisi & footer QR" done={Boolean(pdf && (qrOnly || signature))}>
+        <StepCard n={3} title="Posisi & footer QR" done={Boolean(pdf && (qrOnly || signature))}>
           <div className="stack">
             <label className="field">{qrOnly ? 'Halaman barcode' : `Halaman footer QR${sigScope === 'one' ? ' & tanda tangan' : ''}`}
               <select value={stampPage} disabled={!numPages} onChange={(e) => changeStampPage(Number(e.target.value))}>
@@ -866,7 +830,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
                   <button type="button" className="button ghost sm" onClick={saveFooterDefault}><Save size={13} />{footerSaved ? 'Tersimpan' : canShareFooter ? 'Simpan sebagai default tim' : 'Simpan di browser ini'}</button>
                   <button type="button" className="button ghost sm" onClick={resetFooter}><RotateCcw size={13} />Teks bawaan</button>
                 </div>
-                {footerMsg && <p className="error">{footerMsg}</p>}
+                {footerMsg && <ErrorNote>{footerMsg}</ErrorNote>}
               </>
             ) : <p className="notice">Footer QR hanya dipasang oleh penandatangan terakhir pada dokumen ini.</p>}
             {!qrOnly && <>
@@ -879,9 +843,9 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
             ))}
             </>}
           </div>
-        </Step>
+        </StepCard>
 
-        <Step n={4} title="Penandatangan & bubuhkan" done={Boolean(result)}>
+        <StepCard n={4} title="Penandatangan & bubuhkan" done={Boolean(result)}>
           <div className="stack">
             <label className="field">Penandatangan
               <select value={signerId} disabled={lockMeta} onChange={(e) => { const s = signers.find((x) => x.id === e.target.value); setSignerId(e.target.value); if (s) { setSignerName(s.full_name); setSignerPosition(s.position); } }}>
@@ -916,60 +880,12 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
               <PenLine size={16} />{busy ? 'Memproses…' : result ? 'Bubuhkan ulang' : 'Bubuhkan tanda tangan'}
             </button>
             {!canStamp && <p className="muted small">Lengkapi: {[!pdf && 'PDF', !qrOnly && !signature && 'tanda tangan', !signerName.trim() && 'nama penandatangan'].filter(Boolean).join(', ')}.</p>}
-            {error && <p className="error">{error}</p>}
+            {error && <ErrorNote>{error}</ErrorNote>}
           </div>
-        </Step>
+        </StepCard>
 
         {result && (
-          <section className="esign-card result-card">
-            <h4><ShieldCheck size={17} />Dokumen siap disimpan</h4>
-            {result.qrDataUrl ? (
-              <div className="result-qr">
-                <img src={result.qrDataUrl} alt="Footer QR verifikasi" />
-              </div>
-            ) : <p className="notice">Langkah ini hanya membubuhkan tanda tangan. Footer QR akan dipasang oleh penandatangan terakhir.</p>}
-            <dl className="kv">
-              <dt><Hash size={12} />Verification ID</dt>
-              <dd className="mono copyable">{result.verificationId}<button type="button" className="icon-btn" aria-label="Salin Verification ID" onClick={() => copy('id', result.verificationId)}><Copy size={13} /></button>{copied === 'id' && <small>Tersalin</small>}</dd>
-              <dt>SHA-256 dokumen akhir</dt>
-              <dd className="mono copyable break">{result.sha256}<button type="button" className="icon-btn" aria-label="Salin SHA-256" onClick={() => copy('hash', result.sha256)}><Copy size={13} /></button>{copied === 'hash' && <small>Tersalin</small>}</dd>
-              <dt>Waktu</dt><dd>{formatSignedAt(result.signedAt)}</dd>
-              <dt><QrCode size={12} />Kode singkat</dt><dd className="mono">{shortCode(result.verificationId)}</dd>
-              <dt><QrCode size={12} />Tautan QR</dt><dd className="break small">{result.verifyUrl}</dd>
-            </dl>
-            <div className="btn-row">
-              <button type="button" className="button primary" onClick={download} disabled={ccHeld} title={ccHeld ? 'Menunggu ACC tembusan' : undefined}><Download size={16} />Unduh PDF</button>
-              <button type="button" className="button dark" onClick={archive} disabled={!canArchive || saveState !== 'idle'}>
-                {saveState === 'saved' ? <CheckCircle2 size={16} /> : <Save size={16} />}{saveState === 'saving' ? 'Menyimpan…' : saveState === 'saved' ? 'Tersimpan' : 'Simpan ke arsip'}
-              </button>
-            </div>
-            {ccHeld && <p className="notice">Dokumen ini memiliki tembusan, jadi belum dapat diunduh. Simpan ke arsip; tembusan meng-ACC di menu Tembusan, lalu dokumen dapat diunduh dari Manajemen Dokumen.</p>}
-            {saveState !== 'saved' && !canArchive && <p className="notice">Dokumen baru dapat diverifikasi setelah dokumen diarsipkan. {archiveBlockReason}</p>}
-            {saveMsg && <p className={saveState === 'saved' ? 'ok' : 'error'}>{saveMsg}</p>}
-            {saveState === 'saved' && nextNotify && (
-              <div className="cc-notify" role="region" aria-label="Beri tahu penandatangan berikutnya">
-                <h4><MessageCircle size={16} />Beri tahu penandatangan berikutnya</h4>
-                <p className="muted small">WhatsApp dibuka otomatis bila nomornya sah; tekan Kirim di WhatsApp.</p>
-                <div className="share-row">
-                  <span>{nextNotify.step.signer_name}</span>
-                  <SignerWhatsApp step={nextNotify.step} phone={nextNotify.phone} text={nextNotify.text} country={settings?.wa_country_code} canMark={canShareFooter} onMarked={reload} />
-                </div>
-              </div>
-            )}
-            {saveState === 'saved' && ccNotify && (
-              <div className="cc-notify" role="region" aria-label="Kirim WhatsApp ke tembusan">
-                <h4><MessageCircle size={16} />Beri tahu tembusan lewat WhatsApp</h4>
-                <p className="muted small">Dokumen sudah final. Tembusan perlu meng-ACC sebelum dokumen dapat diunduh. Tab WhatsApp pertama dibuka otomatis; kirim sisanya di bawah.</p>
-                {ccNotify.items.map((c) => (
-                  <div key={c.id} className="share-row">
-                    <span>{c.name}{c.position ? <small className="muted"> — {c.position}</small> : null}</span>
-                    <CcWhatsApp cc={c} phone={ccRecipients.find((r) => r.id === c.recipient_id)?.phone || c.phone} country={settings?.wa_country_code} canMark onMarked={reload}
-                      text={ccMessage(settings?.wa_cc_template, { name: c.name, number: ccNotify.number, title: ccNotify.title, group: ccNotify.group, url: tembusanLink(ccNotify.docId) })} />
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+          <ResultCard result={result} copied={copied} onCopy={copy} onDownload={download} onArchive={archive} ccHeld={ccHeld} canArchive={canArchive} archiveBlockReason={archiveBlockReason} saveState={saveState} saveMsg={saveMsg} nextNotify={nextNotify} ccNotify={ccNotify} recipients={ccRecipients} settings={settings} canMark={canShareFooter} reload={reload} />
         )}
       </div>
       {rejecting && sourceDoc && (
@@ -979,14 +895,5 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
         </ConfirmDialog>
       )}
     </div>
-  );
-}
-
-function Step({ n, title, done, children }: { n: number; title: string; done: boolean; children: React.ReactNode }) {
-  return (
-    <section className="esign-card">
-      <h4><span className={`stepno ${done ? 'done' : ''}`}>{done ? <CheckCircle2 size={15} /> : n}</span>{title}</h4>
-      {children}
-    </section>
   );
 }

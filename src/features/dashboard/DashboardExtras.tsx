@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import GroupIcon from '../../components/GroupIcon';
 import { NavLink } from 'react-router-dom';
 import { Clock } from 'lucide-react';
 import { sortGroups } from '../../lib/instansi';
@@ -105,7 +106,7 @@ export function GroupBars({ docs, groups }: { docs: Doc[]; groups: DocGroup[] })
     <ul className="gbars">
       {rows.map((r) => (
         <li key={r.id || 'none'} style={{ ['--gc' as any]: r.color }}>
-          <span className="gbars-name"><i />{r.name}</span>
+          <span className="gbars-name"><GroupIcon group={r.id ? r : null} />{r.name}</span>
           <span className="gbars-track" title={`${r.total} surat: ${r.verified} terverifikasi, ${r.pending} menunggu TTE`}><b style={{ width: `${(r.total / max) * 100}%` }} /></span>
           <span className="gbars-num"><b>{r.total}</b><small>{r.verified} final{r.pending ? ` · ${r.pending} menunggu` : ''}</small></span>
         </li>

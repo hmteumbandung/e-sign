@@ -2896,3 +2896,13 @@ tbody tr { animation-name: fade-in; }
   .tpl-admin-menu { right: auto; left: 0; }
 }
 .tpl-toolbar .tpl-type-sel select { max-width: 300px; }
+
+/* ===== v12.11 — ikon badan/departemen ===== */
+.gicon { display: inline-grid; place-items: center; flex: none; color: var(--gc, #2563eb); line-height: 0; }
+.gicon.logo { object-fit: contain; vertical-align: middle; }
+.gchip .gicon, .gtab .gicon { width: 16px; height: 16px; }
+.gchip .gicon.logo, .gtab .gicon.logo { width: 18px; height: 18px; }
+.gtab.gcolor.on .gicon:not(.logo) { color: var(--gi, #fff); }
+.gbars-name .gicon { width: 18px; height: 18px; } .gbars-name .gicon.logo { width: 20px; height: 20px; }
+.tpl-gicon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; flex: none; background: color-mix(in srgb, var(--gc, #64748b) 16%, #fff); }
+.tpl-gicon .gicon.logo { width: 22px; height: 22px; }

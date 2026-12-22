@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import GroupIcon from '../../components/GroupIcon';
 import { Download, FileDown, FileText, LayoutGrid, List, Pencil, Plus, Power, Search, Settings2, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { JENIS_SURAT, jenisLabel, sortGroups } from '../../lib/instansi';
@@ -285,7 +286,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
 
         {sections.map((sec) => (
           <details key={`${sec.gid || UMUM}-${narrowed}`} className="tpl-sec" open={narrowed || undefined} style={{ ['--gc' as any]: sec.color || '#64748B' }}>
-            <summary><i className="tpl-dot" /><b>{groupName(sec.gid)}</b><span className="badge">{sec.count}</span></summary>
+            <summary><span className="tpl-gicon"><GroupIcon group={groups.find((g) => g.id === sec.gid) || null} size={16} /></span><b>{groupName(sec.gid)}</b><span className="badge">{sec.count}</span></summary>
             {sec.types.map((ty) => (
               <div key={ty.code || 'none'} className="tpl-type">
                 <h5>{ty.label}<span>{ty.items.length}</span></h5>

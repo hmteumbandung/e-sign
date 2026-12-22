@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import GroupIcon from '../../components/GroupIcon';
 import { X, ChevronDown, Archive, Building2, Eye, FileSpreadsheet, FileText, FolderCog, FolderInput, List, Lock, MessageCircle, Search, Trash2, UploadCloud } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
@@ -499,7 +500,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
           <div className="gbar" role="tablist" aria-label="Badan/Departemen">
             <button type="button" role="tab" aria-selected={filter === 'all'} className={`gtab ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>Semua <b>{docs.length}</b></button>
             {groups.map((g) => (
-              <button type="button" role="tab" aria-selected={filter === g.id} key={g.id} className={`gtab gcolor ${filter === g.id ? 'on' : ''}`} style={{ ['--gc' as any]: g.color, ['--gi' as any]: inkOn(g.color) }} onClick={() => setFilter(g.id)} title={g.name}><i />{groupShort(g)} <b>{counts.m.get(g.id) || 0}</b></button>
+              <button type="button" role="tab" aria-selected={filter === g.id} key={g.id} className={`gtab gcolor ${filter === g.id ? 'on' : ''}`} style={{ ['--gc' as any]: g.color, ['--gi' as any]: inkOn(g.color) }} onClick={() => setFilter(g.id)} title={g.name}><GroupIcon group={g} />{groupShort(g)} <b>{counts.m.get(g.id) || 0}</b></button>
             ))}
             <button type="button" role="tab" aria-selected={filter === 'none'} className={`gtab ${filter === 'none' ? 'on' : ''}`} onClick={() => setFilter('none')} title="Tanpa badan/departemen">Tanpa badan <b>{counts.none}</b></button>
           </div>
@@ -587,7 +588,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
             {sections.map((sec) => (
               <details className="inst-section" key={`${sec.id}-${narrowed}`} open={narrowed || undefined} style={{ ['--gc' as any]: sec.group?.color || '#64748B' }}>
                 <summary>
-                  {sec.group ? <span className="gchip" style={{ ['--gc' as any]: sec.group.color }}><i />{sec.group.name}</span> : <span className="gchip" style={{ ['--gc' as any]: '#64748B' }}><i />Tanpa badan/departemen</span>}
+                  {sec.group ? <span className="gchip" style={{ ['--gc' as any]: sec.group.color }}><GroupIcon group={sec.group} />{sec.group.name}</span> : <span className="gchip" style={{ ['--gc' as any]: '#64748B' }}><GroupIcon />Tanpa badan/departemen</span>}
                   {sec.group?.code && <small className="mono code-sm">{sec.group.code}</small>}
                   <b className="inst-count">{sec.list.length} surat</b>
                 </summary>

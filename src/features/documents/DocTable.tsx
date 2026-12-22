@@ -1,4 +1,5 @@
 import { jenisOf } from '../../lib/instansi';
+import GroupIcon from '../../components/GroupIcon';
 import type { Doc, DocGroup } from '../../types';
 
 export const statusLabel: Record<string, string> = { draft: 'Draf', pending: 'Menunggu TTE', verified: 'Terverifikasi', rejected: 'Ditolak', revoked: 'Dicabut', archived: 'Diarsipkan' };
@@ -33,7 +34,7 @@ type Props = {
 
 export function GroupChip({ group }: { group?: DocGroup | null }) {
   if (!group) return <span className="muted">—</span>;
-  return <span className="gchip" style={{ ['--gc' as any]: group.color }}><i />{group.name}</span>;
+  return <span className="gchip" style={{ ['--gc' as any]: group.color }}><GroupIcon group={group} />{group.name}</span>;
 }
 
 export default function DocTable({ docs, actions, meId, mineIds, groups, renderGroup, selection, renderSigner, statusExtra, renderJenis, emptyText }: Props) {

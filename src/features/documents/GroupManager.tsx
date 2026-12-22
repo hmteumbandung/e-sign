@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import GroupIcon from '../../components/GroupIcon';
 import { Check, FolderPlus, Pencil, Trash2, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
@@ -135,7 +136,7 @@ export default function GroupManager({ groups, docs, userId, onChanged, onClose 
               </div>
             ) : (
               <>
-                <span className="gchip" style={{ ['--gc' as any]: g.color }}><i />{g.name}</span>
+                <span className="gchip" style={{ ['--gc' as any]: g.color }}><GroupIcon group={g} />{g.name}</span>
                 <small className="muted">{count(g.id)} surat{g.code ? ` · kode ${g.code}` : ''}{g.description ? ` · ${g.description}` : ''}</small>
                 <span className="row-actions">
                   <button type="button" className="button ghost sm" onClick={() => startEdit(g)}><Pencil size={13} />Ubah</button>

@@ -353,3 +353,6 @@ Chip badan/departemen dihapus; kembali memakai dropdown Badan/departemen + dropd
 
 ## v12.10 — Tab badan/departemen ringkas
 Tab filter di Manajemen Dokumen memakai nama singkat HMTE, BPH, RISTEK, PSDM, KOMINFO, EKBIS (nama lengkap tampil saat kursor diarahkan). Hanya tampilan; nama di database tidak berubah.
+
+## v12.11 — Ikon badan/departemen
+Setiap badan/departemen punya ikon: HMTE = logo, BPH = Landmark, RISTEK = Cpu, PSDM = Users, KOMINFO = Megaphone, EKBIS = TrendingUp (lainnya = ikon gedung). Tampil di tab & label Manajemen Dokumen, tabel dokumen, Kelola badan/departemen, grafik dashboard, dan daftar Template Surat. Komponen: `src/components/GroupIcon.tsx`.

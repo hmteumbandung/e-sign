@@ -1,0 +1,116 @@
+/* ==========================================================================
+   Tampilan HP / layar kecil (dimuat terakhir, menimpa aturan sebelumnya).
+   Prinsip: tidak ada geser horizontal, target sentuh >= 44px, input 16px
+   (iOS tidak memperbesar layar saat fokus), dialog berupa bottom-sheet,
+   dan menghormati area aman (poni/bar gestur).
+   ========================================================================== */
+
+/* ---- Semua ukuran layar: pengaman dasar ---- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow-x: hidden; }
+img, canvas, video, svg { max-width: 100%; }
+.mono, .break, dd.break, td, th, .panel p, .panel li { overflow-wrap: anywhere; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.tabs, .gbar, .seg { scrollbar-width: thin; }
+body:has(.sidebar.open) { overflow: hidden; }
+.sidebar { overscroll-behavior: contain; }
+
+@media (max-width: 700px) {
+  /* ---- Area aman (poni, bar gestur) ---- */
+  .topbar { padding-top: max(10px, env(safe-area-inset-top)); padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  .main { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .sidebar { padding-top: max(18px, env(safe-area-inset-top)); padding-bottom: max(18px, env(safe-area-inset-bottom)); width: min(300px, 86vw); }
+  .snacks { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
+  .menu-pop { bottom: max(12px, env(safe-area-inset-bottom)); }
+
+  /* ---- Bilah atas ---- */
+  .mobile-menu { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; }
+  .topbar h1 { font-size: 17px; }
+  .top-actions { margin-left: auto; flex: none; }
+
+  /* ---- Formulir: 16px mencegah zoom otomatis iOS; tinggi sentuh 44px ---- */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+  select, textarea { font-size: 16px; min-height: 44px; max-width: 100%; box-sizing: border-box; }
+  textarea { min-height: 88px; }
+  input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }
+  label.check { min-height: 44px; display: flex; align-items: center; gap: 10px; }
+  .field, .form-grid label, .acc-form label, .dlg-field { min-width: 0; }
+
+  /* ---- Tombol & target sentuh ---- */
+  .button, .tab, .gtab, .chip, .seg button, .linklike { min-height: 44px; }
+  .button.sm { min-height: 40px; padding-left: 12px; padding-right: 12px; }
+  .icon-btn { min-width: 44px; min-height: 44px; }
+  .btn-row, .row-actions, .head-actions, .panel-head .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn-row .button, .head-actions .button { flex: 1 1 calc(50% - 8px); justify-content: center; }
+  .btn-row .button:only-child { flex-basis: 100%; }
+
+  /* ---- Kepala panel ditumpuk; aksi selebar layar ---- */
+  .panel-head { flex-direction: column; align-items: stretch; gap: 10px; }
+  .panel-head > .button, .panel-head > .seg, .panel-head > .head-actions { width: 100%; }
+  .panel-head .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .panel-head .seg button { justify-content: center; text-align: center; }
+
+  /* ---- Tab: satu baris yang bisa digeser ---- */
+  .tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; gap: 2px; margin-left: -4px; margin-right: -4px; }
+  .tabs .tab { flex: 0 0 auto; white-space: nowrap; }
+
+  /* ---- Dialog = bottom sheet ---- */
+  .dlg-backdrop { place-items: end center; padding: 0; }
+  .dlg { width: 100%; max-width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 20px 20px 0 0; padding: 18px 16px max(16px, env(safe-area-inset-bottom)); animation: m-sheet .22s ease-out; overscroll-behavior: contain; }
+  .dlg-actions { position: sticky; bottom: 0; background: #fff; padding: 10px 0 2px; margin-top: 4px; }
+  .dlg-fields, .dlg-fields.two { grid-template-columns: 1fr; }
+
+  /* ---- Toast ---- */
+  .snack { font-size: 14px; }
+
+  /* ---- Kartu/panel ---- */
+  .panel { padding: 14px; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .info-grid, .detail-grid, .num-grid, .size-grid, .cc-admin-row { grid-template-columns: 1fr; }
+  .kv dd { font-size: 13px; }
+
+  /* ---- Tabel biasa tanpa .resp: tetap bisa digeser, sel tidak terpotong ---- */
+  .table-wrap table:not(.resp) { min-width: 560px; }
+  .table-wrap th, .table-wrap td { padding-left: 10px; padding-right: 10px; }
+
+  /* ---- Halaman Penandatanganan ---- */
+  .esign { gap: 12px; }
+  .esign-stage { padding: 12px; }
+  .esign-card { padding: 14px; }
+  .pdfv-bar { flex-wrap: wrap; gap: 8px; }
+  .pdfv { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .esign-side .button.primary, .esign-side .button.dark { width: 100%; justify-content: center; }
+  .result-qr img { max-width: 180px; }
+  .size-grid { gap: 8px; }
+
+  /* ---- Halaman publik (verifikasi, sertifikat, login) ---- */
+  .verify-panel, .login-panel { margin: 8px auto; padding: 24px 16px 20px; }
+  .verify-form { grid-template-columns: 1fr; }
+  .verify-form .button { width: 100%; justify-content: center; }
+  .cert-card { padding: 22px 16px; border-radius: 16px; }
+  .cert-card .btn-row .button { flex-basis: 100%; }
+
+  /* ---- Dashboard ---- */
+  .hero { padding: 20px 16px; }
+  .hero h2 { font-size: 21px; }
+  .hero .button { width: 100%; justify-content: center; }
+
+  /* ---- Footer halaman ---- */
+  footer { padding: 16px 8px max(16px, env(safe-area-inset-bottom)); font-size: 12px; }
+}
+
+@media (max-width: 380px) {
+  .stats { grid-template-columns: 1fr; }
+  .btn-row .button, .head-actions .button { flex-basis: 100%; }
+  .topbar h1 { font-size: 16px; }
+  .brand b { font-size: 12px; }
+}
+
+/* Layar sentuh landscape pendek: dialog tidak melebihi layar */
+@media (max-width: 900px) and (max-height: 480px) {
+  .dlg { max-height: 100vh; max-height: 100dvh; border-radius: 0; }
+  .sidebar { padding-top: 10px; }
+}
+
+@keyframes m-sheet { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dlg { animation: none; } }

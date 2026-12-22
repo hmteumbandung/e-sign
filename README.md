@@ -374,3 +374,13 @@ Pengaturan → tab **Menu sidebar**: centang menu yang tampil untuk **Sekretaris
 - Nama aplikasi: **SISTEM ADMINISTRASI DIGITAL HMTE UM BANDUNG** (judul tab, sidebar, login, footer, metadata PDF, teks footer bawaan, halaman sertifikat, pesan WhatsApp).
 - **Lebar, tinggi, ukuran huruf, logo dan teks footer** kini hanya diatur Super Admin: Pengaturan → Pengaturan Super Admin → Footer QR (kunci baru `footer_width_cm`, bawaan 17 cm; `footer_text` pindah ke sini). Di halaman Penandatanganan kolom ukuran dan teks footer dihapus; footer memakai pengaturan itu, posisi tetap bisa digeser pada pratinjau.
 - `update-v8.sql`/`update-v11.sql`: kunci `footer_width_cm` dan `footer_text` ditambahkan ke daftar pengaturan khusus Super Admin (opsional; jalankan ulang update-v11.sql bila ingin dikunci di database).
+
+## v12.24 — Perbaikan tampilan HP
+Berkas baru `src/styles/mobile.css` (dimuat terakhir; hanya CSS, logika tidak berubah) + `viewport-fit=cover`:
+- Input/select/textarea 16px dan tinggi 44px (iOS tidak lagi memperbesar layar saat mengetik); tombol, tab, ikon, kotak centang berukuran sentuh ≥ 44px.
+- Dialog tampil sebagai *bottom sheet* (tombol aksi menempel di bawah, tinggi maks. 92% layar); toast, menu pop-up, sidebar, bilah atas menghormati area aman (poni/bar gestur); body terkunci saat sidebar terbuka.
+- Kepala panel ditumpuk dengan tombol selebar layar; tab/filter satu baris yang bisa digeser; tabel biasa dapat digeser tanpa memotong sel; teks panjang (hash, URL) dipatahkan.
+- Halaman Penandatanganan, Verifikasi, Sertifikat, Login, dan Dashboard dirapikan; layar ≤380px: kartu statistik satu kolom.
+
+## v12.25 — Metode tanda tangan dapat diaktif/nonaktifkan
+Pengaturan → Pengaturan Super Admin → tab **Metode tanda tangan**: centang Gambar / Unggah PNG / Database (minimal satu). Yang dinonaktifkan tidak tampil di langkah "Tanda tangan" halaman Penandatanganan; bila hanya satu aktif, pilihan tab disembunyikan. Disimpan di kunci `sig_methods` (kosong = semua aktif; tidak mengubah data lama). `update-v11.sql` memasukkan kunci ini ke daftar khusus Super Admin (opsional).

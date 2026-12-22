@@ -9,6 +9,7 @@ import "./styles/esign.css";
 import "./styles/alur.css";
 import "./styles/tema.css";
 import "./styles/lanjutan.css";
+import "./styles/mobile.css";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <HashRouter>

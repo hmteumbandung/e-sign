@@ -12,6 +12,7 @@ import { buildVerifyUrl, renderQrBlock } from '../esign/pdfStamp';
 import type { AppSettings, CcRecipient, Profile } from '../../types';
 import { ErrorNote, ResultNote } from '../../components/StateBlocks';
 import { DEFAULT_FOOTER_TEXT } from '../esign/pdfStamp';
+import { SIG_METHODS, activeSigMethods, type Tab } from '../esign/esignUtils';
 
 type Props = { signers: Signer[]; settings: AppSettings; ccRecipients: CcRecipient[]; user: any; onSaved: () => void };
 const friendly = (m: string) => (/relation|schema cache|function/i.test(m) ? 'Fitur belum aktif di database. Jalankan supabase/update-v4.sql (dan update-v11.sql untuk tolak/revisi WhatsApp).' : /duplicate|unique/i.test(m) ? 'Akun tersebut sudah terhubung ke tembusan lain.' : m);
@@ -38,12 +39,13 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
   const [rMsg, setRMsg] = useState('');
   const [signTpl, setSignTpl] = useState(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE);
   const [testPhone, setTestPhone] = useState('');
-  const [tab, setTab] = useState<'footer' | 'wa' | 'cc' | 'menu'>('footer');
+  const [tab, setTab] = useState<'footer' | 'wa' | 'cc' | 'menu' | 'sig'>('footer');
+  const [sigOn, setSigOn] = useState<Tab[]>(() => activeSigMethods(settings.sig_methods));
   const [hidden, setHidden] = useState<HiddenMenu>(() => parseHidden(settings.sidebar_menu));
   const { notify } = useToast();
   const { ask, dialog: confirmDialog } = useConfirm();
 
-  useEffect(() => { setWidth(String(settings.footer_width_cm || 17)); setFooterTxt(settings.footer_text || DEFAULT_FOOTER_TEXT); setHeight(String(settings.footer_height_cm)); setFontPt(settings.footer_font_pt ? String(settings.footer_font_pt) : ''); setQrLogo(settings.footer_qr_logo); setLogoPct(settings.footer_qr_logo_pct || 27); setCertCm(String(settings.cert_qr_cm || 4)); setCc(settings.wa_country_code); setAdminPhone(settings.wa_admin_phone.startsWith('owner:') ? settings.wa_admin_phone : ''); setTpl(settings.wa_cc_template || DEFAULT_CC_TEMPLATE); setSignTpl(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE); }, [settings]);
+  useEffect(() => { setSigOn(activeSigMethods(settings.sig_methods)); setWidth(String(settings.footer_width_cm || 17)); setFooterTxt(settings.footer_text || DEFAULT_FOOTER_TEXT); setHeight(String(settings.footer_height_cm)); setFontPt(settings.footer_font_pt ? String(settings.footer_font_pt) : ''); setQrLogo(settings.footer_qr_logo); setLogoPct(settings.footer_qr_logo_pct || 27); setCertCm(String(settings.cert_qr_cm || 4)); setCc(settings.wa_country_code); setAdminPhone(settings.wa_admin_phone.startsWith('owner:') ? settings.wa_admin_phone : ''); setTpl(settings.wa_cc_template || DEFAULT_CC_TEMPLATE); setSignTpl(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE); }, [settings]);
   // Pratinjau footer langsung (memakai tata letak yang sama dengan hasil PDF)
   useEffect(() => {
     const h = Number(height.replace(',', '.'));
@@ -76,6 +78,7 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
     if (fontPt.trim() !== '' && !(pt >= 5 && pt <= 16)) { setMsg({ kind: 'error', text: 'Ukuran huruf footer 5–16 pt (kosongkan untuk otomatis).' }); return; }
     const cm = Number(certCm.replace(',', '.'));
     if (!(cm >= 2 && cm <= 10)) { setMsg({ kind: 'error', text: 'Ukuran barcode sertifikat 2–10 cm.' }); return; }
+    if (!sigOn.length) { setMsg({ kind: 'error', text: 'Aktifkan minimal satu metode tanda tangan.' }); return; }
     const code = cc.replace(/[^0-9]/g, '');
     if (!code) { setMsg({ kind: 'error', text: 'Kode negara WhatsApp wajib diisi (mis. 62).' }); return; }
     setBusy(true);
@@ -91,6 +94,7 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
       { key: 'wa_cc_template', value: tpl.trim() === DEFAULT_CC_TEMPLATE ? '' : tpl.trim() },
       { key: 'wa_sign_template', value: signTpl.trim() === DEFAULT_SIGN_TEMPLATE ? '' : signTpl.trim() },
       { key: 'wa_admin_phone', value: adminPhone.trim() },
+      { key: 'sig_methods', value: sigOn.length === SIG_METHODS.length ? '' : sigOn.join(',') },
       { key: 'sidebar_menu', value: JSON.stringify({ secretary: hidden.secretary || [], signer: hidden.signer || [] }) },
     ].map((r) => ({ ...r, updated_by: user.id, updated_at: new Date().toISOString() }));
     const r = await sb.from('app_settings').upsert(rows);
@@ -131,6 +135,7 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
         <div className="tabs" role="tablist" aria-label="Bagian pengaturan">
           <button type="button" role="tab" aria-selected={tab === 'footer'} className={`tab ${tab === 'footer' ? 'on' : ''}`} onClick={() => setTab('footer')}>Footer QR</button>
           <button type="button" role="tab" aria-selected={tab === 'wa'} className={`tab ${tab === 'wa' ? 'on' : ''}`} onClick={() => setTab('wa')}>WhatsApp</button>
+          <button type="button" role="tab" aria-selected={tab === 'sig'} className={`tab ${tab === 'sig' ? 'on' : ''}`} onClick={() => setTab('sig')}>Metode tanda tangan</button>
           <button type="button" role="tab" aria-selected={tab === 'menu'} className={`tab ${tab === 'menu' ? 'on' : ''}`} onClick={() => setTab('menu')}>Menu sidebar</button>
           <button type="button" role="tab" aria-selected={tab === 'cc'} className={`tab ${tab === 'cc' ? 'on' : ''}`} onClick={() => setTab('cc')}>Daftar tembusan <b>{ccRecipients.length}</b></button>
         </div>
@@ -160,6 +165,14 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
               <p className="muted small" style={{ margin: '6px 0 0' }}>Ukuran huruf efektif: <b>{preview.pt} pt</b>.{!preview.fits && <> <span className="error">Ukuran yang diminta tidak muat pada tinggi footer, otomatis diperkecil.</span></>}</p>
             </> : <p className="muted small" style={{ margin: '6px 0 0' }}>Isi lebar (8–21 cm), tinggi footer (1–10 cm) dan ukuran huruf (5–16 pt) yang sah untuk melihat pratinjau.</p>}
           </div>
+          </div>
+          <div hidden={tab !== 'sig'}>
+            <h4>Metode tanda tangan di halaman Penandatanganan</h4>
+            <p className="muted small">Aktif = tab metode itu tampil; nonaktif = disembunyikan. Minimal satu harus aktif. Bila hanya satu aktif, pilihan tab tidak ditampilkan dan langsung memakai metode itu. Metode "Database" hanya tampil bila Supabase terhubung.</p>
+            {SIG_METHODS.map((m) => (
+              <label key={m.key} className="check"><input type="checkbox" checked={sigOn.includes(m.key)} onChange={(e) => setSigOn((l) => e.target.checked ? [...l, m.key] : l.filter((k) => k !== m.key))} />{m.label}{m.key === 'draw' ? ' — menggambar langsung di layar' : m.key === 'upload' ? ' — mengunggah gambar tanda tangan (PNG)' : ' — memakai tanda tangan tersimpan di Database Tanda Tangan'}</label>
+            ))}
+            {!sigOn.length && <ErrorNote small>Aktifkan minimal satu metode.</ErrorNote>}
           </div>
           <div hidden={tab !== 'menu'}>
             <h4>Menu sidebar per peran</h4>

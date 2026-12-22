@@ -34,3 +34,16 @@ export function parsePages(text: string, max: number): number[] {
   return [...out].sort((x, y) => x - y);
 }
 export const wibDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(d);
+
+export const SIG_METHODS: { key: Tab; label: string }[] = [
+  { key: 'draw', label: 'Gambar' },
+  { key: 'upload', label: 'Unggah PNG' },
+  { key: 'db', label: 'Database' },
+];
+/** Metode tanda tangan yang diaktifkan Super Admin. Kosong/tidak sah = semua aktif; tidak pernah mengembalikan daftar kosong. */
+export function activeSigMethods(raw?: string): Tab[] {
+  const all = SIG_METHODS.map((m) => m.key);
+  if (!raw || !raw.trim()) return all;
+  const on = all.filter((k) => raw.split(',').map((x) => x.trim()).includes(k));
+  return on.length ? on : all;
+}

@@ -17,7 +17,7 @@ import { CM, ccMessage, rejectReportText, signLink, signMessage, tembusanLink, w
 import type { DocCc, DocSigner } from '../../types';
 import { ErrorNote } from '../../components/StateBlocks';
 
-import { SIG_MIN, SIG_MAX, r2, short, fmtSize, parsePages, wibDate, type Props, type PendingDoc, type Extra, type Pos, type Tab, type Result } from './esignUtils';
+import { SIG_MIN, SIG_MAX, r2, short, fmtSize, parsePages, wibDate, type Props, type PendingDoc, type Extra, type Pos, type Tab, type Result, activeSigMethods } from './esignUtils';
 import StepCard from './StepCard';
 import ResultCard from './ResultCard';
 
@@ -34,7 +34,9 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   const [stampPage, setStampPage] = useState(1);
   const [verificationId, setVerificationId] = useState<string>(() => crypto.randomUUID());
 
+  const sigMethods = activeSigMethods(settings?.sig_methods).filter((k) => k !== 'db' || isConfigured);
   const [tab, setTab] = useState<Tab>('draw');
+  useEffect(() => { if (sigMethods.length && !sigMethods.includes(tab)) setTab(sigMethods[0]); }, [sigMethods.join(','), tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const [signature, setSignature] = useState<SignatureAsset | null>(null);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [removeWhite, setRemoveWhite] = useState(false);
@@ -708,11 +710,13 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
           {qrOnly ? (
             <p className="notice small">{isFinal ? 'Sertifikat disahkan dengan barcode verifikasi saja, tanpa gambar tanda tangan.' : 'Masih ada penandatangan lain setelah Anda, jadi barcode belum dapat dipasang. Pilih "Tanda tangan + barcode".'}</p>
           ) : (<>
+          {sigMethods.length > 1 && (
           <div className="seg wide" role="tablist">
-            <button type="button" role="tab" aria-selected={tab === 'draw'} className={tab === 'draw' ? 'on' : ''} onClick={() => setTab('draw')}><PenLine size={14} />Gambar</button>
-            <button type="button" role="tab" aria-selected={tab === 'upload'} className={tab === 'upload' ? 'on' : ''} onClick={() => setTab('upload')}><Upload size={14} />Unggah PNG</button>
-            {isConfigured && <button type="button" role="tab" aria-selected={tab === 'db'} className={tab === 'db' ? 'on' : ''} onClick={() => setTab('db')}><ImageIcon size={14} />Database</button>}
+            {sigMethods.includes('draw') && <button type="button" role="tab" aria-selected={tab === 'draw'} className={tab === 'draw' ? 'on' : ''} onClick={() => setTab('draw')}><PenLine size={14} />Gambar</button>}
+            {sigMethods.includes('upload') && <button type="button" role="tab" aria-selected={tab === 'upload'} className={tab === 'upload' ? 'on' : ''} onClick={() => setTab('upload')}><Upload size={14} />Unggah PNG</button>}
+            {sigMethods.includes('db') && <button type="button" role="tab" aria-selected={tab === 'db'} className={tab === 'db' ? 'on' : ''} onClick={() => setTab('db')}><ImageIcon size={14} />Database</button>}
           </div>
+          )}
           {tab === 'draw' && <SignaturePad onUse={(a) => { setSignature(a); setUploadFile(null); }} />}
           {tab === 'upload' && (
             <div className="stack">

@@ -62,7 +62,7 @@ export default function CertificatePage() {
         <img className="cert-logo" src={LOGO_URL} alt="Logo HMTE" width={64} height={64} />
         {state === 'load' && <Loading text="Memeriksa sertifikat…" />}
         {state === 'error' && <><ShieldAlert size={44} /><h2>Tidak dapat memeriksa</h2><p>{err}</p></>}
-        {state === 'ok' && !cert?.found && <><ShieldAlert size={44} /><h2>Sertifikat tidak ditemukan</h2><p>{cert?.ambiguous ? 'Kode ini cocok dengan lebih dari satu dokumen. Hubungi pengelola HMTE.' : 'Kode pada barcode tidak terdaftar di sistem E-SIGN HMTE UM BANDUNG.'}</p></>}
+        {state === 'ok' && !cert?.found && <><ShieldAlert size={44} /><h2>Sertifikat tidak ditemukan</h2><p>{cert?.ambiguous ? 'Kode ini cocok dengan lebih dari satu dokumen. Hubungi pengelola HMTE.' : 'Kode pada barcode tidak terdaftar di sistem SISTEM ADMINISTRASI DIGITAL HMTE UM BANDUNG.'}</p></>}
         {ok && cert && <>
           <ShieldCheck size={48} />
           <h2>Sertifikat Terverifikasi</h2>
@@ -86,7 +86,7 @@ export default function CertificatePage() {
         {revoked && cert && <><ShieldAlert size={44} /><h2>Sertifikat Dicabut</h2><p>{cert.title} · {cert.document_number}</p>{cert.revoked_reason && <p>Alasan: {cert.revoked_reason}</p>}</>}
         {state === 'ok' && cert?.found && !ok && !revoked && <><ShieldAlert size={44} /><h2>Belum terverifikasi</h2><p>Dokumen ini belum berstatus terverifikasi.</p></>}
       </div>
-      <p className="muted small cert-foot">E-SIGN HMTE UM BANDUNG</p>
+      <p className="muted small cert-foot">SISTEM ADMINISTRASI DIGITAL HMTE UM BANDUNG</p>
     </section>
   );
 }

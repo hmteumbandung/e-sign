@@ -299,3 +299,7 @@ tbody tr { animation-name: fade-in; }
 td.empty .state-loading, td.empty .empty-state { margin: 0 auto; }
 td.empty { padding: 10px; }
 @media (prefers-reduced-motion: reduce) { .state-loading .spin { animation: none; border-top-color: #cbd5e1; } }
+
+/* ===== Nama aplikasi panjang di sidebar ===== */
+.brand b { font-size: 12.5px; line-height: 1.25; letter-spacing: .3px; white-space: normal; display: block; }
+.brand small { font-size: 12px; }

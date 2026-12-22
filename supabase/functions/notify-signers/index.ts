@@ -1,17 +1,17 @@
-// E-SIGN HMTE: pengirim notifikasi permintaan tanda tangan (OPSIONAL, BELUM DIUJI di lingkungan Anda).
+// SISTEM ADMINISTRASI DIGITAL HMTE: pengirim notifikasi permintaan tanda tangan (OPSIONAL, BELUM DIUJI di lingkungan Anda).
 // Dipanggil oleh trigger database (supabase/workflow-setup.sql, fungsi notify_signer) lewat pg_net,
 // atau berkala untuk pengingat (lihat README). Mengirim email lewat Resend dan/atau WhatsApp lewat Fonnte.
 //
 // Deploy:  supabase functions deploy notify-signers --no-verify-jwt
 // Secrets: supabase secrets set NOTIFY_SECRET=... APP_URL=https://USER.github.io/signature-hub-hmte \
-//            RESEND_API_KEY=... MAIL_FROM="E-SIGN HMTE <noreply@domain-anda>" FONNTE_TOKEN=...
+//            RESEND_API_KEY=... MAIL_FROM="SISTEM ADMINISTRASI DIGITAL HMTE <noreply@domain-anda>" FONNTE_TOKEN=...
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SECRET = Deno.env.get("NOTIFY_SECRET") ?? "";
 const APP_URL = (Deno.env.get("APP_URL") ?? "").replace(/\/+$/, "");
 const RESEND_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 const MAIL_FROM =
-  Deno.env.get("MAIL_FROM") ?? "E-SIGN HMTE <onboarding@resend.dev>";
+  Deno.env.get("MAIL_FROM") ?? "SISTEM ADMINISTRASI DIGITAL HMTE <onboarding@resend.dev>";
 const FONNTE_TOKEN = Deno.env.get("FONNTE_TOKEN") ?? "";
 
 const admin = createClient(
@@ -42,7 +42,7 @@ async function sendOne(opts: {
   reminder?: boolean;
 }) {
   const link = `${APP_URL}/#/penandatanganan?doc=${encodeURIComponent(opts.docId)}`;
-  const text = `${opts.reminder ? "PENGINGAT: " : ""}Yth. ${opts.name},\n\nMohon tanda tangan elektronik untuk dokumen:\n${opts.number} - ${opts.title}\n\nBuka (login terlebih dahulu):\n${link}\n\nE-SIGN HMTE UM BANDUNG`;
+  const text = `${opts.reminder ? "PENGINGAT: " : ""}Yth. ${opts.name},\n\nMohon tanda tangan elektronik untuk dokumen:\n${opts.number} - ${opts.title}\n\nBuka (login terlebih dahulu):\n${link}\n\nSISTEM ADMINISTRASI DIGITAL HMTE UM BANDUNG`;
   const out: Record<string, string> = {};
 
   let email = "";

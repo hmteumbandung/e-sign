@@ -1,4 +1,4 @@
--- E-SIGN HMTE UM BANDUNG
+-- SISTEM ADMINISTRASI DIGITAL HMTE UM BANDUNG
 -- Pengelompokan surat berdasarkan 6 badan/departemen.
 -- Jalankan SETELAH features-setup.sql dan workflow-setup.sql. Aman dijalankan berulang kali:
 -- instansi yang sudah ada tidak diduplikasi dan data lain tidak diubah.

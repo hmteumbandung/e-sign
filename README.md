@@ -1,4 +1,4 @@
-# E-SIGN HMTE UM BANDUNG
+# SISTEM ADMINISTRASI DIGITAL HMTE UM BANDUNG
 
 > Sebelumnya bernama SIGNATURE HUB HMTE. Nama folder, nama paket, dan tautan repo tidak diubah.
 
@@ -369,3 +369,8 @@ Pengaturan → tab **Menu sidebar**: centang menu yang tampil untuk **Sekretaris
 ## v12.22 — Konsistensi & perawatan
 - **Status seragam:** `src/components/StateBlocks.tsx` menyediakan `ErrorNote` (pesan gagal, `role="alert"`), `ResultNote` (berhasil/gagal), `Loading` (pemintal + teks), `EmptyBox`/`EmptyRow` (tampilan kosong dengan judul dan petunjuk). Seluruh `<p className="error">`, "Memuat…" dan sel `.empty` buatan sendiri di halaman Surat Masuk, Pengurus, Dokumen, Template, Penandatanganan, Tembusan, Verifikasi, Pengaturan, Akun dan App.tsx diganti dengan komponen ini. Gaya baru ada di akhir `src/styles/lanjutan.css`.
 - **ESignPage dipecah sebagian:** tipe + fungsi bantu → `esignUtils.ts`, kartu hasil → `ResultCard.tsx`, kartu langkah → `StepCard.tsx`. `ESignPage.tsx` turun dari 967 ke ±900 baris; logika status utama (stamp, arsip, tolak) sengaja belum dipindah.
+
+## v12.23 — Nama baru & footer diatur Super Admin
+- Nama aplikasi: **SISTEM ADMINISTRASI DIGITAL HMTE UM BANDUNG** (judul tab, sidebar, login, footer, metadata PDF, teks footer bawaan, halaman sertifikat, pesan WhatsApp).
+- **Lebar, tinggi, ukuran huruf, logo dan teks footer** kini hanya diatur Super Admin: Pengaturan → Pengaturan Super Admin → Footer QR (kunci baru `footer_width_cm`, bawaan 17 cm; `footer_text` pindah ke sini). Di halaman Penandatanganan kolom ukuran dan teks footer dihapus; footer memakai pengaturan itu, posisi tetap bisa digeser pada pratinjau.
+- `update-v8.sql`/`update-v11.sql`: kunci `footer_width_cm` dan `footer_text` ditambahkan ke daftar pengaturan khusus Super Admin (opsional; jalankan ulang update-v11.sql bila ingin dikunci di database).

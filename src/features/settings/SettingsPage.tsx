@@ -2,7 +2,6 @@ import type { Signer } from '../../types';
 import { useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { DEFAULT_FOOTER_TEXT } from '../esign/pdfStamp';
 import SuperAdminSettings from './SuperAdminSettings';
 import type { AppSettings, CcRecipient } from '../../types';
 import { ResultNote } from '../../components/StateBlocks';
@@ -25,11 +24,10 @@ export default function SettingsPage({ signers, settings, user, isAdmin, isSuper
   const [reset, setReset] = useState(settings.number_reset);
   const [pad, setPad] = useState(settings.number_pad);
   const [days, setDays] = useState(String(settings.reminder_days));
-  const [footer, setFooter] = useState(settings.footer_text || DEFAULT_FOOTER_TEXT);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { setFmt(settings.number_format); setReset(settings.number_reset); setPad(settings.number_pad); setDays(String(settings.reminder_days)); setFooter(settings.footer_text || DEFAULT_FOOTER_TEXT); }, [settings]);
+  useEffect(() => { setFmt(settings.number_format); setReset(settings.number_reset); setPad(settings.number_pad); setDays(String(settings.reminder_days)); }, [settings]);
 
   if (!user || !supabase) return <section className="panel"><h3>Pengaturan</h3><p className="muted">Login terlebih dahulu.</p></section>;
   if (!isAdmin) return <section className="panel"><h3>Pengaturan</h3><p className="muted">Hanya admin yang dapat mengubah pengaturan. Sekretaris dapat menyimpan teks footer dari menu Penandatanganan.</p></section>;
@@ -47,7 +45,6 @@ export default function SettingsPage({ signers, settings, user, isAdmin, isSuper
       { key: 'number_reset', value: reset },
       { key: 'number_pad', value: String(Math.min(8, Math.max(1, Number(pad) || 3))) },
       { key: 'reminder_days', value: String(d) },
-      { key: 'footer_text', value: footer.trim() === DEFAULT_FOOTER_TEXT ? '' : footer.trim() },
     ].map((r) => ({ ...r, updated_by: user.id, updated_at: new Date().toISOString() }));
     const r = await sb.from('app_settings').upsert(rows);
     setBusy(false);
@@ -76,9 +73,7 @@ export default function SettingsPage({ signers, settings, user, isAdmin, isSuper
         </div>
         <h4>Pengingat</h4>
         <label>Tandai dokumen tertunda setelah (hari)<input type="number" min={1} max={60} value={days} onChange={(e) => setDays(e.target.value)} /></label>
-        <h4>Teks footer QR (bersama)</h4>
-        <label>Teks bawaan footer<textarea className="footer-text" rows={5} maxLength={600} value={footer} onChange={(e) => setFooter(e.target.value)} /></label>
-        <p className="muted small">Placeholder: <span className="mono">{'{penandatangan} {jabatan} {waktu} {kode} {nomor}'}</span>. Dipakai semua pengguna saat menandatangani; tetap dapat disesuaikan per dokumen.</p>
+        <p className="muted small">Ukuran dan teks footer QR diatur Super Admin di bagian Pengaturan Super Admin → Footer QR.</p>
         <button className="button primary" disabled={busy}><Save size={15} />{busy ? 'Menyimpan…' : 'Simpan pengaturan'}</button>
         {msg && <ResultNote kind={msg.kind}>{msg.text}</ResultNote>}
       </form>

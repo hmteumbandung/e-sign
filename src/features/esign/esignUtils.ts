@@ -19,8 +19,6 @@ export type Result = {
 
 export const SIG_MIN = 0.08, SIG_MAX = 0.6;
 export const r2 = (n: number) => Math.round(n * 100) / 100;
-export const FOOTER_KEY = 'sh-footer-text';
-export const loadFooterText = () => { try { return localStorage.getItem(FOOTER_KEY) || ''; } catch { return ''; } };
 export const short = (h: string) => `${h.slice(0, 12)}…${h.slice(-8)}`;
 export const fmtSize = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 /** "1,3-5" -> [1,3,4,5] (hanya halaman yang ada, tanpa duplikat, terurut). */

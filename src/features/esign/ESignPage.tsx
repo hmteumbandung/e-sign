@@ -1,12 +1,12 @@
 import { JENIS_SURAT } from '../../lib/instansi';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlignVerticalJustifyEnd, Ban, FileUp, Image as ImageIcon, PenLine, QrCode, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
+import { Ban, FileUp, Image as ImageIcon, PenLine, QrCode, Trash2, Upload } from 'lucide-react';
 import { isConfigured, supabase } from '../../lib/supabase';
 import PdfViewer, { type OverlayItem } from './PdfViewer';
 import SignaturePad from './SignaturePad';
 import { processPngBytes, processUploadedPng, type SignatureAsset } from './signatureImage';
-import { buildCertUrl, DEFAULT_FOOTER_TEXT, QR_DEFAULT_H_CM, QR_DEFAULT_W_CM, buildVerifyUrl, renderQrBlock, sha256Hex, shortCode, stampPdf } from './pdfStamp';
+import { buildCertUrl, DEFAULT_FOOTER_TEXT, QR_DEFAULT_H_CM, QR_DEFAULT_W_CM, buildVerifyUrl, renderQrBlock, sha256Hex, stampPdf } from './pdfStamp';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { docFileName } from '../../lib/fileName';
 import RejectWhatsApp from '../../components/RejectWhatsApp';
@@ -17,11 +17,11 @@ import { CM, ccMessage, rejectReportText, signLink, signMessage, tembusanLink, w
 import type { DocCc, DocSigner } from '../../types';
 import { ErrorNote } from '../../components/StateBlocks';
 
-import { SIG_MIN, SIG_MAX, r2, FOOTER_KEY, loadFooterText, short, fmtSize, parsePages, wibDate, type Props, type PendingDoc, type Extra, type Pos, type Tab, type Result } from './esignUtils';
+import { SIG_MIN, SIG_MAX, r2, short, fmtSize, parsePages, wibDate, type Props, type PendingDoc, type Extra, type Pos, type Tab, type Result } from './esignUtils';
 import StepCard from './StepCard';
 import ResultCard from './ResultCard';
 
-export default function ESignPage({ signers, groups = [], settings, ccRecipients = [], docCc = [], onSettingsSaved, user, role, reload, certMenu = false }: Props) {
+export default function ESignPage({ signers, groups = [], settings, ccRecipients = [], docCc = [], user, role, reload, certMenu = false }: Props) {
   const isAdmin = role === 'super_admin' || role === 'admin';
   const canShareFooter = isAdmin || role === 'secretary';
   const isSigner = role === 'signer';
@@ -45,17 +45,16 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
 
   const [sigPos, setSigPos] = useState<Pos>({ x: 0.56, y: 0.66, w: 0.28 });
   const [qrPos, setQrPos] = useState<{ x: number; y: number }>({ x: 0.095, y: 0.87 });
-  const [qrWcm, setQrWcm] = useState(QR_DEFAULT_W_CM);
+  const defW = Math.min(21, Math.max(8, Number(settings?.footer_width_cm) || QR_DEFAULT_W_CM)); // lebar footer bawaan (diatur Super Admin)
+  const [qrWcm, setQrWcm] = useState(defW);
   const defH = Math.min(10, Math.max(1, Number(settings?.footer_height_cm) || QR_DEFAULT_H_CM)); // tinggi footer bawaan (diatur Super Admin)
   const [qrHcm, setQrHcm] = useState(defH);
   const [sigScope, setSigScope] = useState<'one' | 'all' | 'custom'>('one');
   const [sigPagesText, setSigPagesText] = useState('');
   const [pageWpt, setPageWpt] = useState(595.28);
   const snapped = useRef(true);
-  const [footerText, setFooterText] = useState<string>(() => loadFooterText() || DEFAULT_FOOTER_TEXT);
-  const footerTouched = useRef(false);
-  const [footerSaved, setFooterSaved] = useState(false);
-  const [footerMsg, setFooterMsg] = useState('');
+  /** Teks footer diatur Super Admin (Pengaturan → Footer QR); tidak diubah di halaman ini. */
+  const footerText = settings?.footer_text || DEFAULT_FOOTER_TEXT;
   const [qrAllPages, setQrAllPages] = useState(true); // bawaan aktif
   const [groupId, setGroupId] = useState('');
   const [letterType, setLetterType] = useState(certMenu ? '16' : '');
@@ -107,9 +106,6 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   const withSig = useMemo(() => signers.filter((s) => s.signature_path && (s.status ?? 'active') === 'active'), [signers]);
   const activeSigners = useMemo(() => signers.filter((s) => (s.status ?? 'active') === 'active'), [signers]);
 
-  const [wDraft, setWDraft] = useState('17');
-  const [hDraft, setHDraft] = useState(String(defH));
-  useEffect(() => { setWDraft(String(qrWcm)); setHDraft(String(qrHcm)); }, [qrWcm, qrHcm]);
   const qrAspect = qrHcm / qrWcm;
   const isCert = certMenu || letterType === '16'; // jenis 16 = Sertifikat: hanya barcode ber-logo, tautan ke halaman verifikasi sertifikat
   const certCm = Math.min(10, Math.max(2, Number(settings?.cert_qr_cm) || 4));
@@ -136,7 +132,6 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
 
   // Dokumen akhir yang memiliki tembusan tidak boleh diunduh sebelum seluruh tembusan meng-ACC (diatur di Manajemen Dokumen / Tembusan).
   const ccHeld = isFinal && (sourceDoc ? docCc.some((c) => c.document_id === sourceDoc.id && c.status !== 'approved') : ccRecipients.some((r) => r.is_default && r.active));
-  useEffect(() => { if (!footerTouched.current && settings?.footer_text) setFooterText(settings.footer_text); }, [settings?.footer_text]);
   useEffect(() => {
     if (!activeStep) return;
     setSignerName(activeStep.signer_name);
@@ -269,40 +264,22 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   useEffect(() => {
     if (!pdf || !pageWpt) return;
     snapped.current = true;
-    if (isCert) applyQrSize(certCm, certCm); else applyQrSize(QR_DEFAULT_W_CM, defH);
+    if (isCert) applyQrSize(certCm, certCm); else applyQrSize(defW, defH);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCert, certCm]);
-  function snapFooter() { snapped.current = true; applyQrSize(qrWcm, qrHcm); }
-  function resetQrSize() { snapped.current = true; applyQrSize(QR_DEFAULT_W_CM, defH); }
   function onAspect(ratio: number, wPt: number) {
     pageRatio.current = ratio;
     setPageWpt(wPt);
     if (needSnap.current) { // dokumen baru dibuka: ukuran bawaan 17 x 2 cm, di tengah bagian bawah
       needSnap.current = false;
       snapped.current = true;
-      const wCm = isCert ? Math.min(certCm, wPt / CM - 0.5) : Math.min(QR_DEFAULT_W_CM, wPt / CM - 1);
-      const hCm = isCert ? wCm : (wCm * defH) / QR_DEFAULT_W_CM;
+      const wCm = isCert ? Math.min(certCm, wPt / CM - 0.5) : Math.min(defW, wPt / CM - 1);
+      const hCm = isCert ? wCm : (wCm * defH) / defW;
       const fw = (wCm * CM) / wPt;
       setQrWcm(r2(wCm));
       setQrHcm(r2(hCm));
       setQrPos({ x: (1 - fw) / 2, y: Math.max(0, 1 - fw * (hCm / wCm) * ratio - 0.015) });
     }
-  }
-  async function saveFooterDefault() {
-    setFooterMsg('');
-    if (canShareFooter && supabase && user) {
-      const r = await supabase.from('app_settings').upsert({ key: 'footer_text', value: footerText, updated_by: user.id, updated_at: new Date().toISOString() });
-      if (r.error) { setFooterMsg(/relation|schema cache/i.test(r.error.message) ? 'Jalankan supabase/workflow-setup.sql agar teks footer dapat dibagikan ke tim.' : r.error.message); return; }
-      onSettingsSaved?.();
-    } else {
-      try { localStorage.setItem(FOOTER_KEY, footerText); } catch { /* penyimpanan tidak tersedia */ }
-    }
-    setFooterSaved(true);
-    window.setTimeout(() => setFooterSaved(false), 1800);
-  }
-  function resetFooter() {
-    footerTouched.current = true;
-    setFooterText(DEFAULT_FOOTER_TEXT);
   }
 
   // ---------- 2. Tanda tangan ----------
@@ -806,31 +783,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
             </>}
             {isFinal ? (
               <>
-                <div className="size-grid">
-                  <label className="field">Lebar footer (cm)
-                    <input type="number" inputMode="decimal" min={4} max={r2(pageWpt / CM - 0.5)} step={0.5} value={wDraft} disabled={!pdf}
-                      onChange={(e) => setWDraft(e.target.value)} onBlur={() => applyQrSize(Number(wDraft) || qrWcm, qrHcm)} onKeyDown={(e) => { if (e.key === 'Enter') applyQrSize(Number(wDraft) || qrWcm, qrHcm); }} />
-                  </label>
-                  <label className="field">Tinggi footer (cm)
-                    <input type="number" inputMode="decimal" min={1} max={10} step={0.1} value={hDraft} disabled={!pdf}
-                      onChange={(e) => setHDraft(e.target.value)} onBlur={() => applyQrSize(qrWcm, Number(hDraft) || qrHcm)} onKeyDown={(e) => { if (e.key === 'Enter') applyQrSize(qrWcm, Number(hDraft) || qrHcm); }} />
-                  </label>
-                </div>
-                <div className="btn-row">
-                  <button type="button" className="button ghost sm" disabled={!pdf} onClick={snapFooter}><AlignVerticalJustifyEnd size={14} />Rapatkan ke bawah</button>
-                  <button type="button" className="button ghost sm" disabled={!pdf} onClick={resetQrSize}><RotateCcw size={13} />Bawaan {QR_DEFAULT_W_CM} × {defH} cm</button>
-                </div>
-                <p className="muted small">Bawaan {QR_DEFAULT_W_CM} × {defH} cm (tinggi diatur Super Admin) di tengah bawah halaman (halaman ini {r2(pageWpt / CM)} cm lebar). Footer juga dapat diseret dan ditarik sudutnya. Bila QR sulit dipindai setelah dicetak, tambah tinggi footer (±2,5–3 cm).</p>
                 {isCert ? <p className="notice small">Mode sertifikat: hanya barcode {certCm} × {certCm} cm dengan logo HMTE (tanpa tulisan footer), dipasang di satu halaman. Saat dipindai membuka halaman verifikasi sertifikat.</p> : <label className="check"><input type="checkbox" checked={qrAllPages} onChange={(e) => setQrAllPages(e.target.checked)} />Pasang footer QR di semua halaman</label>}
-                <label className="field">Teks footer (dapat diubah)
-                  <textarea className="footer-text" rows={5} value={footerText} maxLength={600} onChange={(e) => { footerTouched.current = true; setFooterText(e.target.value); }} />
-                </label>
-                <p className="muted small">Placeholder otomatis: <span className="mono">{'{penandatangan} {jabatan} {waktu} {kode} {nomor}'}</span>. Kode di bawah QR: <span className="mono">{shortCode(verificationId)}</span>. Ukuran huruf menyesuaikan agar teks muat.</p>
-                <div className="btn-row">
-                  <button type="button" className="button ghost sm" onClick={saveFooterDefault}><Save size={13} />{footerSaved ? 'Tersimpan' : canShareFooter ? 'Simpan sebagai default tim' : 'Simpan di browser ini'}</button>
-                  <button type="button" className="button ghost sm" onClick={resetFooter}><RotateCcw size={13} />Teks bawaan</button>
-                </div>
-                {footerMsg && <ErrorNote>{footerMsg}</ErrorNote>}
               </>
             ) : <p className="notice">Footer QR hanya dipasang oleh penandatangan terakhir pada dokumen ini.</p>}
             {!qrOnly && <>

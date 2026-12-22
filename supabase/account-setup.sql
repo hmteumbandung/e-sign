@@ -1,4 +1,4 @@
--- E-SIGN HMTE UM BANDUNG
+-- SISTEM ADMINISTRASI DIGITAL HMTE UM BANDUNG
 -- Jalankan SETELAH schema.sql pada Supabase SQL Editor.
 
 -- Tambahan data profil untuk registrasi dan persetujuan akun.

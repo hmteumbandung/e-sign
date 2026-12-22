@@ -81,7 +81,7 @@ export function shortCode(verificationId: string) {
 }
 
 export const DEFAULT_FOOTER_TEXT =
-  'Dokumen ini telah ditandatangani secara elektronik oleh {penandatangan} ({jabatan}) pada {waktu} menggunakan E-SIGN HMTE UM BANDUNG. ' +
+  'Dokumen ini telah ditandatangani secara elektronik oleh {penandatangan} ({jabatan}) pada {waktu} menggunakan SISTEM ADMINISTRASI DIGITAL HMTE UM BANDUNG. ' +
   'Keaslian dokumen dapat diperiksa dengan memindai QR Code atau memasukkan kode di bawah QR pada halaman Verifikasi Dokumen.';
 
 /** Mengisi placeholder pada templat teks footer. */
@@ -457,7 +457,7 @@ export async function stampPdf(
     }
   }
 
-  pdf.setProducer('E-SIGN HMTE UM BANDUNG');
+  pdf.setProducer('SISTEM ADMINISTRASI DIGITAL HMTE UM BANDUNG');
   pdf.setSubject(info.certificate ? `Sertifikat terverifikasi. ID Verifikasi: ${info.verificationId}` : `Ditandatangani elektronik. ID Verifikasi: ${info.verificationId}`);
   pdf.setKeywords([`verification-id:${info.verificationId}`, `original-sha256:${info.originalSha256}`]);
   pdf.setModificationDate(info.signedAt);

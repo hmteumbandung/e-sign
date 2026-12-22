@@ -1,4 +1,4 @@
--- E-SIGN HMTE UM BANDUNG - Pembaruan v4
+-- SISTEM ADMINISTRASI DIGITAL HMTE UM BANDUNG - Pembaruan v4
 -- Jalankan di Supabase SQL Editor SETELAH workflow-setup.sql dan instansi-setup.sql.
 -- ADITIF dan AMAN DIULANG: tidak menghapus/mengubah data yang sudah ada. Yang ditambahkan:
 --   1. 20 jenis surat (kode 01-20)                      -> melonggarkan constraint + fungsi penomoran

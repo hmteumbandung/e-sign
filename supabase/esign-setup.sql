@@ -1,4 +1,4 @@
--- E-SIGN HMTE UM BANDUNG
+-- SISTEM ADMINISTRASI DIGITAL HMTE UM BANDUNG
 -- Fitur Penandatanganan Elektronik. Jalankan SETELAH schema.sql dan account-setup.sql.
 -- Aman dijalankan berulang kali.
 

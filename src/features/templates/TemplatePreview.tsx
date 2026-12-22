@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Minus, Plus, X } from 'lucide-react';
+import { paginate } from './paginate';
 import { supabase } from '../../lib/supabase';
 
 type Item = { id: string; title: string; file_path: string; version: number };
@@ -40,9 +41,10 @@ export default function TemplatePreview({ tpl, subtitle, index, total, onStep, o
         if (off) return;
         box.querySelectorAll('a[href]').forEach((a) => { if (!/^(https?:|mailto:|#)/i.test(a.getAttribute('href') || '')) a.removeAttribute('href'); else a.setAttribute('target', '_blank'); });
         host.append(...Array.from(box.childNodes));
-        setPages(host.querySelectorAll('section.tpv').length);
         await new Promise((ok) => setTimeout(ok, 600)); // tunggu posisi tab dihitung (pada skala 100%)
         if (off) return;
+        paginate(host);
+        setPages(host.querySelectorAll('section.tpv').length);
         setState('ok');
         requestAnimationFrame(measure);
       } catch (e: any) {

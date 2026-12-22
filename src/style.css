@@ -2929,3 +2929,4 @@ tbody tr { animation-name: fade-in; }
 .tpv-stage > .notice { margin: 16px; }
 .tpv-msg { text-align: center; margin: 24px; color: #344054; }
 @media (max-width: 640px) { .dlg-backdrop:has(> .tpv-dlg) { padding: 0; } .tpv-dlg { width: 100%; height: 100dvh; border-radius: 0; } }
+.tpv-stage .tpv-wrapper > section.tpv { flex-shrink: 0; }

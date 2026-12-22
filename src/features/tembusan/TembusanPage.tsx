@@ -6,7 +6,7 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import { docFileName } from '../../lib/fileName';
 import CcWhatsApp from '../../components/CcWhatsApp';
 import RejectWhatsApp from '../../components/RejectWhatsApp';
-import { ccMessage, rejectReportText, tembusanLink } from '../../lib/appUrl';
+import { accReportText, ccMessage, rejectReportText, tembusanLink } from '../../lib/appUrl';
 import PdfViewer from '../esign/PdfViewer';
 import { GroupChip } from '../documents/DocTable';
 import type { AppSettings, CcRecipient, Doc, DocCc, DocGroup } from '../../types';
@@ -29,6 +29,7 @@ export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipien
   const [rejecting, setRejecting] = useState<DocCc | null>(null);
   /** pesan WhatsApp ke sekretaris setelah tembusan menolak */
   const [rejectWa, setRejectWa] = useState<string | null>(null);
+  const [accWa, setAccWa] = useState<string | null>(null);
 
   const byDoc = useMemo(() => {
     const m = new Map<string, DocCc[]>();
@@ -71,6 +72,8 @@ export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipien
     const r = await supabase.rpc('approve_document_cc', { p_cc: approving.id, p_note: reason || null });
     if (r.error) throw new Error(/function|schema cache/i.test(r.error.message) ? 'Fitur tembusan belum aktif. Jalankan supabase/update-v4.sql.' : r.error.message);
     const left = (r.data as any)?.remaining ?? 0;
+    const ad = docs.find((x) => x.id === approving.document_id);
+    if (ad) { setRejectWa(null); setAccWa(accReportText({ name: approving.name, number: ad.document_number, title: ad.title, note: reason, remaining: left, url: tembusanLink(ad.id) })); }
     setApproving(null);
     setMsg(left === 0 ? 'Seluruh tembusan sudah meng-ACC. Dokumen kini dapat diunduh.' : `ACC tersimpan. Masih menunggu ${left} tembusan lain.`);
     await reload();
@@ -82,6 +85,7 @@ export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipien
     const r = await supabase.rpc('reject_document_cc', { p_cc: rejecting.id, p_reason: reason });
     if (r.error) throw new Error(friendly(r.error.message));
     const rd = docs.find((x) => x.id === rejecting.document_id);
+    if (rd) setAccWa(null);
     if (rd) setRejectWa(rejectReportText({ kind: 'cc', name: rejecting.name, number: rd.document_number, title: rd.title, reason, url: tembusanLink(rd.id) }));
     closeReject();
     setMsg('Penolakan tersimpan. Dokumen tetap terkunci sampai tembusan meng-ACC atau admin membuka kembali.');
@@ -119,6 +123,13 @@ export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipien
           <b>Kabari sekretaris lewat WhatsApp</b>
           <p className="muted small" style={{ margin: '4px 0 8px' }}>Penolakan sudah tersimpan di aplikasi. Kirim pesan ini agar sekretaris segera memperbaiki dokumen.</p>
           <RejectWhatsApp adminPhone={settings?.wa_admin_phone} text={rejectWa} country={settings?.wa_country_code} />
+        </div>
+      )}
+      {accWa && (
+        <div className="notice ok-notice">
+          <b>Kabari sekretaris lewat WhatsApp</b>
+          <p className="muted small" style={{ margin: '4px 0 8px' }}>ACC sudah tersimpan di aplikasi. Kirim pesan ini agar sekretaris tahu dokumen sudah di-ACC.</p>
+          <RejectWhatsApp adminPhone={settings?.wa_admin_phone} text={accWa} country={settings?.wa_country_code} />
         </div>
       )}
       {err && <p className="error">{err}</p>}

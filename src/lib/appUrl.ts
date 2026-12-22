@@ -93,3 +93,9 @@ export function rejectReportText(v: { kind: 'signer' | 'cc'; name?: string | nul
   const peran = v.kind === 'signer' ? 'penandatangan' : 'tembusan';
   return `TOLAK: ${(v.reason || '').trim() || '<alasan / bagian yang perlu direvisi>'}\n\nYth. Sekretaris HMTE,\n${v.name || 'Saya'} (${peran}) menolak / meminta revisi dokumen:\n${v.number} - ${v.title}\n\nTautan: ${v.url}\n\nE-SIGN HMTE UM BANDUNG`;
 }
+
+/** Pesan WhatsApp ke sekretaris setelah tembusan meng-ACC (remaining = sisa tembusan yang belum ACC). */
+export function accReportText(v: { name?: string | null; number: string; title: string; note?: string; remaining: number; url: string }) {
+  const sisa = v.remaining > 0 ? `Masih menunggu ACC ${v.remaining} tembusan lain.` : 'Seluruh tembusan sudah ACC. Dokumen kini dapat diunduh.';
+  return `ACC: ${v.number}\n\nYth. Sekretaris HMTE,\n${v.name || 'Tembusan'} (tembusan) telah meng-ACC dokumen:\n${v.number} - ${v.title}${v.note ? `\nCatatan: ${v.note}` : ''}\n\n${sisa}\n\nTautan: ${v.url}\n\nE-SIGN HMTE UM BANDUNG`;
+}

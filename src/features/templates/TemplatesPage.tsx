@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import GroupIcon from '../../components/GroupIcon';
-import { Download, FileDown, FileText, LayoutGrid, List, Pencil, Plus, Power, Search, Settings2, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { Download, Eye, FileDown, FileText, LayoutGrid, List, Pencil, Plus, Power, Search, Settings2, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { JENIS_SURAT, jenisLabel, sortGroups } from '../../lib/instansi';
 import type { DocGroup } from '../../types';
@@ -9,6 +9,7 @@ import { makeZip } from '../../lib/zip';
 import { extractZipEntry, readZipEntries } from '../../lib/zipRead';
 import { parseTemplateName } from '../../lib/templateImport';
 import { buildTemplateDocx, DOCX_MIME } from '../../lib/docxTemplate';
+import { docxToHtml } from '../../lib/docxPreview';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
 
@@ -59,6 +60,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
   const [groupF, setGroupF] = useState('');
   const [edit, setEdit] = useState<Tpl | 'new' | null>(null);
   const [busyId, setBusyId] = useState('');
+  const [preview, setPreview] = useState<Tpl | null>(null);
   const [view, setView] = useState<'list' | 'grid'>(() => { try { return localStorage.getItem('sh-tpl-view') === 'grid' ? 'grid' : 'list'; } catch { return 'list'; } });
   const pickView = (v: 'list' | 'grid') => { setView(v); try { localStorage.setItem('sh-tpl-view', v); } catch { /* abaikan */ } };
   const [bulk, setBulk] = useState('');
@@ -301,6 +303,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
                       {t.description && <p className="tpl-desc">{t.description}</p>}
                       <small className="tpl-meta">v{t.version} · {fmtSize(t.file_size) || '.docx'} · {fmtDate(t.updated_at)}</small>
                       <div className="row-actions">
+                        <button type="button" className="button ghost sm" onClick={() => setPreview(t)} aria-label={`Pratinjau ${t.title}`}><Eye size={14} />Pratinjau</button>
                         <button type="button" className="button primary sm" disabled={busyId === t.id} onClick={() => download(t)}><Download size={14} />{busyId === t.id ? 'Mengunduh…' : 'Unduh'}</button>
                         {isSuper && <span className="tpl-adm">
                           <button type="button" className="icon-btn sm" title="Ubah / ganti file" aria-label={`Ubah ${t.title}`} onClick={() => setEdit(t)}><Pencil size={14} /></button>
@@ -321,6 +324,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
       </section>
 
       {edit && user && <TemplateForm userId={user.id} groups={sortedGroups} tpl={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={async (msg) => { setEdit(null); notify(msg, 'success'); await load(); }} />}
+      {preview && <TemplatePreview tpl={preview} onClose={() => setPreview(null)} onDownload={() => download(preview)} />}
       {dialog}
     </>
   );
@@ -389,6 +393,53 @@ function TemplateForm({ userId, groups, tpl, onClose, onSaved }: { userId: strin
         {error && <p className="error">{error}</p>}
         <div className="dlg-actions"><button type="button" className="button ghost" onClick={onClose} disabled={busy}>Batal</button><button className="button primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan'}</button></div>
       </form>
+    </div>
+  );
+}
+
+/** Pratinjau isi template (.docx) di dalam aplikasi: perkiraan tampilan; hasil akhir dilihat di Word. */
+function TemplatePreview({ tpl, onClose, onDownload }: { tpl: Tpl; onClose: () => void; onDownload: () => void }) {
+  const [html, setHtml] = useState('');
+  const [pageW, setPageW] = useState(794);
+  const [zoom, setZoom] = useState(1);
+  const [error, setError] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let off = false; let release: (() => void) | undefined;
+    (async () => {
+      if (!supabase) return;
+      const r = await supabase.storage.from('templates').download(tpl.file_path);
+      if (off) return;
+      if (r.error || !r.data) { setError(`Gagal memuat template: ${r.error?.message || 'berkas tidak ditemukan'}`); return; }
+      try {
+        const out = await docxToHtml(await r.data.arrayBuffer());
+        if (off) { out.release(); return; }
+        release = out.release; setPageW(out.pageWidth); setHtml(out.html);
+      } catch (e: any) { if (!off) setError(e?.message || 'Pratinjau tidak dapat dibuat untuk berkas ini. Silakan unduh.'); }
+    })();
+    return () => { off = true; release?.(); };
+  }, [tpl.file_path]);
+
+  useEffect(() => {
+    const fit = () => { const w = box.current?.clientWidth || 0; if (w) setZoom(Math.min(1, (w - 24) / pageW)); };
+    fit(); window.addEventListener('resize', fit);
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', k);
+    return () => { window.removeEventListener('resize', fit); window.removeEventListener('keydown', k); };
+  }, [pageW, html, onClose]);
+
+  return (
+    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="dlg tpl-preview" role="dialog" aria-modal="true" aria-labelledby="tpv-title">
+        <div className="dlg-head"><h3 id="tpv-title">{tpl.title}</h3><button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose}><X size={17} /></button></div>
+        <div className="tpv-body" ref={box}>
+          {!html && !error && <p className="muted tpv-msg">Memuat pratinjau…</p>}
+          {error && <p className="notice tpv-msg">{error}</p>}
+          {html && <div className="tpv-sheet" style={{ zoom }} dangerouslySetInnerHTML={{ __html: html }} />}
+        </div>
+        <div className="dlg-actions"><small className="muted tpv-note">Perkiraan tampilan; hasil akhir sesuai di Microsoft Word.</small><button type="button" className="button ghost" onClick={onClose}>Tutup</button><button type="button" className="button primary" onClick={onDownload}><Download size={15} />Unduh .docx</button></div>
+      </div>
     </div>
   );
 }

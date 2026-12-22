@@ -356,3 +356,12 @@ Tab filter di Manajemen Dokumen memakai nama singkat HMTE, BPH, RISTEK, PSDM, KO
 
 ## v12.11 — Ikon badan/departemen
 Setiap badan/departemen punya ikon: HMTE = logo, BPH = Landmark, RISTEK = Cpu, PSDM = Users, KOMINFO = Megaphone, EKBIS = TrendingUp (lainnya = ikon gedung). Tampil di tab & label Manajemen Dokumen, tabel dokumen, Kelola badan/departemen, grafik dashboard, dan daftar Template Surat. Komponen: `src/components/GroupIcon.tsx`.
+
+## v12.12 — Pratinjau template surat
+Tombol **Pratinjau** pada tiap template membuka tampilan surat (kop, logo, tabel, daftar, tab/titik dua, stempel) di dalam aplikasi, tanpa mengunduh. Dibuat tanpa pustaka tambahan (`src/lib/docxPreview.ts`, memakai `zipRead.ts`). Perkiraan tampilan; hasil akhir sesuai di Word. Diuji pada 134 berkas .docx (114 template resmi + 20 template awal): seluruh teks tampil.
+
+## v12.13 — Pemberitahuan WhatsApp ke sekretaris
+Setelah konfirmasi di aplikasi, muncul panel "Kabari sekretaris lewat WhatsApp" (nomor = Pengaturan → WhatsApp, `wa_admin_phone`) dengan pesan siap kirim untuk: (1) tembusan **ACC** (baru; memuat catatan dan sisa tembusan), (2) tembusan **revisi/tolak**, (3) penandatangan **revisi/tolak**. Pengiriman lewat tautan wa.me (dibuka oleh pengguna), tanpa API/biaya.
+
+## v12.14 — Menu sidebar dapat diatur Super Admin
+Pengaturan → tab **Menu sidebar**: centang menu yang tampil untuk **Sekretaris** dan **Penandatangan** (Admin/Super Admin selalu melihat semua; Dashboard & Akun Saya selalu tampil). Disimpan di `app_settings` kunci `sidebar_menu` (JSON daftar menu yang disembunyikan, jadi menu baru otomatis tampil). Hanya mengatur tampilan sidebar, bukan hak akses data. Tanpa SQL baru (opsional: jalankan ulang update-v8/v11.sql bila memakai trigger pengaman pengaturan).

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { MENU_ITEMS, MENU_ROLES, parseHidden } from '../../lib/sidebarMenu';
+import type { HiddenMenu } from '../../lib/sidebarMenu';
 import { Mail, MessageCircle, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { DEFAULT_CC_TEMPLATE, DEFAULT_SIGN_TEMPLATE, signMessage, ccMessage, waLink, waNumber, waValid } from '../../lib/appUrl';
@@ -30,7 +32,8 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
   const [rMsg, setRMsg] = useState('');
   const [signTpl, setSignTpl] = useState(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE);
   const [testPhone, setTestPhone] = useState('');
-  const [tab, setTab] = useState<'footer' | 'wa' | 'cc'>('footer');
+  const [tab, setTab] = useState<'footer' | 'wa' | 'cc' | 'menu'>('footer');
+  const [hidden, setHidden] = useState<HiddenMenu>(() => parseHidden(settings.sidebar_menu));
   const { notify } = useToast();
   const { ask, dialog: confirmDialog } = useConfirm();
 
@@ -79,6 +82,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
       { key: 'wa_cc_template', value: tpl.trim() === DEFAULT_CC_TEMPLATE ? '' : tpl.trim() },
       { key: 'wa_sign_template', value: signTpl.trim() === DEFAULT_SIGN_TEMPLATE ? '' : signTpl.trim() },
       { key: 'wa_admin_phone', value: adminPhone.trim() },
+      { key: 'sidebar_menu', value: JSON.stringify({ secretary: hidden.secretary || [], signer: hidden.signer || [] }) },
     ].map((r) => ({ ...r, updated_by: user.id, updated_at: new Date().toISOString() }));
     const r = await sb.from('app_settings').upsert(rows);
     setBusy(false);
@@ -118,6 +122,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
         <div className="tabs" role="tablist" aria-label="Bagian pengaturan">
           <button type="button" role="tab" aria-selected={tab === 'footer'} className={`tab ${tab === 'footer' ? 'on' : ''}`} onClick={() => setTab('footer')}>Footer QR</button>
           <button type="button" role="tab" aria-selected={tab === 'wa'} className={`tab ${tab === 'wa' ? 'on' : ''}`} onClick={() => setTab('wa')}>WhatsApp</button>
+          <button type="button" role="tab" aria-selected={tab === 'menu'} className={`tab ${tab === 'menu' ? 'on' : ''}`} onClick={() => setTab('menu')}>Menu sidebar</button>
           <button type="button" role="tab" aria-selected={tab === 'cc'} className={`tab ${tab === 'cc' ? 'on' : ''}`} onClick={() => setTab('cc')}>Daftar tembusan <b>{ccRecipients.length}</b></button>
         </div>
         <form className="acc-form wide-form" onSubmit={saveGeneral} hidden={tab === 'cc'}>
@@ -144,12 +149,29 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
             </> : <p className="muted small" style={{ margin: '6px 0 0' }}>Isi tinggi footer (1–10 cm) dan ukuran huruf (5–16 pt) yang sah untuk melihat pratinjau.</p>}
           </div>
           </div>
+          <div hidden={tab !== 'menu'}>
+            <h4>Menu sidebar per peran</h4>
+            <p className="muted small">Centang menu yang ditampilkan di sidebar untuk Sekretaris dan Penandatangan. Admin dan Super Admin selalu melihat semua menu. Dashboard dan Akun Saya selalu tampil. Ini hanya mengatur tampilan sidebar; hak akses data tetap diatur oleh peran.</p>
+            <div className="menu-matrix" role="group" aria-label="Menu sidebar per peran">
+              <div className="mm-head"><span>Menu</span>{MENU_ROLES.map((r) => <span key={r.role}>{r.label}</span>)}</div>
+              {MENU_ITEMS.map((m) => (
+                <div className="mm-row" key={m.path}>
+                  <span>{m.label}{m.locked && <small className="muted"> (selalu tampil)</small>}</span>
+                  {MENU_ROLES.map((r) => {
+                    const off = (hidden[r.role] || []).includes(m.path);
+                    return <label key={r.role} className="mm-cell"><input type="checkbox" disabled={m.locked} checked={!off} aria-label={`${m.label} untuk ${r.label}`} onChange={(e) => setHidden((h) => { const cur = new Set(h[r.role] || []); if (e.target.checked) cur.delete(m.path); else cur.add(m.path); return { ...h, [r.role]: [...cur] }; })} /></label>;
+                  })}
+                </div>
+              ))}
+            </div>
+            <button type="button" className="button ghost sm" onClick={() => setHidden({ secretary: [], signer: [] })}>Tampilkan semua menu</button>
+          </div>
           <div hidden={tab !== 'wa'}>
           <h4>Pesan WhatsApp ke tembusan</h4>
           <label>Kode negara nomor HP<input value={cc} inputMode="numeric" maxLength={4} onChange={(e) => setCc(e.target.value)} /></label>
           <label>Nomor WhatsApp sekretaris/admin (penerima balasan tolak/revisi)<input value={adminPhone} inputMode="tel" placeholder="0812xxxxxxx" onChange={(e) => setAdminPhone(e.target.value)} /></label>
           {adminPhone && !waValid(adminPhone, cc) && <p className="error">Nomor belum sah. Contoh: 0812xxxxxxx atau {cc || '62'}812xxxxxxx.</p>}
-          <p className="muted small">Penerima pesan (penandatangan/tembusan) yang menolak lewat aplikasi mendapat tombol untuk mengabari nomor ini. Balasan berformat <span className="mono">TOLAK: alasan</span> dicatat sekretaris lewat tombol “Catat penolakan WA” di Detail dokumen. Kosong = tombol menampilkan peringatan nomor belum diatur.</p>
+          <p className="muted small">Setelah penandatangan/tembusan menolak atau meminta revisi, atau tembusan meng-ACC, aplikasi menampilkan tombol untuk mengabari nomor ini lewat WhatsApp. Balasan berformat <span className="mono">TOLAK: alasan</span> dicatat sekretaris lewat tombol “Catat penolakan WA” di Detail dokumen. Kosong = tombol menampilkan peringatan nomor belum diatur.</p>
           <label>Templat pesan<textarea className="footer-text" rows={8} maxLength={1200} value={tpl} onChange={(e) => setTpl(e.target.value)} /></label>
           <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {badan} {tautan} {tolak}'}</span>. {'{tolak}'} diganti petunjuk tolak/revisi lewat WhatsApp (templat lama tanpa {'{tolak}'} otomatis ditambah di akhir pesan). Pesan dibuka lewat WhatsApp (tombol WhatsApp di Detail dokumen), nomor diambil dari daftar tembusan di bawah.</p>
           <h4>Pesan WhatsApp sekretaris ke penandatangan</h4>

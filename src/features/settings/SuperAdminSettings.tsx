@@ -1,19 +1,21 @@
+import type { Signer } from '../../types';
 import { useEffect, useState } from 'react';
 import { MENU_ITEMS, MENU_ROLES, parseHidden } from '../../lib/sidebarMenu';
 import type { HiddenMenu } from '../../lib/sidebarMenu';
 import { Mail, MessageCircle, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { DEFAULT_CC_TEMPLATE, DEFAULT_SIGN_TEMPLATE, signMessage, ccMessage, waLink, waNumber, waValid } from '../../lib/appUrl';
+import { secretaryOf } from '../../lib/secretary';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
 import { buildVerifyUrl, renderQrBlock } from '../esign/pdfStamp';
 import type { AppSettings, CcRecipient, Profile } from '../../types';
 
-type Props = { settings: AppSettings; ccRecipients: CcRecipient[]; user: any; onSaved: () => void };
+type Props = { signers: Signer[]; settings: AppSettings; ccRecipients: CcRecipient[]; user: any; onSaved: () => void };
 const friendly = (m: string) => (/relation|schema cache|function/i.test(m) ? 'Fitur belum aktif di database. Jalankan supabase/update-v4.sql (dan update-v11.sql untuk tolak/revisi WhatsApp).' : /duplicate|unique/i.test(m) ? 'Akun tersebut sudah terhubung ke tembusan lain.' : m);
 
 /** Pengaturan khusus Super Admin: tinggi footer bawaan, WhatsApp tembusan, dan daftar tembusan. */
-export default function SuperAdminSettings({ settings, ccRecipients, user, onSaved }: Props) {
+export default function SuperAdminSettings({ signers, settings, ccRecipients, user, onSaved }: Props) {
   const sb = supabase!;
   const [height, setHeight] = useState(String(settings.footer_height_cm));
   const [fontPt, setFontPt] = useState(settings.footer_font_pt ? String(settings.footer_font_pt) : '');
@@ -22,7 +24,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
   const [certCm, setCertCm] = useState(String(settings.cert_qr_cm || 4));
   const [preview, setPreview] = useState<{ url: string; pt: number; fits: boolean } | null>(null);
   const [cc, setCc] = useState(settings.wa_country_code);
-  const [adminPhone, setAdminPhone] = useState(settings.wa_admin_phone);
+  const [adminPhone, setAdminPhone] = useState(settings.wa_admin_phone.startsWith('owner:') ? settings.wa_admin_phone : '');
   const [tpl, setTpl] = useState(settings.wa_cc_template || DEFAULT_CC_TEMPLATE);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,7 +39,7 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
   const { notify } = useToast();
   const { ask, dialog: confirmDialog } = useConfirm();
 
-  useEffect(() => { setHeight(String(settings.footer_height_cm)); setFontPt(settings.footer_font_pt ? String(settings.footer_font_pt) : ''); setQrLogo(settings.footer_qr_logo); setLogoPct(settings.footer_qr_logo_pct || 27); setCertCm(String(settings.cert_qr_cm || 4)); setCc(settings.wa_country_code); setAdminPhone(settings.wa_admin_phone); setTpl(settings.wa_cc_template || DEFAULT_CC_TEMPLATE); setSignTpl(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE); }, [settings]);
+  useEffect(() => { setHeight(String(settings.footer_height_cm)); setFontPt(settings.footer_font_pt ? String(settings.footer_font_pt) : ''); setQrLogo(settings.footer_qr_logo); setLogoPct(settings.footer_qr_logo_pct || 27); setCertCm(String(settings.cert_qr_cm || 4)); setCc(settings.wa_country_code); setAdminPhone(settings.wa_admin_phone.startsWith('owner:') ? settings.wa_admin_phone : ''); setTpl(settings.wa_cc_template || DEFAULT_CC_TEMPLATE); setSignTpl(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE); }, [settings]);
   // Pratinjau footer langsung (memakai tata letak yang sama dengan hasil PDF)
   useEffect(() => {
     const h = Number(height.replace(',', '.'));
@@ -70,7 +72,6 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
     if (!(cm >= 2 && cm <= 10)) { setMsg({ kind: 'error', text: 'Ukuran barcode sertifikat 2–10 cm.' }); return; }
     const code = cc.replace(/[^0-9]/g, '');
     if (!code) { setMsg({ kind: 'error', text: 'Kode negara WhatsApp wajib diisi (mis. 62).' }); return; }
-    if (adminPhone.trim() && !waValid(adminPhone, code)) { setMsg({ kind: 'error', text: 'Nomor WhatsApp sekretaris belum sah. Contoh: 0812xxxxxxx atau 62812xxxxxxx.' }); return; }
     setBusy(true);
     const rows = [
       { key: 'footer_height_cm', value: String(Math.round(h * 100) / 100) },
@@ -169,9 +170,14 @@ export default function SuperAdminSettings({ settings, ccRecipients, user, onSav
           <div hidden={tab !== 'wa'}>
           <h4>Pesan WhatsApp ke tembusan</h4>
           <label>Kode negara nomor HP<input value={cc} inputMode="numeric" maxLength={4} onChange={(e) => setCc(e.target.value)} /></label>
-          <label>Nomor WhatsApp sekretaris/admin (penerima balasan tolak/revisi)<input value={adminPhone} inputMode="tel" placeholder="0812xxxxxxx" onChange={(e) => setAdminPhone(e.target.value)} /></label>
-          {adminPhone && !waValid(adminPhone, cc) && <p className="error">Nomor belum sah. Contoh: 0812xxxxxxx atau {cc || '62'}812xxxxxxx.</p>}
-          <p className="muted small">Setelah penandatangan/tembusan menolak atau meminta revisi, atau tembusan meng-ACC, aplikasi menampilkan tombol untuk mengabari nomor ini lewat WhatsApp. Balasan berformat <span className="mono">TOLAK: alasan</span> dicatat sekretaris lewat tombol “Catat penolakan WA” di Detail dokumen. Kosong = tombol menampilkan peringatan nomor belum diatur.</p>
+          <label>Sekretaris penerima balasan (dari Database Pengurus)<select value={adminPhone} onChange={(e) => setAdminPhone(e.target.value)}>
+            <option value="">Otomatis: pengurus berjabatan Sekretaris Umum</option>
+            {signers.map((x) => <option key={x.id} value={`owner:${x.id}`}>{x.full_name} — {x.position}</option>)}
+          </select></label>
+          {(() => { const p = secretaryOf(adminPhone, signers); return p && waValid(p.phone, cc)
+            ? <p className="muted small">Dikirim ke {p.full_name}, +{waNumber(p.phone, cc)}.</p>
+            : <p className="error">{p ? `Nomor HP ${p.full_name} kosong/tidak valid. Isi di Database Pengurus.` : 'Sekretaris Umum tidak ditemukan. Pilih dari daftar.'}</p>; })()}
+          <p className="muted small">Setelah penandatangan/tembusan menolak atau meminta revisi, atau tembusan meng-ACC, aplikasi menampilkan tombol untuk mengabari nomor ini lewat WhatsApp. Balasan berformat <span className="mono">TOLAK: alasan</span> dicatat sekretaris lewat tombol “Catat penolakan WA” di Detail dokumen. Nomor mengikuti Database Pengurus.</p>
           <label>Templat pesan<textarea className="footer-text" rows={8} maxLength={1200} value={tpl} onChange={(e) => setTpl(e.target.value)} /></label>
           <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {badan} {tautan} {tolak}'}</span>. {'{tolak}'} diganti petunjuk tolak/revisi lewat WhatsApp (templat lama tanpa {'{tolak}'} otomatis ditambah di akhir pesan). Pesan dibuka lewat WhatsApp (tombol WhatsApp di Detail dokumen), nomor diambil dari daftar tembusan di bawah.</p>
           <h4>Pesan WhatsApp sekretaris ke penandatangan</h4>

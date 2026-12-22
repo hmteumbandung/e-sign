@@ -1,3 +1,4 @@
+import type { Signer } from '../../types';
 import { useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -5,7 +6,7 @@ import { DEFAULT_FOOTER_TEXT } from '../esign/pdfStamp';
 import SuperAdminSettings from './SuperAdminSettings';
 import type { AppSettings, CcRecipient } from '../../types';
 
-type Props = { settings: AppSettings; user: any; isAdmin: boolean; isSuperAdmin?: boolean; ccRecipients?: CcRecipient[]; onSaved: () => void };
+type Props = { signers: Signer[]; settings: AppSettings; user: any; isAdmin: boolean; isSuperAdmin?: boolean; ccRecipients?: CcRecipient[]; onSaved: () => void };
 
 const preview = (fmt: string, pad: string) => {
   const d = new Date();
@@ -18,7 +19,7 @@ const preview = (fmt: string, pad: string) => {
 };
 
 /** Pengaturan bersama: format nomor surat, teks footer QR, dan batas pengingat dokumen tertunda. */
-export default function SettingsPage({ settings, user, isAdmin, isSuperAdmin = false, ccRecipients = [], onSaved }: Props) {
+export default function SettingsPage({ signers, settings, user, isAdmin, isSuperAdmin = false, ccRecipients = [], onSaved }: Props) {
   const [fmt, setFmt] = useState(settings.number_format);
   const [reset, setReset] = useState(settings.number_reset);
   const [pad, setPad] = useState(settings.number_pad);
@@ -81,7 +82,7 @@ export default function SettingsPage({ settings, user, isAdmin, isSuperAdmin = f
         {msg && <p className={msg.kind === 'ok' ? 'ok' : 'error'} role="status">{msg.text}</p>}
       </form>
     </section>
-    {isSuperAdmin && <SuperAdminSettings settings={settings} ccRecipients={ccRecipients} user={user} onSaved={onSaved} />}
+    {isSuperAdmin && <SuperAdminSettings signers={signers} settings={settings} ccRecipients={ccRecipients} user={user} onSaved={onSaved} />}
     </>
   );
 }

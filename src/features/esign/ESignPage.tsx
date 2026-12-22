@@ -10,14 +10,15 @@ import { buildCertUrl, DEFAULT_FOOTER_TEXT, QR_DEFAULT_H_CM, QR_DEFAULT_W_CM, bu
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { docFileName } from '../../lib/fileName';
 import CcWhatsApp from '../../components/CcWhatsApp';
+import SignerWhatsApp from '../../components/SignerWhatsApp';
 import RejectWhatsApp from '../../components/RejectWhatsApp';
 import NumberPlanner from '../documents/NumberPlanner';
 import { defaultPlan, fetchDocNumber, type NumberPlan } from '../../lib/numberPlan';
 import { traceSignature, vectorToDataUrl, type SigVector } from './signatureVector';
-import { CM, ccMessage, rejectReportText, signLink, tembusanLink, waLink, waValid } from '../../lib/appUrl';
+import { CM, ccMessage, rejectReportText, signLink, signMessage, tembusanLink, waLink, waValid } from '../../lib/appUrl';
 import type { AppSettings, CcRecipient, DocCc, DocGroup, DocSigner } from '../../types';
 
-type Signer = { id: string; full_name: string; position: string; signature_path: string | null; user_id?: string | null; status?: string };
+type Signer = { id: string; full_name: string; position: string; signature_path: string | null; user_id?: string | null; status?: string; phone?: string | null };
 type Props = { certMenu?: boolean; signers: Signer[]; groups?: DocGroup[]; settings?: AppSettings; ccRecipients?: CcRecipient[]; docCc?: DocCc[]; onSettingsSaved?: () => void; user: any; role: string | null; reload: () => void };
 type PendingDoc = { id: string; document_number: string; title: string; signer_name: string | null; signer_user_id?: string | null; verification_id: string; sha256: string | null; file_path: string | null; group_id?: string | null; letter_type?: string | null; sign_mode?: string; revision?: number; original_sha256?: string | null };
 type Extra = { id: string; page: number; x: number; y: number; w: number };
@@ -127,6 +128,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   const [result, setResult] = useState<Result | null>(null);
   /** tembusan yang perlu diberi tahu lewat WhatsApp setelah dokumen selesai diarsipkan */
   const [ccNotify, setCcNotify] = useState<{ docId: string; number: string; title: string; group: string; items: DocCc[] } | null>(null);
+  const [nextNotify, setNextNotify] = useState<{ step: DocSigner; phone?: string | null; text: string } | null>(null);
   const [viewResult, setViewResult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -537,9 +539,10 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
     setSaveState('saving');
     setSaveMsg('');
     setCcNotify(null);
+    setNextNotify(null);
     // Buka tab kosong SEKARANG (dalam klik pengguna) agar tidak diblokir peramban; diarahkan ke WhatsApp tembusan setelah tersimpan.
     let waTab: Window | null = null;
-    if (ccHeld) { try { waTab = window.open('about:blank', '_blank'); if (waTab) waTab.document.title = 'Membuka WhatsApp…'; } catch { waTab = null; } }
+    if (ccHeld || (sourceDoc && !isFinal)) { try { waTab = window.open('about:blank', '_blank'); if (waTab) waTab.document.title = 'Membuka WhatsApp…'; } catch { waTab = null; } }
     const stepNo = activeStep?.step ?? 1;
     const path = sourceDoc ? `${result.verificationId}-s${stepNo}-${Date.now()}-signed.pdf` : `${result.verificationId}-signed.pdf`;
     let uploaded = false;
@@ -594,8 +597,22 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
       setSaveState('saved');
       setSaveMsg((completed ? 'Dokumen diarsipkan. QR pada dokumen sekarang dapat diverifikasi.' : 'Tanda tangan Anda tersimpan. Dokumen menunggu penandatangan berikutnya; QR dipasang oleh penandatangan terakhir.') + warn);
       reload();
-      // Setelah dokumen final: langsung arahkan ke WhatsApp tembusan
       let opened = false;
+      // Belum final: beri tahu penandatangan berikutnya (nomor dari Database Pengurus)
+      if (!completed && sourceDoc) {
+        const next = docSteps.filter((s) => s.status === 'pending' && s.id !== activeStep?.id).sort((a, b) => a.step - b.step)[0];
+        if (next) {
+          const phone = signers.find((x) => x.id === next.owner_id)?.phone;
+          const text = signMessage(settings?.wa_sign_template, { name: next.signer_name, number: docNumber.trim() || sourceDoc.document_number, title: docTitle.trim(), group: groups.find((g) => g.id === sourceDoc.group_id)?.name || '', url: signLink(sourceDoc.id) });
+          setNextNotify({ step: next, phone, text });
+          if (waTab && waValid(phone, settings?.wa_country_code)) {
+            waTab.location.href = waLink(phone, text, settings?.wa_country_code);
+            opened = true;
+            if (canShareFooter) supabase.rpc('mark_document_signer_sent', { p_step: next.id }).then(() => reload());
+          }
+        }
+      }
+      // Setelah dokumen final: langsung arahkan ke WhatsApp tembusan
       if (completed && savedId) {
         const cr = await supabase.from('document_cc').select('*').eq('document_id', savedId);
         const pend = ((cr.data || []) as DocCc[]).filter((c) => c.status !== 'approved');
@@ -929,6 +946,16 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
             {ccHeld && <p className="notice">Dokumen ini memiliki tembusan, jadi belum dapat diunduh. Simpan ke arsip; tembusan meng-ACC di menu Tembusan, lalu dokumen dapat diunduh dari Manajemen Dokumen.</p>}
             {saveState !== 'saved' && !canArchive && <p className="notice">Dokumen baru dapat diverifikasi setelah dokumen diarsipkan. {archiveBlockReason}</p>}
             {saveMsg && <p className={saveState === 'saved' ? 'ok' : 'error'}>{saveMsg}</p>}
+            {saveState === 'saved' && nextNotify && (
+              <div className="cc-notify" role="region" aria-label="Beri tahu penandatangan berikutnya">
+                <h4><MessageCircle size={16} />Beri tahu penandatangan berikutnya</h4>
+                <p className="muted small">WhatsApp dibuka otomatis bila nomornya sah; tekan Kirim di WhatsApp.</p>
+                <div className="share-row">
+                  <span>{nextNotify.step.signer_name}</span>
+                  <SignerWhatsApp step={nextNotify.step} phone={nextNotify.phone} text={nextNotify.text} country={settings?.wa_country_code} canMark={canShareFooter} onMarked={reload} />
+                </div>
+              </div>
+            )}
             {saveState === 'saved' && ccNotify && (
               <div className="cc-notify" role="region" aria-label="Kirim WhatsApp ke tembusan">
                 <h4><MessageCircle size={16} />Beri tahu tembusan lewat WhatsApp</h4>

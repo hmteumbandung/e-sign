@@ -1,13 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Minus, Plus, X } from 'lucide-react';
+import PdfViewer from '../esign/PdfViewer';
 import { paginate } from './paginate';
 import { supabase } from '../../lib/supabase';
 
 type Item = { id: string; title: string; file_path: string; version: number };
-type Props = { tpl: Item; subtitle: string; index: number; total: number; onStep: (d: number) => void; onClose: () => void; onDownload: () => void };
+type Props = { tpl: Item; subtitle: string; index: number; total: number; onStep: (d: number) => void; onClose: () => void; onDownload: () => void; canUpload?: boolean };
 
 /** Pratinjau berkas .docx yang diunggah: halaman, kop, dan tata letak mengikuti isi berkas. */
-export default function TemplatePreview({ tpl, subtitle, index, total, onStep, onClose, onDownload }: Props) {
+export default function TemplatePreview({ tpl, subtitle, index, total, onStep, onClose, onDownload, canUpload }: Props) {
+  const [pdf, setPdf] = useState<Uint8Array | null>(null); // PDF ekspor dari Word = tampilan persis aslinya
+  const [pdfPage, setPdfPage] = useState(1);
+  const [upload, setUpload] = useState('');
+  const [reload, setReload] = useState(0);
+  const pdfPath = `${tpl.file_path}.pdf`;
+
+  async function uploadPdf(file?: File) {
+    if (!file || !supabase) return;
+    if (String.fromCharCode(...new Uint8Array(await file.slice(0, 5).arrayBuffer())) !== '%PDF-') { setUpload('Berkas bukan PDF.'); return; }
+    setUpload('Mengunggah…');
+    const r = await supabase.storage.from('templates').upload(pdfPath, file, { contentType: 'application/pdf', upsert: true, cacheControl: '0' });
+    if (r.error) { setUpload(/mime|type/i.test(r.error.message) ? 'PDF ditolak database. Jalankan supabase/update-v13.sql.' : `Gagal: ${r.error.message}`); return; }
+    setUpload(''); setReload((n) => n + 1);
+  }
   const stage = useRef<HTMLDivElement>(null);
   const doc = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'load' | 'ok' | 'error'>('load');
@@ -28,11 +43,18 @@ export default function TemplatePreview({ tpl, subtitle, index, total, onStep, o
     let off = false;
     const host = doc.current!;
     host.innerHTML = '';
-    setState('load'); setError(''); setPages(0); setZoom(null);
+    setState('load'); setError(''); setPages(0); setZoom(null); setPdf(null); setPdfPage(1); setUpload('');
     stage.current?.scrollTo(0, 0);
     (async () => {
       try {
         if (!supabase) throw new Error('Database belum terhubung.');
+        const p = await supabase.storage.from('templates').download(pdfPath);
+        if (off) return;
+        if (p.data) {
+          const bytes = new Uint8Array(await p.data.arrayBuffer());
+          if (off) return;
+          setPdf(bytes); setState('ok'); return;
+        }
         const r = await supabase.storage.from('templates').download(tpl.file_path);
         if (r.error || !r.data) throw new Error(r.error?.message || 'berkas tidak ditemukan');
         const { renderAsync } = await import('docx-preview');
@@ -52,7 +74,7 @@ export default function TemplatePreview({ tpl, subtitle, index, total, onStep, o
       }
     })();
     return () => { off = true; };
-  }, [tpl.file_path, measure]);
+  }, [tpl.file_path, pdfPath, reload, measure]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -69,13 +91,16 @@ export default function TemplatePreview({ tpl, subtitle, index, total, onStep, o
     <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="tpv-dlg" role="dialog" aria-modal="true" aria-labelledby="tpv-title">
         <header className="tpv-bar">
-          <div className="tpv-name"><h3 id="tpv-title">{tpl.title}</h3><small>{subtitle} · v{tpl.version}{pages > 0 && ` · ${pages} halaman`}</small></div>
+          <div className="tpv-name"><h3 id="tpv-title">{tpl.title}</h3><small>{subtitle} · v{tpl.version}{pdf ? ' · PDF asli' : pages > 0 && ` · ${pages} halaman · perkiraan`}</small></div>
+          {canUpload && <label className="button ghost sm" title="Di Word: Simpan Sebagai → PDF, lalu unggah di sini">{pdf ? 'Ganti PDF' : 'Unggah PDF asli'}<input type="file" accept="application/pdf" hidden onChange={(e) => { void uploadPdf(e.target.files?.[0]); e.target.value = ''; }} /></label>}
           <button type="button" className="button primary sm" onClick={onDownload}><Download size={14} />Unduh</button>
           <button type="button" className="icon-btn" aria-label="Tutup pratinjau" autoFocus onClick={onClose}><X size={18} /></button>
         </header>
         <div className="tpv-stage" ref={stage}>
           {state === 'load' && <p className="tpv-msg" role="status">Memuat pratinjau…</p>}
           {state === 'error' && <p className="notice">Pratinjau gagal dimuat: {error}. Unduh berkas untuk membukanya di Word.</p>}
+          {upload && <p className="tpv-msg" role="status">{upload}</p>}
+          {pdf && <div className="tpv-pdf"><PdfViewer data={pdf} page={pdfPage} onPageChange={setPdfPage} /></div>}
           <div ref={doc} style={{ zoom: state === 'ok' ? scale : 1, visibility: state === 'ok' ? 'visible' : 'hidden' }} />
         </div>
         <footer className="tpv-bar tpv-foot">
@@ -84,7 +109,7 @@ export default function TemplatePreview({ tpl, subtitle, index, total, onStep, o
             <span>{index + 1} / {total}</span>
             <button type="button" className="icon-btn" aria-label="Template berikutnya" disabled={index >= total - 1} onClick={() => onStep(1)}><ChevronRight size={18} /></button>
           </div>
-          <div className="tpv-group">
+          <div className="tpv-group" hidden={Boolean(pdf)}>
             <button type="button" className="icon-btn" aria-label="Perkecil" onClick={() => step(-0.1)}><Minus size={16} /></button>
             <button type="button" className="button ghost sm" title="Pas lebar layar" onClick={() => setZoom(null)}>{Math.round(scale * 100)}%</button>
             <button type="button" className="icon-btn" aria-label="Perbesar" onClick={() => step(0.1)}><Plus size={16} /></button>

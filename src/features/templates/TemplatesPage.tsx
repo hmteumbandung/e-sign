@@ -147,7 +147,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
     const r = await supabase.from('letter_templates').delete().in('id', builtin.map((t) => t.id)).select('file_path');
     if (r.error) notify(`Gagal menghapus: ${r.error.message}`, 'error');
     else {
-      if (r.data?.length) await supabase.storage.from('templates').remove(r.data.map((x: any) => x.file_path));
+      if (r.data?.length) await supabase.storage.from('templates').remove(r.data.flatMap((x: any) => [x.file_path, `${x.file_path}.pdf`]));
       notify(`${r.data?.length || 0} template bawaan dihapus.`, 'success');
     }
     setBulk('');
@@ -207,7 +207,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
         if (up.error) { failed++; lastErr = up.error.message; if (notReady(lastErr)) break; continue; }
         const r = await supabase.from('letter_templates').update({ file_path: path, file_name: p.file, file_size: data.length, version, updated_by: user.id, updated_at: now }).eq('id', cur.id);
         if (r.error) { await supabase.storage.from('templates').remove([path]); failed++; lastErr = r.error.message; continue; }
-        await supabase.storage.from('templates').remove([cur.path]);
+        await supabase.storage.from('templates').remove([cur.path, `${cur.path}.pdf`]);
         known.set(key, { id: cur.id, version, path });
         updated++;
       } else {
@@ -243,7 +243,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
     if (!ok) return;
     const r = await supabase.from('letter_templates').delete().eq('id', t.id);
     if (r.error) { notify(`Gagal menghapus: ${r.error.message}`, 'error'); return; }
-    await supabase.storage.from('templates').remove([t.file_path]); // baris sudah terhapus; gagal hapus file tidak fatal
+    await supabase.storage.from('templates').remove([t.file_path, `${t.file_path}.pdf`]); // baris sudah terhapus; gagal hapus file tidak fatal
     notify('Template dihapus.', 'success');
     await load();
   }
@@ -314,7 +314,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
       </section>
 
       {edit && user && <TemplateForm userId={user.id} groups={sortedGroups} tpl={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={async (msg) => { setEdit(null); notify(msg, 'success'); await load(); }} />}
-      {preview && <TemplatePreview tpl={preview} subtitle={`${groupName(preview.group_id)} · ${jenisLabel(preview.letter_type) || 'Umum'}`} index={ordered.findIndex((t) => t.id === preview.id)} total={ordered.length} onStep={(d) => setPreview(ordered[ordered.findIndex((t) => t.id === preview.id) + d] || preview)} onClose={() => setPreview(null)} onDownload={() => download(preview)} />}
+      {preview && <TemplatePreview canUpload={isSuper} tpl={preview} subtitle={`${groupName(preview.group_id)} · ${jenisLabel(preview.letter_type) || 'Umum'}`} index={ordered.findIndex((t) => t.id === preview.id)} total={ordered.length} onStep={(d) => setPreview(ordered[ordered.findIndex((t) => t.id === preview.id) + d] || preview)} onClose={() => setPreview(null)} onDownload={() => download(preview)} />}
       {dialog}
     </>
   );
@@ -354,7 +354,7 @@ function TemplateForm({ userId, groups, tpl, onClose, onSaved }: { userId: strin
         if (up.error) throw up.error;
         const r = await supabase.from('letter_templates').update({ ...meta, file_path: newPath, file_name: file.name, file_size: file.size, version }).eq('id', tpl.id);
         if (r.error) throw r.error;
-        await supabase.storage.from('templates').remove([tpl.file_path]); // versi lama; gagal hapus tidak fatal
+        await supabase.storage.from('templates').remove([tpl.file_path, `${tpl.file_path}.pdf`]); // versi lama; gagal hapus tidak fatal
         await onSaved(`Template diperbarui ke versi ${version}.`);
       } else {
         const r = await supabase.from('letter_templates').update(meta).eq('id', tpl.id);

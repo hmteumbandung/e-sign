@@ -359,3 +359,13 @@ details.set-card { display: block; } details.set-card > * + * { margin-top: 10px
 .set-card input[type="checkbox"] { width: auto; }
 .set-save { position: sticky; bottom: 0; z-index: 3; background: #fff; border-top: 1px solid #e3e8f0; padding: 10px 0 calc(10px + env(safe-area-inset-bottom, 0px)); margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; }
 .set-card textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; line-height: 1.5; border: 1px solid #c5cfdd; border-radius: 10px; padding: 10px 12px; }
+
+/* ===== Kartu statistik Dashboard: ikon kontras, angka sejajar ===== */
+.stats .stat { align-items: flex-start; text-decoration: none; color: inherit; }
+.stats .stat strong { display: block; line-height: 1.1; margin-bottom: 4px; }
+.stats .stat span { display: block; line-height: 1.35; font-size: 13px; }
+.stats .stat .stat-icon { flex: none; background: #e8f0ff; color: #1d4ed8; }
+.stats .stat:nth-child(2) .stat-icon { background: #dff5f3; color: #0f6b73; }
+.stats .stat:nth-child(3) .stat-icon { background: #e7ebf5; color: #1b2f5e; }
+.stats .stat:nth-child(4) .stat-icon { background: #e3f4e8; color: #17663a; }
+.stats .stat:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }

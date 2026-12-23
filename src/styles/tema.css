@@ -216,9 +216,6 @@ a.user-pill:hover { background: var(--blue-50); }
   width: 48px; height: 48px; border-radius: 15px; color: #fff; background: var(--chip-blue); box-shadow: var(--chip-shadow); flex: none;
 }
 .stat-icon svg { width: 23px; height: 23px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25)); }
-.stat:nth-child(2) .stat-icon { background: var(--chip-teal); }
-.stat:nth-child(3) .stat-icon { background: var(--chip-navy); }
-.stat:nth-child(4) .stat-icon { background: var(--chip-sky); }
 .stat:nth-child(2)::after { background: radial-gradient(circle, rgba(34, 188, 203, 0.14), transparent 70%); }
 .stat strong { font: 800 26px Manrope; letter-spacing: -0.5px; color: var(--navy-800); }
 .stat span { color: var(--muted-ink); font-size: 12px; font-weight: 500; }

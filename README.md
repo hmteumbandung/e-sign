@@ -408,3 +408,6 @@ Akun **secretary** yang tertaut ke Database Pengurus dengan jabatan **"Sekretari
 
 ### v12.42 — Penyetingan folder tiap Sekretaris Departemen
 Pengaturan → Pengaturan Super Admin → tab **Sekretaris departemen**: daftar akun sekretaris, tiap akun punya pilihan **Otomatis** (dikenali dari jabatan/departemen), **Tidak dibatasi**, atau folder tertentu; status "Belum diatur" (merah) bila departemen tak dikenali. Disimpan di kunci `sekdep_map` (tidak mengubah tabel). Wajib menjalankan `supabase/update-v12-sekdep-setelan.sql` (setelah `update-v12-batas-sekdep.sql`) agar database memakai setelan ini; aplikasi dan database memakai urutan yang sama: setelan eksplisit lebih dulu, lalu pengenalan otomatis.
+
+## v12.43 — Formulir "Unggah dokumen PDF" dirapikan
+Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; setiap kolom berikon (nomor, perihal, jenis, badan/departemen) dengan keterangan singkat di bawahnya sehingga kolom sejajar; pilihan berkas berupa kotak unggah besar yang menampilkan nama dan ukuran file; opsi WhatsApp berupa kartu berikon. Hanya tampilan; logika unggah tidak berubah.

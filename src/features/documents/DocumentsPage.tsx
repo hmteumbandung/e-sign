@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import GroupIcon from '../../components/GroupIcon';
-import { X, ChevronDown, Archive, Building2, Eye, FileSpreadsheet, FileText, FolderCog, FolderInput, List, Lock, MessageCircle, Search, Trash2, UploadCloud } from 'lucide-react';
+import { X, ChevronDown, Archive, Building2, Eye, FileSpreadsheet, FileText, FileUp, FolderCog, Hash, PenLine, Tag, Type, FolderInput, List, Lock, MessageCircle, Search, Trash2, UploadCloud } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { useToast } from '../../components/Toast';
@@ -652,34 +652,46 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
       <section className="panel">
         <h3>Unggah dokumen PDF</h3>
         {!user ? <p className="notice">Login admin diperlukan untuk mengunggah dokumen.</p> : (
-          <form className="form-grid" onSubmit={upload}>
-            <label>Nomor surat <small className="muted">(otomatis, dapat diubah)</small>
+          <form className="form-grid upload-form" onSubmit={upload}>
+            <h4 className="uf-sec full"><FileText size={16} />Identitas surat</h4>
+            <label className="uf"><span className="uf-l"><Hash size={15} />Nomor surat</span>
               <input required value={number} onChange={(e) => { setNumTouched(true); setNumber(e.target.value); }} placeholder="001.02/BPH-HMTE/IN/XII/2026" />
+              <small className="uf-hint">{numTouched ? 'Diubah manual.' : 'Otomatis dari pengaturan penomoran di bawah; dapat diubah.'}{numTouched && <> <button type="button" className="linklike" onClick={() => setNumTouched(false)}>Kembali ke otomatis</button></>}</small>
             </label>
-            <label>Perihal / nama dokumen<input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Surat Undangan Rapat" /></label>
-            <label>Jenis surat
+            <label className="uf"><span className="uf-l"><Type size={15} />Perihal / nama dokumen</span>
+              <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Surat Undangan Rapat" />
+              <small className="uf-hint">Judul yang tampil di daftar dan halaman verifikasi.</small>
+            </label>
+            <label className="uf"><span className="uf-l"><Tag size={15} />Jenis surat</span>
               <select required value={upType} onChange={(e) => setUpType(e.target.value)}>
                 <option value="">Pilih jenis surat…</option>
                 {JENIS_SURAT.map((j) => <option key={j.code} value={j.code}>{j.code} · {j.name} ({j.abbr})</option>)}
               </select>
             </label>
             {groupsReady && (
-              <label>Badan/Departemen
+              <label className="uf"><span className="uf-l"><Building2 size={15} />Badan/Departemen</span>
                 <select required value={upGroup} onChange={(e) => setUpGroup(e.target.value)}>
                   <option value="">Pilih badan/departemen…</option>
                   {uploadGroups.map((g) => <option value={g.id} key={g.id}>{g.name}</option>)}
                 </select>
-                {scoped && <small className="muted">{scope!.groupId ? 'Sekretaris departemen hanya dapat mengunggah ke folder departemennya.' : 'Departemen akun Anda belum dikenali. Minta admin mengisi kolom Departemen pada Database Pengurus.'}</small>}
+                {scoped && <small className="uf-hint">{scope!.groupId ? 'Sekretaris departemen hanya dapat mengunggah ke folder departemennya.' : 'Departemen akun Anda belum dikenali. Minta admin mengisi kolom Departemen pada Database Pengurus.'}</small>}
               </label>
             )}
-            <NumberPlanner plan={plan} onChange={(p) => { setPlan(p); setNumTouched(false); }} />
-            <label>File PDF<input required type="file" accept="application/pdf,.pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
+            <div className="full"><NumberPlanner plan={plan} onChange={(p) => { setPlan(p); setNumTouched(false); }} /></div>
+
+            <h4 className="uf-sec full"><UploadCloud size={16} />Berkas</h4>
+            <label className={`uf-file full${file ? ' has' : ''}`}>
+              <input required type="file" accept="application/pdf,.pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} aria-label="File PDF" />
+              <FileUp size={26} />
+              <span className="uf-file-t">{file ? file.name : 'Pilih atau seret file PDF ke sini'}</span>
+              <small>{file ? `${(file.size / 1024 / 1024).toFixed(2)} MB · klik untuk mengganti` : 'Format PDF. Hash SHA-256 dihitung otomatis saat upload.'}</small>
+            </label>
+
+            <h4 className="uf-sec full"><PenLine size={16} />Penandatanganan</h4>
             <div className="full">
-              <span className="lbl">Penandatangan</span>
               <SignerListEditor owners={activeOwners} value={ownerIds} mode={mode} onChange={(v, m) => { setOwnerIds(v); setMode(m); }} />
             </div>
-            {numTouched && <div className="full"><button type="button" className="button ghost sm" onClick={() => setNumTouched(false)}>Kembali ke nomor otomatis</button></div>}
-            <label className="check small" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={autoWa} onChange={(e) => setAutoWa(e.target.checked)} />Setelah upload, langsung buka WhatsApp untuk memberi tahu penandatangan</label>
+            <label className="uf-opt full"><input type="checkbox" checked={autoWa} onChange={(e) => setAutoWa(e.target.checked)} /><MessageCircle size={18} /><span><b>Beri tahu penandatangan lewat WhatsApp</b><small>Setelah upload, WhatsApp langsung terbuka dengan pesan siap kirim.</small></span></label>
             {upMsg && <ResultNote kind={upMsg.kind} style={{ gridColumn: '1 / -1' }}>{upMsg.text}</ResultNote>}
             {signNotify && (
               <div className="cc-notify" style={{ gridColumn: '1 / -1' }} role="region" aria-label="Kirim WhatsApp ke penandatangan">

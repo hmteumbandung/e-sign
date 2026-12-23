@@ -415,3 +415,34 @@ table.resp tr.detail-row > td::before { content: none; }
 .sekdep-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #e2e8f2; border-radius: 12px; background: #fff; }
 .sekdep-who { display: flex; flex-direction: column; min-width: 0; } .sekdep-who b, .sekdep-who small { overflow-wrap: anywhere; } .sekdep-who small { color: #64748b; font-size: 12px; }
 @media (max-width: 700px) { .sekdep-row { grid-template-columns: 1fr; } }
+
+/* ===== Formulir unggah dokumen: rapi, berikon ===== */
+.upload-form { align-items: start; gap: 14px 18px; }
+.upload-form .full { grid-column: 1 / -1; }
+.uf-sec { display: flex; align-items: center; gap: 8px; margin: 6px 0 -4px; padding-top: 12px; border-top: 1px solid #e8edf5; font-size: 14px; color: #1b2f5e; }
+.uf-sec:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+.uf { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.uf-l { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13px; color: #334155; }
+.uf-l svg { color: #2563eb; flex: none; }
+.uf-hint { color: #64748b; font-size: 12px; line-height: 1.4; font-weight: 400; }
+.uf .linklike { background: none; border: 0; padding: 0; color: #2563eb; cursor: pointer; text-decoration: underline; font: inherit; }
+.upload-form .uf input, .upload-form .uf select { width: 100%; min-height: 44px; }
+.uf-file { position: relative; display: grid; justify-items: center; gap: 4px; padding: 22px 16px; border: 2px dashed #b9c7df; border-radius: 14px; background: #f7f9fd; color: #475569; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+.uf-file:hover, .uf-file:focus-within { border-color: #2563eb; background: #eef4ff; }
+.uf-file svg { color: #2563eb; }
+.uf-file input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.uf-file-t { font-weight: 700; color: #1b2437; overflow-wrap: anywhere; }
+.uf-file small { color: #64748b; font-size: 12px; }
+.uf-file.has { border-style: solid; border-color: #249b62; background: #eef9f3; } .uf-file.has svg { color: #249b62; }
+.uf-opt { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #d8dfeb; border-radius: 12px; background: #fff; cursor: pointer; }
+.uf-opt:has(input:checked) { border-color: #249b62; background: #f1faf5; }
+.uf-opt > svg { color: #249b62; flex: none; }
+.uf-opt span { display: flex; flex-direction: column; } .uf-opt small { color: #64748b; font-size: 12px; }
+.uf-opt input { width: 20px; height: 20px; flex: none; }
+.upload-form .form-actions { grid-column: 1 / -1; display: flex; }
+@media (max-width: 700px) { .uf-file { padding: 18px 12px; } .upload-form .form-actions .button { width: 100%; justify-content: center; } }
+.upload-form .uf-opt { display: flex; flex-direction: row; align-items: center; gap: 12px; }
+.upload-form .uf-opt > span { display: flex; flex-direction: column; gap: 2px; }
+.upload-form .uf-opt input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; padding: 0; }
+.upload-form .uf input, .upload-form .uf select { font-size: 15px; }
+@media (max-width: 700px) { .upload-form .uf input, .upload-form .uf select { font-size: 16px; } }

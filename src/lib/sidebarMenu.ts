@@ -29,3 +29,14 @@ export function isMenuHidden(raw: string | undefined | null, role: string | unde
   if (role !== 'secretary' && role !== 'signer') return false;
   return (parseHidden(raw)[role] || []).includes(path);
 }
+
+/** Menu yang dapat ditampilkan untuk tamu (belum login). Menu khusus peran tidak termasuk. */
+export const GUEST_ITEMS = MENU_ITEMS.filter((m) => !['/surat-masuk', '/template-surat', '/tembusan', '/profil'].includes(m.path));
+/** Daftar menu tamu yang DISEMBUNYIKAN (JSON array di app_settings.sidebar_guest). Kosong/rusak = tidak ada yang disembunyikan. */
+export function parseGuestHidden(raw?: string | null): string[] {
+  try {
+    const a = JSON.parse(raw || '[]');
+    return Array.isArray(a) ? a.filter((x) => typeof x === 'string' && GUEST_ITEMS.some((m) => m.path === x && !m.locked)) : [];
+  } catch { return []; }
+}
+export const isGuestMenuHidden = (raw: string | undefined | null, path: string) => parseGuestHidden(raw).includes(path);

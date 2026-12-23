@@ -12,6 +12,7 @@ import { buildVerifyUrl, renderQrBlock } from '../esign/pdfStamp';
 import type { AppSettings, CcRecipient, Profile } from '../../types';
 import { ErrorNote, ResultNote } from '../../components/StateBlocks';
 import { DEFAULT_FOOTER_TEXT } from '../esign/pdfStamp';
+import { GUEST_ITEMS, parseGuestHidden } from '../../lib/sidebarMenu';
 import { SIG_METHODS, activeSigMethods, type Tab } from '../esign/esignUtils';
 
 type Props = { signers: Signer[]; settings: AppSettings; ccRecipients: CcRecipient[]; user: any; onSaved: () => void };
@@ -41,10 +42,12 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
   const [testPhone, setTestPhone] = useState('');
   const [tab, setTab] = useState<'footer' | 'wa' | 'cc' | 'menu' | 'sig'>('footer');
   const [sigOn, setSigOn] = useState<Tab[]>(() => activeSigMethods(settings.sig_methods));
+  const [guestHidden, setGuestHidden] = useState<string[]>(() => parseGuestHidden(settings.sidebar_guest));
   const [hidden, setHidden] = useState<HiddenMenu>(() => parseHidden(settings.sidebar_menu));
   const { notify } = useToast();
   const { ask, dialog: confirmDialog } = useConfirm();
 
+  useEffect(() => { setGuestHidden(parseGuestHidden(settings.sidebar_guest)); }, [settings.sidebar_guest]);
   useEffect(() => { setSigOn(activeSigMethods(settings.sig_methods)); setWidth(String(settings.footer_width_cm || 17)); setFooterTxt(settings.footer_text || DEFAULT_FOOTER_TEXT); setHeight(String(settings.footer_height_cm)); setFontPt(settings.footer_font_pt ? String(settings.footer_font_pt) : ''); setQrLogo(settings.footer_qr_logo); setLogoPct(settings.footer_qr_logo_pct || 27); setCertCm(String(settings.cert_qr_cm || 4)); setCc(settings.wa_country_code); setAdminPhone(settings.wa_admin_phone.startsWith('owner:') ? settings.wa_admin_phone : ''); setTpl(settings.wa_cc_template || DEFAULT_CC_TEMPLATE); setSignTpl(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE); }, [settings]);
   // Pratinjau footer langsung (memakai tata letak yang sama dengan hasil PDF)
   useEffect(() => {
@@ -95,6 +98,7 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
       { key: 'wa_sign_template', value: signTpl.trim() === DEFAULT_SIGN_TEMPLATE ? '' : signTpl.trim() },
       { key: 'wa_admin_phone', value: adminPhone.trim() },
       { key: 'sig_methods', value: sigOn.length === SIG_METHODS.length ? '' : sigOn.join(',') },
+      { key: 'sidebar_guest', value: guestHidden.length ? JSON.stringify(guestHidden) : '' },
       { key: 'sidebar_menu', value: JSON.stringify({ secretary: hidden.secretary || [], signer: hidden.signer || [] }) },
     ].map((r) => ({ ...r, updated_by: user.id, updated_at: new Date().toISOString() }));
     const r = await sb.from('app_settings').upsert(rows);
@@ -190,6 +194,20 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
               ))}
             </div>
             <button type="button" className="button ghost sm" onClick={() => setHidden({ secretary: [], signer: [] })}>Tampilkan semua menu</button>
+            <h4>Menu sidebar untuk tamu (belum login)</h4>
+            <p className="muted small">Menu yang terlihat oleh pengunjung yang belum masuk. Dashboard selalu tampil. Ini hanya mengatur tampilan sidebar; halaman publik (verifikasi dokumen dan sertifikat) tetap dapat dibuka lewat tautan/QR. Bawaan: semua menu tampil.</p>
+            <div className="menu-matrix guest-matrix" role="group" aria-label="Menu sidebar untuk tamu">
+              {GUEST_ITEMS.map((m) => (
+                <div className="mm-row" key={m.path}>
+                  <span>{m.label}{m.locked && <small className="muted"> (selalu tampil)</small>}</span>
+                  <label className="mm-cell"><input type="checkbox" disabled={m.locked} checked={!guestHidden.includes(m.path)} aria-label={`${m.label} untuk tamu`} onChange={(e) => setGuestHidden((l) => e.target.checked ? l.filter((x) => x !== m.path) : [...l, m.path])} /></label>
+                </div>
+              ))}
+            </div>
+            <div className="btn-row">
+              <button type="button" className="button ghost sm" onClick={() => setGuestHidden(GUEST_ITEMS.filter((m) => !m.locked && m.path !== '/verifikasi').map((m) => m.path))}>Hanya Dashboard &amp; Verifikasi</button>
+              <button type="button" className="button ghost sm" onClick={() => setGuestHidden([])}>Tampilkan semua</button>
+            </div>
           </div>
           <div hidden={tab !== 'wa'}>
           <h4>Pesan WhatsApp ke tembusan</h4>

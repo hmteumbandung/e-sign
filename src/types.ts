@@ -101,10 +101,12 @@ export type AppSettings = {
   wa_admin_phone: string;
   /** JSON {secretary:[path],signer:[path]} — menu sidebar yang disembunyikan per peran */
   sidebar_menu: string;
+  /** JSON array menu yang disembunyikan untuk tamu (belum login). Diatur Super Admin. */
+  sidebar_guest: string;
   /** metode tanda tangan yang aktif, dipisah koma (draw,upload,db); kosong = semua aktif. Diatur Super Admin. */
   sig_methods: string;
 };
-export const DEFAULT_SETTINGS: AppSettings = { footer_text: '', number_format: '{no}/HMTE/{bulan_romawi}/{tahun}', number_reset: 'month', number_pad: '3', reminder_days: 3, footer_height_cm: 2, footer_width_cm: 17, wa_country_code: '62', wa_cc_template: '', wa_sign_template: '', footer_font_pt: 0, footer_qr_logo: true, footer_qr_logo_pct: 27, cert_qr_cm: 4, sidebar_menu: '', sig_methods: '', wa_admin_phone: '' };
+export const DEFAULT_SETTINGS: AppSettings = { footer_text: '', number_format: '{no}/HMTE/{bulan_romawi}/{tahun}', number_reset: 'month', number_pad: '3', reminder_days: 3, footer_height_cm: 2, footer_width_cm: 17, wa_country_code: '62', wa_cc_template: '', wa_sign_template: '', footer_font_pt: 0, footer_qr_logo: true, footer_qr_logo_pct: 27, cert_qr_cm: 4, sidebar_menu: '', sidebar_guest: '', sig_methods: '', wa_admin_phone: '' };
 
 /** Daftar tembusan (master) yang dikelola Super Admin. */
 export type CcRecipient = {

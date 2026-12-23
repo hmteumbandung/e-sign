@@ -384,3 +384,14 @@ Berkas baru `src/styles/mobile.css` (dimuat terakhir; hanya CSS, logika tidak be
 
 ## v12.25 — Metode tanda tangan dapat diaktif/nonaktifkan
 Pengaturan → Pengaturan Super Admin → tab **Metode tanda tangan**: centang Gambar / Unggah PNG / Database (minimal satu). Yang dinonaktifkan tidak tampil di langkah "Tanda tangan" halaman Penandatanganan; bila hanya satu aktif, pilihan tab disembunyikan. Disimpan di kunci `sig_methods` (kosong = semua aktif; tidak mengubah data lama). `update-v11.sql` memasukkan kunci ini ke daftar khusus Super Admin (opsional).
+
+## v12.26 — Urutan pengurus menurut jabatan
+Database Pengurus, pilihan penandatangan, dan daftar lain yang memakai data pengurus kini berurutan menurut jabatan (`src/lib/jabatan.ts`): Ketua Umum, Wakil Ketua Umum, Sekretaris Umum 1–2, Bendahara Umum 1–2, Kepala Departemen (Ristek, PSDM, Kominfo, Ekbis), lalu Sekretaris Departemen (urutan sama). Jabatan lain menyusul, diurutkan menurut nama. Hanya urutan tampilan; data tidak diubah.
+
+## v12.27 — Template surat: tampilan lebih jelas + edit sekaligus
+- **Edit sekaligus per badan/departemen (Super Admin):** tombol **Edit sekaligus** di header tiap badan/departemen. Pilih template (semua atau sebagian), lalu satu tindakan: aktifkan/nonaktifkan, pindahkan, salin ke badan/departemen lain (kode pada nama diganti otomatis), ubah jenis surat, ubah keterangan, cari & ganti pada nama (dengan pratinjau), atau hapus (butuh centang konfirmasi). Pindah/salin melewati jenis yang sudah ada di tujuan; hasil dilaporkan (diproses/dilewati/gagal). Hanya memakai tabel `letter_templates` dan bucket `templates` yang sudah ada; tidak ada perubahan database.
+- **Tampilan:** bilah cari/filter menempel di atas saat menggulir; tombol buka/tutup semua bagian; bilah **cakupan jenis** (mis. 14/20 jenis) per badan/departemen; Super Admin melihat daftar kode jenis yang **belum ada template**, dan jumlah template nonaktif; tombol aksi ramah sentuh di HP.
+
+## v12.28 — Sidebar untuk tamu (belum login)
+Pengaturan → Pengaturan Super Admin → tab **Menu sidebar** → bagian **Menu sidebar untuk tamu**: centang menu yang terlihat oleh pengunjung yang belum masuk (Dashboard selalu tampil; tombol pintas "Hanya Dashboard & Verifikasi"). Bawaan: semua menu tampil seperti sebelumnya. Disimpan di kunci `sidebar_guest` (daftar menu yang disembunyikan).
+**Wajib agar berlaku untuk tamu:** jalankan `supabase/update-v12-sidebar-tamu.sql` (aman diulang) di SQL Editor. Skrip ini hanya membuka baca baris `sidebar_guest` untuk pengunjung; pengaturan lain tetap tertutup. Tanpa skrip ini, tamu tidak dapat membaca pengaturan sehingga semua menu tetap tampil. Hanya mengatur tampilan sidebar, bukan akses halaman.

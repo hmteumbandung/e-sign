@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import GroupIcon from '../../components/GroupIcon';
-import { Download, Eye, FileDown, FileText, LayoutGrid, List, Pencil, Plus, Power, Search, Settings2, Trash2, Upload, X } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, Download, Eye, FileDown, FileText, LayoutGrid, List, ListChecks, Pencil, Plus, Power, Search, Settings2, Trash2, Upload, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { JENIS_SURAT, jenisLabel, sortGroups } from '../../lib/instansi';
 import type { DocGroup } from '../../types';
@@ -9,6 +9,7 @@ import { makeZip } from '../../lib/zip';
 import { extractZipEntry, readZipEntries } from '../../lib/zipRead';
 import { parseTemplateName } from '../../lib/templateImport';
 import TemplatePreview from './TemplatePreview';
+import BulkEditDialog from './BulkEditDialog';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
 import { ErrorNote, Loading, EmptyBox } from '../../components/StateBlocks';
@@ -65,6 +66,9 @@ export default function TemplatesPage({ user, role, groups }: Props) {
   const [view, setView] = useState<'list' | 'grid'>(() => { try { return localStorage.getItem('sh-tpl-view') === 'grid' ? 'grid' : 'list'; } catch { return 'list'; } });
   const pickView = (v: 'list' | 'grid') => { setView(v); try { localStorage.setItem('sh-tpl-view', v); } catch { /* abaikan */ } };
   const [bulk, setBulk] = useState('');
+  const [bulkSec, setBulkSec] = useState<{ gid: string | null; items: Tpl[] } | null>(null);
+  /** buka/tutup semua bagian: n berubah = bagian dibangun ulang dengan keadaan baru */
+  const [exp, setExp] = useState<{ mode: 'open' | 'close' | null; n: number }>({ mode: null, n: 0 });
 
   async function load() {
     if (!supabase || !user || !canSee) return;
@@ -97,9 +101,12 @@ export default function TemplatesPage({ user, role, groups }: Props) {
       const items = visible.filter((t) => (t.group_id && known.has(t.group_id) ? t.group_id : null) === gid);
       const types = [...JENIS_SURAT.map((j) => ({ code: j.code, label: `${j.code} · ${j.name}` })), { code: '', label: 'Tanpa jenis tertentu' }]
         .map((ty) => ({ ...ty, items: items.filter((t) => (t.letter_type || '') === ty.code) })).filter((ty) => ty.items.length);
-      return { gid, count: items.length, types, color: gid ? groups.find((g) => g.id === gid)?.color : undefined };
+      const mine = rows.filter((t) => (t.group_id && known.has(t.group_id) ? t.group_id : null) === gid);
+      const have = new Set(mine.filter((t) => t.letter_type).map((t) => t.letter_type as string));
+      const missing = JENIS_SURAT.filter((j) => !have.has(j.code));
+      return { gid, count: items.length, items, total: mine.length, inactive: mine.filter((t) => !t.active).length, covered: have.size, missing, types, color: gid ? groups.find((g) => g.id === gid)?.color : undefined };
     }).filter((sec) => sec.count > 0);
-  }, [visible, groups, sortedGroups]);
+  }, [visible, rows, groups, sortedGroups]);
 
   const narrowed = Boolean(q.trim() || typeF || groupF);
 
@@ -275,11 +282,21 @@ export default function TemplatesPage({ user, role, groups }: Props) {
           <label className="tpl-type-sel"><span className="sr-only">Badan/departemen</span><select value={groupF} onChange={(e) => setGroupF(e.target.value)} aria-label="Badan/departemen"><option value="">Semua badan/departemen</option><option value={UMUM}>Umum (semua badan/departemen)</option>{sortedGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
           <label className="tpl-type-sel"><span className="sr-only">Jenis surat</span><select value={typeF} onChange={(e) => setTypeF(e.target.value)} aria-label="Jenis surat"><option value="">Semua jenis surat</option>{JENIS_SURAT.map((j) => <option key={j.code} value={j.code}>{j.code} · {j.name}</option>)}</select></label>
           <div className="tpl-viewtoggle" role="group" aria-label="Tampilan"><button type="button" className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} title="Daftar ringkas" onClick={() => pickView('list')}><List size={16} /></button><button type="button" className={view === 'grid' ? 'on' : ''} aria-pressed={view === 'grid'} title="Kartu" onClick={() => pickView('grid')}><LayoutGrid size={16} /></button></div>
+          {sections.length > 1 && <div className="tpl-expand" role="group" aria-label="Buka atau tutup semua bagian"><button type="button" className="icon-btn" title="Buka semua bagian" aria-label="Buka semua bagian" onClick={() => setExp((x) => ({ mode: 'open', n: x.n + 1 }))}><ChevronsUpDown size={17} /></button><button type="button" className="icon-btn" title="Tutup semua bagian" aria-label="Tutup semua bagian" onClick={() => setExp((x) => ({ mode: 'close', n: x.n + 1 }))}><ChevronsDownUp size={17} /></button></div>}
         </div>
 
         {sections.map((sec) => (
-          <details key={`${sec.gid || UMUM}-${narrowed}`} className="tpl-sec" open={narrowed || undefined} style={{ ['--gc' as any]: sec.color || '#64748B' }}>
-            <summary><span className="tpl-gicon"><GroupIcon group={groups.find((g) => g.id === sec.gid) || null} size={16} /></span><b>{groupName(sec.gid)}</b><span className="badge">{sec.count}</span></summary>
+          <details key={`${sec.gid || UMUM}-${narrowed}-${exp.n}`} className="tpl-sec" open={exp.mode === 'open' ? true : exp.mode === 'close' ? undefined : narrowed || undefined} style={{ ['--gc' as any]: sec.color || '#64748B' }}>
+            <summary>
+              <span className="tpl-gicon"><GroupIcon group={groups.find((g) => g.id === sec.gid) || null} size={16} /></span>
+              <span className="tpl-sec-name"><b>{groupName(sec.gid)}</b>
+                {sec.gid && <small className="tpl-cover" title={`${sec.covered} dari ${JENIS_SURAT.length} jenis surat sudah punya template`}><i style={{ width: `${Math.round((sec.covered / JENIS_SURAT.length) * 100)}%` }} /><span>{sec.covered}/{JENIS_SURAT.length} jenis</span></small>}
+              </span>
+              {sec.inactive > 0 && isSuper && <span className="status bad" title="Template nonaktif">{sec.inactive} nonaktif</span>}
+              <span className="badge">{sec.count}</span>
+              {isSuper && <button type="button" className="button ghost sm tpl-bulk-btn" title="Edit sekaligus template badan/departemen ini" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setBulkSec({ gid: sec.gid, items: sec.items }); }}><ListChecks size={14} /><span>Edit sekaligus</span></button>}
+            </summary>
+            {isSuper && sec.gid && sec.missing.length > 0 && !narrowed && <p className="tpl-missing"><b>Belum ada template:</b> {sec.missing.map((j) => j.code).join(', ')}<small> — {sec.missing.slice(0, 4).map((j) => j.name).join(', ')}{sec.missing.length > 4 ? ', …' : ''}</small></p>}
             {sec.types.map((ty) => (
               <div key={ty.code || 'none'} className="tpl-type">
                 <h5>{ty.label}<span>{ty.items.length}</span></h5>
@@ -314,6 +331,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
         )}
       </section>
 
+      {bulkSec && user && <BulkEditDialog userId={user.id} scopeName={groupName(bulkSec.gid)} items={bulkSec.items} allRows={rows} groups={sortedGroups} onClose={() => setBulkSec(null)} onDone={async (msg, kind) => { setBulkSec(null); notify(msg, kind); await load(); }} />}
       {edit && user && <TemplateForm userId={user.id} groups={sortedGroups} tpl={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={async (msg) => { setEdit(null); notify(msg, 'success'); await load(); }} />}
       {preview && <TemplatePreview canUpload={isSuper} tpl={preview} subtitle={`${groupName(preview.group_id)} · ${jenisLabel(preview.letter_type) || 'Umum'}`} index={ordered.findIndex((t) => t.id === preview.id)} total={ordered.length} onStep={(d) => setPreview(ordered[ordered.findIndex((t) => t.id === preview.id) + d] || preview)} onClose={() => setPreview(null)} onDownload={() => download(preview)} />}
       {dialog}

@@ -403,3 +403,9 @@ table.resp tr.detail-row > td::before { content: none; }
   .tpv-name h3 { white-space: normal; }
   .tpv-bar .button { flex: 1; justify-content: center; }
 }
+
+/* ===== Sub folder jenis surat mengikuti warna badan/departemen (--gc dari folder induk) ===== */
+.inst-section .jenis-section { border-color: color-mix(in srgb, var(--gc, #64748b) 28%, #fff); border-left: 4px solid var(--gc, #64748b); }
+.inst-section .jenis-section .jenis-tag { background: color-mix(in srgb, var(--gc, #64748b) 14%, #fff); border: 1px solid color-mix(in srgb, var(--gc, #64748b) 30%, #fff); color: color-mix(in srgb, var(--gc, #64748b) 45%, #0b1730); }
+.inst-section .jenis-section > summary::before { color: color-mix(in srgb, var(--gc, #64748b) 70%, #0b1730); }
+.inst-section .jenis-section[open] > summary { background: color-mix(in srgb, var(--gc, #64748b) 6%, #fff); border-bottom-color: color-mix(in srgb, var(--gc, #64748b) 22%, #fff); }

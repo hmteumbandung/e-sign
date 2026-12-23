@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import GroupIcon from '../../components/GroupIcon';
 import { ChevronsDownUp, ChevronsUpDown, Download, Eye, FileDown, FileText, LayoutGrid, List, ListChecks, Pencil, Plus, Power, Search, Settings2, Trash2, Upload, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -256,7 +256,6 @@ export default function TemplatesPage({ user, role, groups }: Props) {
     await load();
   }
 
-  const ordered = sections.flatMap((sec) => sec.types.flatMap((ty) => ty.items)); // urutan sama dengan daftar
 
   if (!user) return <section className="panel"><h3>Template surat</h3><p className="muted">Login terlebih dahulu.</p></section>;
   if (!canSee) return <section className="panel"><h3>Template surat</h3><p className="muted">Menu ini hanya untuk pengguna yang sudah diaktifkan.</p></section>;
@@ -302,7 +301,8 @@ export default function TemplatesPage({ user, role, groups }: Props) {
                 <h5>{ty.label}<span>{ty.items.length}</span></h5>
                 <div className={`tpl-grid ${view}`}>
                   {ty.items.map((t) => (
-                    <article key={t.id} className={`tpl-card${t.active ? '' : ' off'}`}>
+                    <Fragment key={t.id}>
+                    <article className={`tpl-card${t.active ? '' : ' off'}`}>
                       <div className="tpl-top">
                         <span className="tpl-ico"><FileText size={20} /></span>
                         <div className="tpl-title"><b>{t.title}</b></div>
@@ -311,7 +311,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
                       {t.description && <p className="tpl-desc">{t.description}</p>}
                       <small className="tpl-meta">v{t.version} · {fmtSize(t.file_size) || '.docx'} · {fmtDate(t.updated_at)}</small>
                       <div className="row-actions">
-                        <button type="button" className="button ghost sm" onClick={() => setPreview(t)} aria-label={`Pratinjau ${t.title}`}><Eye size={14} />Pratinjau</button>
+                        <button type="button" className="button ghost sm" onClick={() => setPreview(preview?.id === t.id ? null : t)} aria-expanded={preview?.id === t.id} aria-label={`Pratinjau ${t.title}`}><Eye size={14} />{preview?.id === t.id ? 'Tutup' : 'Pratinjau'}</button>
                         <button type="button" className="button primary sm" disabled={busyId === t.id} onClick={() => download(t)}><Download size={14} />{busyId === t.id ? 'Mengunduh…' : 'Unduh'}</button>
                         {isSuper && <span className="tpl-adm">
                           <button type="button" className="icon-btn sm" title="Ubah / ganti file" aria-label={`Ubah ${t.title}`} onClick={() => setEdit(t)}><Pencil size={14} /></button>
@@ -320,6 +320,8 @@ export default function TemplatesPage({ user, role, groups }: Props) {
                         </span>}
                       </div>
                     </article>
+                    {preview?.id === t.id && <TemplatePreview canUpload={isSuper} tpl={t} subtitle={`${groupName(t.group_id)} · ${jenisLabel(t.letter_type) || 'Umum'}`} onClose={() => setPreview(null)} onDownload={() => download(t)} />}
+                    </Fragment>
                   ))}
                 </div>
               </div>
@@ -333,7 +335,6 @@ export default function TemplatesPage({ user, role, groups }: Props) {
 
       {bulkSec && user && <BulkEditDialog userId={user.id} scopeName={groupName(bulkSec.gid)} items={bulkSec.items} allRows={rows} groups={sortedGroups} onClose={() => setBulkSec(null)} onDone={async (msg, kind) => { setBulkSec(null); notify(msg, kind); await load(); }} />}
       {edit && user && <TemplateForm userId={user.id} groups={sortedGroups} tpl={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={async (msg) => { setEdit(null); notify(msg, 'success'); await load(); }} />}
-      {preview && <TemplatePreview canUpload={isSuper} tpl={preview} subtitle={`${groupName(preview.group_id)} · ${jenisLabel(preview.letter_type) || 'Umum'}`} index={ordered.findIndex((t) => t.id === preview.id)} total={ordered.length} onStep={(d) => setPreview(ordered[ordered.findIndex((t) => t.id === preview.id) + d] || preview)} onClose={() => setPreview(null)} onDownload={() => download(preview)} />}
       {dialog}
     </>
   );

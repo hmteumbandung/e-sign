@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Minus, Plus, X } from 'lucide-react';
+import { Download, Minus, Plus, X } from 'lucide-react';
 import PdfViewer from '../esign/PdfViewer';
 import { paginate } from './paginate';
 import { supabase } from '../../lib/supabase';
 import { ErrorNote, Loading } from '../../components/StateBlocks';
 
 type Item = { id: string; title: string; file_path: string; version: number };
-type Props = { tpl: Item; subtitle: string; index: number; total: number; onStep: (d: number) => void; onClose: () => void; onDownload: () => void; canUpload?: boolean };
+type Props = { tpl: Item; subtitle: string; onClose: () => void; onDownload: () => void; canUpload?: boolean };
 
 /** Pratinjau berkas .docx yang diunggah: halaman, kop, dan tata letak mengikuti isi berkas. */
-export default function TemplatePreview({ tpl, subtitle, index, total, onStep, onClose, onDownload, canUpload }: Props) {
+export default function TemplatePreview({ tpl, subtitle, onClose, onDownload, canUpload }: Props) {
   const [pdf, setPdf] = useState<Uint8Array | null>(null); // PDF ekspor dari Word = tampilan persis aslinya
   const [pdfPage, setPdfPage] = useState(1);
   const [upload, setUpload] = useState('');
@@ -25,6 +25,8 @@ export default function TemplatePreview({ tpl, subtitle, index, total, onStep, o
     setUpload(''); setReload((n) => n + 1);
   }
   const stage = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => { wrap.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, []);
   const doc = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'load' | 'ok' | 'error'>('load');
   const [error, setError] = useState('');
@@ -80,22 +82,20 @@ export default function TemplatePreview({ tpl, subtitle, index, total, onStep, o
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowLeft' && index > 0) onStep(-1);
-      else if (e.key === 'ArrowRight' && index < total - 1) onStep(1);
     };
     window.addEventListener('keydown', k);
     window.addEventListener('resize', measure);
     return () => { window.removeEventListener('keydown', k); window.removeEventListener('resize', measure); };
-  }, [index, total, onStep, onClose, measure]);
+  }, [onClose, measure]);
 
   return (
-    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="tpv-dlg" role="dialog" aria-modal="true" aria-labelledby="tpv-title">
+    <div className="tpv-inline" ref={wrap}>
+      <div className="tpv-dlg" role="region" aria-labelledby="tpv-title">
         <header className="tpv-bar">
           <div className="tpv-name"><h3 id="tpv-title">{tpl.title}</h3><small>{subtitle} · v{tpl.version}{pdf ? ' · PDF asli' : pages > 0 && ` · ${pages} halaman · perkiraan`}</small></div>
           {canUpload && <label className="button ghost sm" title="Di Word: Simpan Sebagai → PDF, lalu unggah di sini">{pdf ? 'Ganti PDF' : 'Unggah PDF asli'}<input type="file" accept="application/pdf" hidden onChange={(e) => { void uploadPdf(e.target.files?.[0]); e.target.value = ''; }} /></label>}
           <button type="button" className="button primary sm" onClick={onDownload}><Download size={14} />Unduh</button>
-          <button type="button" className="icon-btn" aria-label="Tutup pratinjau" autoFocus onClick={onClose}><X size={18} /></button>
+          <button type="button" className="icon-btn" aria-label="Tutup pratinjau" onClick={onClose}><X size={18} /></button>
         </header>
         <div className="tpv-stage" ref={stage}>
           {state === 'load' && <div className="tpv-msg"><Loading text="Memuat pratinjau…" /></div>}
@@ -105,11 +105,6 @@ export default function TemplatePreview({ tpl, subtitle, index, total, onStep, o
           <div ref={doc} style={{ zoom: state === 'ok' ? scale : 1, visibility: state === 'ok' ? 'visible' : 'hidden' }} />
         </div>
         <footer className="tpv-bar tpv-foot">
-          <div className="tpv-group">
-            <button type="button" className="icon-btn" aria-label="Template sebelumnya" disabled={index <= 0} onClick={() => onStep(-1)}><ChevronLeft size={18} /></button>
-            <span>{index + 1} / {total}</span>
-            <button type="button" className="icon-btn" aria-label="Template berikutnya" disabled={index >= total - 1} onClick={() => onStep(1)}><ChevronRight size={18} /></button>
-          </div>
           <div className="tpv-group" hidden={Boolean(pdf)}>
             <button type="button" className="icon-btn" aria-label="Perkecil" onClick={() => step(-0.1)}><Minus size={16} /></button>
             <button type="button" className="button ghost sm" title="Pas lebar layar" onClick={() => setZoom(null)}>{Math.round(scale * 100)}%</button>

@@ -380,3 +380,11 @@ details.set-card { display: block; } details.set-card > * + * { margin-top: 10px
 .detail-box { background: #fff; border: 1px solid #dbe3ef; border-radius: 14px; padding: 16px; }
 .detail-box .detail-grid { grid-template-columns: minmax(0, 1fr); max-height: none; overflow: visible; }
 @media (max-width: 800px) { .detail-row, .detail-row > td { display: block; width: 100%; } .detail-inline-wrap { position: static; width: 100%; padding: 8px 0; } }
+
+/* ===== Pratinjau template menyatu di bawah kartu ===== */
+.tpl-grid { grid-auto-flow: row dense; }
+.tpv-inline { grid-column: 1 / -1; min-width: 0; }
+.tpv-inline .tpv-dlg { width: 100%; height: min(78vh, 900px); border: 1px solid #dbe3ef; box-sizing: border-box; }
+.tpv-inline .tpv-foot { justify-content: flex-end; }
+.tpv-inline .tpv-foot:has(> .tpv-group[hidden]) { display: none; }
+@media (max-width: 640px) { .tpv-inline .tpv-dlg { border-radius: 12px; height: 72vh; } }

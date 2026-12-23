@@ -19,6 +19,7 @@ import NumberPlanner from './NumberPlanner';
 import { downloadCsv, downloadXlsx, downloadZip, stamp, type Cell } from '../../lib/exporter';
 import type { AppSettings, CcRecipient, Doc, DocCc, DocGroup, DocSigner, Signer } from '../../types';
 import { ResultNote } from '../../components/StateBlocks';
+import type { DocScope } from '../../lib/jabatan';
 
 type Props = {
   docs: Doc[];
@@ -34,6 +35,8 @@ type Props = {
   isAdmin?: boolean;
   /** Admin atau sekretaris aktif: boleh hapus permanen surat (dijaga juga di database). */
   canPurge?: boolean;
+  /** Batas Sekretaris Departemen: hanya mengelola dokumen di folder departemennya. */
+  scope?: DocScope;
   /** hanya Super Admin yang mengelola daftar badan/departemen */
   isSuperAdmin?: boolean;
   docCc?: DocCc[];
@@ -45,7 +48,7 @@ const dayMs = 86400000;
 const docDate = (d: Doc) => d.issued_at || (d.created_at || '').slice(0, 10);
 const fmtDT = (s?: string | null) => (s ? new Date(s).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) : '');
 
-export default function DocumentsPage({ docs, steps, signers, groups, groupsReady, settings, reload, user, isAdmin = false, canPurge = isAdmin, isSuperAdmin = false, docCc = [], ccRecipients = [] }: Props) {
+export default function DocumentsPage({ docs, steps, signers, groups, groupsReady, settings, reload, user, isAdmin = false, canPurge = isAdmin, scope, isSuperAdmin = false, docCc = [], ccRecipients = [] }: Props) {
   const [number, setNumber] = useState('');
   const [numTouched, setNumTouched] = useState(false);
   const [plan, setPlan] = useState<NumberPlan>(defaultPlan);
@@ -88,6 +91,11 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   const [seedMsg, setSeedMsg] = useState('');
 
   const canManage = Boolean(user);
+  const scoped = Boolean(scope?.scoped);
+  /** Boleh mengelola (edit/hapus/pindah) dokumen ini? Sekdep hanya untuk folder departemennya. */
+  const own = (d: { group_id?: string | null }) => !scoped || (scope!.groupId !== null && d.group_id === scope!.groupId);
+  const uploadGroups = scoped ? groups.filter((g) => g.id === scope!.groupId) : groups;
+  useEffect(() => { if (scoped && scope!.groupId) setUpGroup(scope!.groupId); }, [scoped, scope?.groupId]); // eslint-disable-line react-hooks/exhaustive-deps
   /** progres ACC tembusan per dokumen; dokumen terverifikasi dengan tembusan belum ACC = terkunci (tidak bisa diunduh) */
   const ccOf = useMemo(() => {
     const m = new Map<string, { total: number; approved: number }>();
@@ -424,7 +432,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
           doc={docs.find((d) => d.id === detail.id) || detail}
           steps={stepsOf.get(detail.id) || []}
           owners={owners}
-          canManage={canManage}
+          canManage={canManage && own(detail)}
           isAdmin={isAdmin}
           isSuperAdmin={isSuperAdmin}
           groups={groups}
@@ -449,7 +457,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         {JENIS_SURAT.map((j) => <option key={j.code} value={j.code}>{j.code} · {j.abbr}</option>)}
       </select>
     ) : undefined}
-    renderGroup={canManage ? (d) => (
+    renderGroup={canManage && !scoped ? (d) => (
       <select className="group-select" aria-label={`Badan/Departemen untuk ${d.document_number}`} value={d.group_id && groups.some((g) => g.id === d.group_id) ? d.group_id : ''} onChange={(e) => setGroup([d.id], e.target.value || null)}>
         <option value="">—</option>
         {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
@@ -461,10 +469,10 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         {d.file_path && (isLocked(d)
           ? <button className="button ghost sm" disabled title="Menunggu ACC tembusan"><Lock size={13} />Terkunci</button>
           : <button className="button ghost sm" onClick={() => openFile(d)}>Unduh</button>)}
-        {EDITABLE_STATUSES.includes(d.status) && <button className="button ghost sm" onClick={() => setEditing(d)}>{d.status === 'rejected' ? 'Revisi' : 'Edit'}</button>}
-        {EDITABLE_STATUSES.includes(d.status) && <button className="button danger sm" onClick={() => removeUnsigned(d)}>Hapus</button>}
+        {own(d) && EDITABLE_STATUSES.includes(d.status) && <button className="button ghost sm" onClick={() => setEditing(d)}>{d.status === 'rejected' ? 'Revisi' : 'Edit'}</button>}
+        {own(d) && EDITABLE_STATUSES.includes(d.status) && <button className="button danger sm" onClick={() => removeUnsigned(d)}>Hapus</button>}
         {isAdmin && d.status === 'verified' && <button className="button danger sm" onClick={() => setRevoking(d)}>Cabut</button>}
-        {canPurge && (d.status === 'verified' || d.status === 'revoked') && <button className="button danger sm" title="Hapus permanen dokumen bertanda tangan" onClick={() => setPurging(d)}><Trash2 size={13} />Hapus permanen</button>}
+        {canPurge && own(d) && (d.status === 'verified' || d.status === 'revoked') && <button className="button danger sm" title="Hapus permanen dokumen bertanda tangan" onClick={() => setPurging(d)}><Trash2 size={13} />Hapus permanen</button>}
       </div>
     ) : undefined}
   />
@@ -561,7 +569,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         {canManage && selectedVisible.length > 0 && (
           <div className="bulkbar" role="region" aria-label="Aksi massal">
             <b>{selectedVisible.length} surat dipilih</b>
-            {groupsReady && (
+            {groupsReady && !scoped && (
               <>
                 <select value={bulkGroup} onChange={(e) => setBulkGroup(e.target.value)} aria-label="Pindahkan ke badan/departemen">
                   <option value="">Pindahkan ke badan/departemen…</option>
@@ -659,8 +667,9 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
               <label>Badan/Departemen
                 <select required value={upGroup} onChange={(e) => setUpGroup(e.target.value)}>
                   <option value="">Pilih badan/departemen…</option>
-                  {groups.map((g) => <option value={g.id} key={g.id}>{g.name}</option>)}
+                  {uploadGroups.map((g) => <option value={g.id} key={g.id}>{g.name}</option>)}
                 </select>
+                {scoped && <small className="muted">{scope!.groupId ? 'Sekretaris departemen hanya dapat mengunggah ke folder departemennya.' : 'Departemen akun Anda belum dikenali. Minta admin mengisi kolom Departemen pada Database Pengurus.'}</small>}
               </label>
             )}
             <NumberPlanner plan={plan} onChange={(p) => { setPlan(p); setNumTouched(false); }} />

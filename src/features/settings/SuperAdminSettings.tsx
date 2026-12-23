@@ -10,17 +10,18 @@ import { secretaryOf } from '../../lib/secretary';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
 import { buildVerifyUrl, renderQrBlock } from '../esign/pdfStamp';
-import type { AppSettings, CcRecipient, Profile } from '../../types';
+import type { AppSettings, CcRecipient, DocGroup, Profile } from '../../types';
 import { ErrorNote, ResultNote } from '../../components/StateBlocks';
 import { DEFAULT_FOOTER_TEXT } from '../esign/pdfStamp';
 import { GUEST_ITEMS, parseGuestHidden } from '../../lib/sidebarMenu';
+import { SEKDEP_ALL, autoScopeGroup, parseSekdepMap } from '../../lib/jabatan';
 import { SIG_METHODS, activeSigMethods, type Tab } from '../esign/esignUtils';
 
-type Props = { signers: Signer[]; settings: AppSettings; ccRecipients: CcRecipient[]; user: any; onSaved: () => void };
+type Props = { groups?: DocGroup[]; signers: Signer[]; settings: AppSettings; ccRecipients: CcRecipient[]; user: any; onSaved: () => void };
 const friendly = (m: string) => (/relation|schema cache|function/i.test(m) ? 'Fitur belum aktif di database. Jalankan supabase/update-v4.sql (dan update-v11.sql untuk tolak/revisi WhatsApp).' : /duplicate|unique/i.test(m) ? 'Akun tersebut sudah terhubung ke tembusan lain.' : m);
 
 /** Pengaturan khusus Super Admin: tinggi footer bawaan, WhatsApp tembusan, dan daftar tembusan. */
-export default function SuperAdminSettings({ signers, settings, ccRecipients, user, onSaved }: Props) {
+export default function SuperAdminSettings({ groups = [], signers, settings, ccRecipients, user, onSaved }: Props) {
   const sb = supabase!;
   const [width, setWidth] = useState(String(settings.footer_width_cm || 17));
   const [footerTxt, setFooterTxt] = useState(settings.footer_text || DEFAULT_FOOTER_TEXT);
@@ -43,8 +44,10 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
   useEffect(() => { setWaAuto(settings.wa_auto); }, [settings.wa_auto]);
   const [signTpl, setSignTpl] = useState(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE);
   const [testPhone, setTestPhone] = useState('');
-  const [tab, setTab] = useState<'footer' | 'wa' | 'cc' | 'menu' | 'sig'>('footer');
+  const [tab, setTab] = useState<'footer' | 'wa' | 'cc' | 'menu' | 'sig' | 'sekdep'>('footer');
   const [sigOn, setSigOn] = useState<Tab[]>(() => activeSigMethods(settings.sig_methods));
+  const [sekMap, setSekMap] = useState<Record<string, string>>(() => parseSekdepMap(settings.sekdep_map));
+  useEffect(() => { setSekMap(parseSekdepMap(settings.sekdep_map)); }, [settings.sekdep_map]);
   const [guestHidden, setGuestHidden] = useState<string[]>(() => parseGuestHidden(settings.sidebar_guest));
   const [hidden, setHidden] = useState<HiddenMenu>(() => parseHidden(settings.sidebar_menu));
   const { notify } = useToast();
@@ -101,6 +104,7 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
       { key: 'wa_cc_template', value: tpl.trim() === DEFAULT_CC_TEMPLATE ? '' : tpl.trim() },
       { key: 'wa_sign_template', value: signTpl.trim() === DEFAULT_SIGN_TEMPLATE ? '' : signTpl.trim() },
       { key: 'wa_admin_phone', value: adminPhone.trim() },
+      { key: 'sekdep_map', value: Object.keys(sekMap).length ? JSON.stringify(sekMap) : '' },
       { key: 'sig_methods', value: sigOn.length === SIG_METHODS.length ? '' : sigOn.join(',') },
       { key: 'sidebar_guest', value: guestHidden.length ? JSON.stringify(guestHidden) : '' },
       { key: 'sidebar_menu', value: JSON.stringify({ secretary: hidden.secretary || [], signer: hidden.signer || [] }) },
@@ -143,6 +147,7 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
         <div className="tabs set-tabs" role="tablist" aria-label="Bagian pengaturan">
           <button type="button" role="tab" aria-selected={tab === 'footer'} className={`tab ${tab === 'footer' ? 'on' : ''}`} onClick={() => setTab('footer')}>Footer QR</button>
           <button type="button" role="tab" aria-selected={tab === 'wa'} className={`tab ${tab === 'wa' ? 'on' : ''}`} onClick={() => setTab('wa')}>WhatsApp</button>
+          <button type="button" role="tab" aria-selected={tab === 'sekdep'} className={`tab ${tab === 'sekdep' ? 'on' : ''}`} onClick={() => setTab('sekdep')}>Sekretaris departemen</button>
           <button type="button" role="tab" aria-selected={tab === 'sig'} className={`tab ${tab === 'sig' ? 'on' : ''}`} onClick={() => setTab('sig')}>Tanda tangan</button>
           <button type="button" role="tab" aria-selected={tab === 'menu'} className={`tab ${tab === 'menu' ? 'on' : ''}`} onClick={() => setTab('menu')}>Menu</button>
           <button type="button" role="tab" aria-selected={tab === 'cc'} className={`tab ${tab === 'cc' ? 'on' : ''}`} onClick={() => setTab('cc')}>Tembusan <b>{ccRecipients.length}</b></button>
@@ -184,6 +189,36 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
             </> : <p className="muted small" style={{ margin: '6px 0 0' }}>Isi lebar (8–21 cm), tinggi footer (1–10 cm) dan ukuran huruf (5–16 pt) yang sah untuk melihat pratinjau.</p>}
           </div>
           </section>
+          </div>
+          <div className="set-stack" hidden={tab !== 'sekdep'}>
+            <h4>Folder departemen tiap sekretaris</h4>
+            <p className="muted small">Sekretaris yang dibatasi hanya dapat membuat, mengedit, dan menghapus dokumen di folder departemennya (semua dokumen tetap terlihat). Pilih folder untuk tiap akun sekretaris, atau biarkan <b>Otomatis</b> (dikenali dari jabatan "Sekretaris Departemen …" dan kolom Departemen pada Database Pengurus). <b>Tidak dibatasi</b> untuk Sekretaris Umum atau yang boleh mengelola semua folder.</p>
+            {(() => {
+              const secs = profiles.filter((p) => p.role === 'secretary');
+              if (!secs.length) return <p className="muted">Belum ada akun sekretaris aktif.</p>;
+              return (
+                <div className="sekdep-list">
+                  {secs.map((p) => {
+                    const auto = autoScopeGroup(p.id, signers, groups);
+                    const autoText = auto === null ? 'Otomatis: tidak dibatasi (bukan Sekretaris Departemen)' : auto ? `Otomatis: ${groups.find((g) => g.id === auto)?.name}` : 'Otomatis: departemen tidak dikenali';
+                    const cur = sekMap[p.id] || '';
+                    const status = cur === SEKDEP_ALL ? { t: 'Tidak dibatasi', c: 'good' } : cur && groups.some((g) => g.id === cur) ? { t: groups.find((g) => g.id === cur)!.name, c: 'good' } : auto === null ? { t: 'Tidak dibatasi', c: 'good' } : auto ? { t: groups.find((g) => g.id === auto)?.name || '', c: 'good' } : { t: 'Belum diatur', c: 'bad' };
+                    return (
+                      <div className="sekdep-row" key={p.id}>
+                        <div className="sekdep-who"><b>{p.full_name}</b><small>{p.email}</small></div>
+                        <select aria-label={`Folder untuk ${p.full_name}`} value={cur} onChange={(e) => setSekMap((m) => { const n = { ...m }; if (e.target.value) n[p.id] = e.target.value; else delete n[p.id]; return n; })}>
+                          <option value="">{autoText}</option>
+                          <option value={SEKDEP_ALL}>Tidak dibatasi (semua folder)</option>
+                          {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                        </select>
+                        <span className={`status ${status.c}`}>{status.t}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+            <p className="muted small">Perubahan berlaku setelah menekan <b>Simpan</b> di bawah. Aturan ini dijaga juga oleh database (jalankan <span className="mono">update-v12-batas-sekdep.sql</span> lalu <span className="mono">update-v12-sekdep-setelan.sql</span>).</p>
           </div>
           <div className="set-stack" hidden={tab !== 'sig'}>
           <section className="set-card">

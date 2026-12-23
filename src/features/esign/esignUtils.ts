@@ -1,7 +1,9 @@
 import type { AppSettings, CcRecipient, DocCc, DocGroup } from '../../types';
 
 export type Signer = { id: string; full_name: string; position: string; signature_path: string | null; user_id?: string | null; status?: string; phone?: string | null };
-export type Props = { certMenu?: boolean; signers: Signer[]; groups?: DocGroup[]; settings?: AppSettings; ccRecipients?: CcRecipient[]; docCc?: DocCc[]; onSettingsSaved?: () => void; user: any; role: string | null; reload: () => void };
+export type Props = {
+  /** Batas Sekretaris Departemen (folder departemennya). */
+  scope?: import('../../lib/jabatan').DocScope; certMenu?: boolean; signers: Signer[]; groups?: DocGroup[]; settings?: AppSettings; ccRecipients?: CcRecipient[]; docCc?: DocCc[]; onSettingsSaved?: () => void; user: any; role: string | null; reload: () => void };
 export type PendingDoc = { id: string; document_number: string; title: string; signer_name: string | null; signer_user_id?: string | null; verification_id: string; sha256: string | null; file_path: string | null; group_id?: string | null; letter_type?: string | null; sign_mode?: string; revision?: number; original_sha256?: string | null };
 export type Extra = { id: string; page: number; x: number; y: number; w: number };
 export type Pos = { x: number; y: number; w: number };

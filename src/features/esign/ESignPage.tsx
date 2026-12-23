@@ -21,7 +21,7 @@ import { SIG_MIN, SIG_MAX, r2, short, fmtSize, parsePages, wibDate, type Props, 
 import StepCard from './StepCard';
 import ResultCard from './ResultCard';
 
-export default function ESignPage({ signers, groups = [], settings, ccRecipients = [], docCc = [], user, role, reload, certMenu = false }: Props) {
+export default function ESignPage({ signers, groups = [], settings, ccRecipients = [], docCc = [], user, role, reload, certMenu = false, scope }: Props) {
   const isAdmin = role === 'super_admin' || role === 'admin';
   const canShareFooter = isAdmin || role === 'secretary';
   const isSigner = role === 'signer';
@@ -73,6 +73,8 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   const [pendingBusy, setPendingBusy] = useState(false);
   const [pendingErr, setPendingErr] = useState('');
   const [sourceDoc, setSourceDoc] = useState<PendingDoc | null>(null);
+  const scoped = Boolean(scope?.scoped);
+  useEffect(() => { if (scoped && scope!.groupId && !sourceDoc) setGroupId(scope!.groupId); }, [scoped, scope?.groupId, sourceDoc?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [stepsByDoc, setStepsByDoc] = useState<Record<string, DocSigner[]>>({});
   const [activeStepId, setActiveStepId] = useState('');
   const [rejecting, setRejecting] = useState(false);

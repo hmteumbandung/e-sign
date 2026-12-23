@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import SuperAdminSettings from './SuperAdminSettings';
-import type { AppSettings, CcRecipient } from '../../types';
+import type { AppSettings, CcRecipient, DocGroup } from '../../types';
 import { ResultNote } from '../../components/StateBlocks';
 
-type Props = { signers: Signer[]; settings: AppSettings; user: any; isAdmin: boolean; isSuperAdmin?: boolean; ccRecipients?: CcRecipient[]; onSaved: () => void };
+type Props = { groups?: DocGroup[]; signers: Signer[]; settings: AppSettings; user: any; isAdmin: boolean; isSuperAdmin?: boolean; ccRecipients?: CcRecipient[]; onSaved: () => void };
 
 const preview = (fmt: string, pad: string) => {
   const d = new Date();
@@ -19,7 +19,7 @@ const preview = (fmt: string, pad: string) => {
 };
 
 /** Pengaturan bersama: format nomor surat, teks footer QR, dan batas pengingat dokumen tertunda. */
-export default function SettingsPage({ signers, settings, user, isAdmin, isSuperAdmin = false, ccRecipients = [], onSaved }: Props) {
+export default function SettingsPage({ groups = [], signers, settings, user, isAdmin, isSuperAdmin = false, ccRecipients = [], onSaved }: Props) {
   const [fmt, setFmt] = useState(settings.number_format);
   const [reset, setReset] = useState(settings.number_reset);
   const [pad, setPad] = useState(settings.number_pad);
@@ -78,7 +78,7 @@ export default function SettingsPage({ signers, settings, user, isAdmin, isSuper
         {msg && <ResultNote kind={msg.kind}>{msg.text}</ResultNote>}
       </form>
     </section>
-    {isSuperAdmin && <SuperAdminSettings signers={signers} settings={settings} ccRecipients={ccRecipients} user={user} onSaved={onSaved} />}
+    {isSuperAdmin && <SuperAdminSettings groups={groups} signers={signers} settings={settings} ccRecipients={ccRecipients} user={user} onSaved={onSaved} />}
     </>
   );
 }

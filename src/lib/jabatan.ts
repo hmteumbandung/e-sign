@@ -40,3 +40,47 @@ export function sortByJabatan<T extends { full_name: string; position: string | 
     || (a.department || '').localeCompare(b.department || '', 'id')
     || a.full_name.localeCompare(b.full_name, 'id'));
 }
+
+/** Kunci departemen dari teks bebas (nama/kode/jabatan): RISTEK, PSDM, KOMINFO, EKBIS, atau null. Sama dengan dept_key() di database. */
+export function deptKey(t?: string | null): string | null {
+  const s = (t || '').toLowerCase();
+  if (/riset|ristek|teknologi/.test(s)) return 'RISTEK';
+  if (/sumber daya|psdm|\bsdm\b/.test(s)) return 'PSDM';
+  if (/komunikasi|kominfo|informasi/.test(s)) return 'KOMINFO';
+  if (/ekonomi|bisnis|ekbis/.test(s)) return 'EKBIS';
+  return null;
+}
+export const isSekdep = (position?: string | null) => /sekretaris +(departemen|dept)|sekdep/i.test(position || '');
+
+export type DocScope = { scoped: boolean; groupId: string | null };
+/**
+ * Batas folder untuk Sekretaris Departemen: akun secretary yang tertaut ke pengurus berjabatan "Sekretaris Departemen ..."
+ * hanya mengelola dokumen berkelompok departemennya. Lainnya tidak dibatasi. (Dijaga juga oleh trigger di database.)
+ */
+export const SEKDEP_ALL = '__all';
+/** Pemetaan eksplisit Super Admin: { idAkun: idFolder | '__all' }. Rusak/kosong = {}. */
+export function parseSekdepMap(raw?: string | null): Record<string, string> {
+  try {
+    const o = JSON.parse(raw || '{}');
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
+    return Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'string' && v)) as Record<string, string>;
+  } catch { return {}; }
+}
+/** Hasil pengenalan otomatis (dari data pengurus) untuk satu akun: null = tidak dibatasi, '' = dibatasi tapi folder tak dikenali. */
+export function autoScopeGroup(userId: string, owners: { user_id?: string | null; position: string; department?: string | null; status?: string }[], groups: { id: string; name: string; code?: string | null }[]): string | null {
+  const o = owners.find((x) => x.user_id === userId && (x.status || 'active') === 'active');
+  if (!o || !isSekdep(o.position)) return null;
+  const k = deptKey(o.department) || deptKey(o.position);
+  return (k ? groups.find((x) => deptKey(`${x.code || ''} ${x.name}`) === k)?.id : undefined) ?? '';
+}
+export function docScope(role: string | null | undefined, userId: string | undefined, owners: { user_id?: string | null; position: string; department?: string | null; status?: string }[], groups: { id: string; name: string; code?: string | null }[], mapRaw?: string | null): DocScope {
+  if (role !== 'secretary' || !userId) return { scoped: false, groupId: null };
+  const set = parseSekdepMap(mapRaw)[userId];
+  if (set === SEKDEP_ALL) return { scoped: false, groupId: null };
+  if (set && groups.some((g) => g.id === set)) return { scoped: true, groupId: set };
+  const o = owners.find((x) => x.user_id === userId && (x.status || 'active') === 'active');
+  if (!o || !isSekdep(o.position)) return { scoped: false, groupId: null };
+  const k = deptKey(o.department) || deptKey(o.position);
+  const g = k ? groups.find((x) => deptKey(`${x.code || ''} ${x.name}`) === k) : undefined;
+  return { scoped: true, groupId: g?.id ?? null };
+}

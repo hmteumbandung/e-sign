@@ -409,3 +409,9 @@ table.resp tr.detail-row > td::before { content: none; }
 .inst-section .jenis-section .jenis-tag { background: color-mix(in srgb, var(--gc, #64748b) 14%, #fff); border: 1px solid color-mix(in srgb, var(--gc, #64748b) 30%, #fff); color: color-mix(in srgb, var(--gc, #64748b) 45%, #0b1730); }
 .inst-section .jenis-section > summary::before { color: color-mix(in srgb, var(--gc, #64748b) 70%, #0b1730); }
 .inst-section .jenis-section[open] > summary { background: color-mix(in srgb, var(--gc, #64748b) 6%, #fff); border-bottom-color: color-mix(in srgb, var(--gc, #64748b) 22%, #fff); }
+
+/* ===== Pengaturan Sekretaris Departemen ===== */
+.sekdep-list { display: grid; gap: 8px; margin: 8px 0; }
+.sekdep-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #e2e8f2; border-radius: 12px; background: #fff; }
+.sekdep-who { display: flex; flex-direction: column; min-width: 0; } .sekdep-who b, .sekdep-who small { overflow-wrap: anywhere; } .sekdep-who small { color: #64748b; font-size: 12px; }
+@media (max-width: 700px) { .sekdep-row { grid-template-columns: 1fr; } }

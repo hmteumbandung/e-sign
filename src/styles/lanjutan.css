@@ -369,3 +369,14 @@ details.set-card { display: block; } details.set-card > * + * { margin-top: 10px
 .stats .stat:nth-child(3) .stat-icon { background: #e7ebf5; color: #1b2f5e; }
 .stats .stat:nth-child(4) .stat-icon { background: #e3f4e8; color: #17663a; }
 .stats .stat:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+
+/* ===== Detail dokumen menyatu di bawah baris ===== */
+.table-wrap:has(.detail-row) { container-type: inline-size; }
+.detail-row > td { padding: 0 !important; }
+.detail-row { display: table-row; }
+.detail-row > td { display: table-cell; }
+.detail-inline-wrap { position: sticky; left: 0; width: 100cqw; box-sizing: border-box; padding: 12px; }
+.detail-inline, .detail-box { min-width: 0; white-space: normal; }
+.detail-box { background: #fff; border: 1px solid #dbe3ef; border-radius: 14px; padding: 16px; }
+.detail-box .detail-grid { grid-template-columns: minmax(0, 1fr); max-height: none; overflow: visible; }
+@media (max-width: 800px) { .detail-row, .detail-row > td { display: block; width: 100%; } .detail-inline-wrap { position: static; width: 100%; padding: 8px 0; } }

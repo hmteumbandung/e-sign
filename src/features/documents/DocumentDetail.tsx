@@ -26,6 +26,8 @@ type Props = {
   /** true = menunggu ACC tembusan, PDF belum boleh diunduh */
   locked?: boolean;
   onClose: () => void;
+  /** Tampil menyatu di bawah baris (bukan pop up). */
+  inline?: boolean;
   onChanged: () => void | Promise<void>;
 };
 
@@ -33,7 +35,7 @@ const fmtDT = (s?: string | null) => (s ? new Date(s).toLocaleString('id-ID', { 
 const stepLabel: Record<string, string> = { signed: 'Sudah tanda tangan', pending: 'Menunggu', waiting: 'Belum giliran', rejected: 'Menolak' };
 
 /** Rincian dokumen: pratinjau PDF, alur penandatangan, tautan permintaan TTD (WhatsApp/email), dan riwayat verifikasi. */
-export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin = false, isSuperAdmin = false, groups = [], settings, docCc = [], ccRecipients = [], locked = false, onClose, onChanged }: Props) {
+export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin = false, isSuperAdmin = false, groups = [], settings, docCc = [], ccRecipients = [], locked = false, inline = false, onClose, onChanged }: Props) {
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const [page, setPage] = useState(1);
   const [fileErr, setFileErr] = useState('');
@@ -147,8 +149,8 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
   const url = signLink(doc.id);
 
   return (
-    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="dlg wide" role="dialog" aria-modal="true" aria-labelledby="dd-title">
+    <div className={inline ? 'detail-inline' : 'dlg-backdrop'} role="presentation" onMouseDown={(e) => { if (!inline && e.target === e.currentTarget) onClose(); }}>
+      <div className={inline ? 'detail-box' : 'dlg wide'} role={inline ? 'region' : 'dialog'} aria-modal={inline ? undefined : true} aria-labelledby="dd-title">
         <div className="dlg-head">
           <span className="dlg-icon"><Eye size={20} /></span>
           <h3 id="dd-title">{doc.document_number}</h3>

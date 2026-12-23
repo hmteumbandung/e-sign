@@ -416,6 +416,24 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
       if (!st?.length) return d.signer_name || '—';
       return <div className="schips">{st.map((s) => <span key={s.id} className={`schip ${s.status}`} title={s.signer_position || ''}>{s.step}. {s.signer_name}</span>)}</div>;
     }}
+    expanded={(d) => detail?.id === d.id && (
+        <DocumentDetail
+          inline
+          doc={docs.find((d) => d.id === detail.id) || detail}
+          steps={stepsOf.get(detail.id) || []}
+          owners={owners}
+          canManage={canManage}
+          isAdmin={isAdmin}
+          isSuperAdmin={isSuperAdmin}
+          groups={groups}
+          settings={settings}
+          docCc={docCc}
+          ccRecipients={ccRecipients}
+          locked={isLocked(detail)}
+          onClose={() => setDetail(null)}
+          onChanged={() => reload()}
+        />
+    )}
     statusExtra={(d) => {
       const cc = ccOf.get(d.id);
       if (isLocked(d) && cc) return <span className="status pending" title="Belum dapat diunduh sampai seluruh tembusan meng-ACC">Menunggu ACC tembusan {cc.approved}/{cc.total}</span>;
@@ -437,7 +455,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     ) : (d) => <GroupChip group={groups.find((g) => g.id === d.group_id)} />}
     actions={user ? (d) => (
       <div className="row-actions">
-        <button className="button ghost sm" onClick={() => setDetail(d)}><Eye size={13} />Detail</button>
+        <button className="button ghost sm" aria-expanded={detail?.id === d.id} onClick={() => setDetail(detail?.id === d.id ? null : d)}><Eye size={13} />{detail?.id === d.id ? 'Tutup' : 'Detail'}</button>
         {d.file_path && (isLocked(d)
           ? <button className="button ghost sm" disabled title="Menunggu ACC tembusan"><Lock size={13} />Terkunci</button>
           : <button className="button ghost sm" onClick={() => openFile(d)}>Unduh</button>)}
@@ -669,24 +687,6 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
           </form>
         )}
       </section>
-
-      {detail && (
-        <DocumentDetail
-          doc={docs.find((d) => d.id === detail.id) || detail}
-          steps={stepsOf.get(detail.id) || []}
-          owners={owners}
-          canManage={canManage}
-          isAdmin={isAdmin}
-          isSuperAdmin={isSuperAdmin}
-          groups={groups}
-          settings={settings}
-          docCc={docCc}
-          ccRecipients={ccRecipients}
-          locked={isLocked(detail)}
-          onClose={() => setDetail(null)}
-          onChanged={() => reload()}
-        />
-      )}
 
       {confirmDialog}
       {purging && (

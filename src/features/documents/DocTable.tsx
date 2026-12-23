@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { jenisOf } from '../../lib/instansi';
 import GroupIcon from '../../components/GroupIcon';
 import type { Doc, DocGroup } from '../../types';
@@ -27,6 +28,8 @@ type Props = {
   renderSigner?: (d: Doc) => React.ReactNode;
   /** tambahan di sel status (mis. penanda tertunda lama) */
   statusExtra?: (d: Doc) => React.ReactNode;
+  /** Isi yang dibuka tepat di bawah baris dokumen. */
+  expanded?: (d: Doc) => React.ReactNode;
   /** menggantikan tag Jenis (mis. dropdown untuk admin) */
   renderJenis?: (d: Doc) => React.ReactNode;
   /** teks saat daftar kosong */
@@ -38,7 +41,7 @@ export function GroupChip({ group }: { group?: DocGroup | null }) {
   return <span className="gchip" style={{ ['--gc' as any]: group.color }}><GroupIcon group={group} />{group.name}</span>;
 }
 
-export default function DocTable({ docs, actions, meId, mineIds, groups, renderGroup, selection, renderSigner, statusExtra, renderJenis, emptyText }: Props) {
+export default function DocTable({ docs, actions, meId, mineIds, groups, renderGroup, selection, renderSigner, statusExtra, expanded, renderJenis, emptyText }: Props) {
   const byId = new Map((groups || []).map((g) => [g.id, g]));
   const showGroup = Boolean(groups);
   const cols = 6 + (actions ? 1 : 0) + (showGroup ? 1 : 0) + (selection ? 1 : 0);
@@ -54,9 +57,11 @@ export default function DocTable({ docs, actions, meId, mineIds, groups, renderG
         </thead>
         <tbody>
           {docs.map((d) => {
+            const extra = expanded?.(d);
             const mine = d.status === 'pending' && (mineIds ? mineIds.has(d.id) : Boolean(meId && d.signer_user_id === meId));
             return (
-              <tr key={d.id} className={mine ? 'attention' : ''}>
+              <Fragment key={d.id}>
+              <tr className={mine ? 'attention' : ''}>
                 {selection && <td className="cell-check" data-label=""><input type="checkbox" aria-label={`Pilih ${d.document_number}`} checked={selection.ids.has(d.id)} onChange={() => selection.toggle(d.id)} /></td>}
                 <td data-label="Nomor" className="cell-num"><b>{d.document_number}</b>{d.short_code && <small className="mono code-sm">{d.short_code}</small>}</td>
                 <td data-label="Perihal" className="cell-title">{d.title}</td>
@@ -71,6 +76,8 @@ export default function DocTable({ docs, actions, meId, mineIds, groups, renderG
                 </td>
                 {actions && <td data-label="" className="cell-actions">{actions(d)}</td>}
               </tr>
+              {extra && <tr className="detail-row"><td colSpan={cols}><div className="detail-inline-wrap">{extra}</div></td></tr>}
+              </Fragment>
             );
           })}
           {!docs.length && <EmptyRow colSpan={cols} title={emptyText || 'Belum ada dokumen tersimpan.'} />}

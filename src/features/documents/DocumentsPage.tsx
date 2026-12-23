@@ -55,7 +55,8 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   const [upType, setUpType] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [autoWa, setAutoWa] = useState(true);
+  const [autoWa, setAutoWa] = useState(settings?.wa_auto.request ?? true);
+  useEffect(() => { setAutoWa(settings?.wa_auto.request ?? true); }, [settings?.wa_auto.request]);
   const [signNotify, setSignNotify] = useState<{ number: string; title: string; mode: SignMode; items: DocSigner[]; docId: string; group: string } | null>(null);
   const [upMsg, setUpMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [editing, setEditing] = useState<Doc | null>(null);

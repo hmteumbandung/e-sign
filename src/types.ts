@@ -85,6 +85,8 @@ export type AppSettings = {
   wa_country_code: string;
   /** templat pesan WhatsApp ke tembusan; kosong = templat bawaan */
   wa_cc_template: string;
+  /** Buka WhatsApp otomatis per peristiwa. */
+  wa_auto: { request: boolean; next: boolean; cc: boolean };
   /** templat pesan WhatsApp sekretaris ke penandatangan; kosong = bawaan */
   wa_sign_template: string;
   /** ukuran huruf teks footer (pt, pada lebar 17 cm); 0 = otomatis mengikuti tinggi footer. Diatur Super Admin. */
@@ -106,7 +108,7 @@ export type AppSettings = {
   /** metode tanda tangan yang aktif, dipisah koma (draw,upload,db); kosong = semua aktif. Diatur Super Admin. */
   sig_methods: string;
 };
-export const DEFAULT_SETTINGS: AppSettings = { footer_text: '', number_format: '{no}/HMTE/{bulan_romawi}/{tahun}', number_reset: 'month', number_pad: '3', reminder_days: 3, footer_height_cm: 2, footer_width_cm: 17, wa_country_code: '62', wa_cc_template: '', wa_sign_template: '', footer_font_pt: 0, footer_qr_logo: true, footer_qr_logo_pct: 27, cert_qr_cm: 4, sidebar_menu: '', sidebar_guest: '', sig_methods: '', wa_admin_phone: '' };
+export const DEFAULT_SETTINGS: AppSettings = { wa_auto: { request: true, next: true, cc: true }, footer_text: '', number_format: '{no}/HMTE/{bulan_romawi}/{tahun}', number_reset: 'month', number_pad: '3', reminder_days: 3, footer_height_cm: 2, footer_width_cm: 17, wa_country_code: '62', wa_cc_template: '', wa_sign_template: '', footer_font_pt: 0, footer_qr_logo: true, footer_qr_logo_pct: 27, cert_qr_cm: 4, sidebar_menu: '', sidebar_guest: '', sig_methods: '', wa_admin_phone: '' };
 
 /** Daftar tembusan (master) yang dikelola Super Admin. */
 export type CcRecipient = {

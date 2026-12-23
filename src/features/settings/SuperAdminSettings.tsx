@@ -5,6 +5,7 @@ import type { HiddenMenu } from '../../lib/sidebarMenu';
 import { Mail, MessageCircle, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { DEFAULT_CC_TEMPLATE, DEFAULT_SIGN_TEMPLATE, signMessage, ccMessage, waLink, waNumber, waValid } from '../../lib/appUrl';
+import WaNotifyPanel from './WaNotifyPanel';
 import { secretaryOf } from '../../lib/secretary';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
@@ -38,6 +39,8 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [edit, setEdit] = useState<Partial<CcRecipient> | null>(null);
   const [rMsg, setRMsg] = useState('');
+  const [waAuto, setWaAuto] = useState(settings.wa_auto);
+  useEffect(() => { setWaAuto(settings.wa_auto); }, [settings.wa_auto]);
   const [signTpl, setSignTpl] = useState(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE);
   const [testPhone, setTestPhone] = useState('');
   const [tab, setTab] = useState<'footer' | 'wa' | 'cc' | 'menu' | 'sig'>('footer');
@@ -94,6 +97,7 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
       { key: 'footer_qr_logo_pct', value: String(logoPct) },
       { key: 'cert_qr_cm', value: String(Math.round(cm * 10) / 10) },
       { key: 'wa_country_code', value: code },
+      { key: 'wa_auto', value: JSON.stringify(waAuto) },
       { key: 'wa_cc_template', value: tpl.trim() === DEFAULT_CC_TEMPLATE ? '' : tpl.trim() },
       { key: 'wa_sign_template', value: signTpl.trim() === DEFAULT_SIGN_TEMPLATE ? '' : signTpl.trim() },
       { key: 'wa_admin_phone', value: adminPhone.trim() },
@@ -210,6 +214,7 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
             </div>
           </div>
           <div hidden={tab !== 'wa'}>
+          <WaNotifyPanel value={waAuto} onChange={setWaAuto} />
           <h4>Pesan WhatsApp ke tembusan</h4>
           <label>Kode negara nomor HP<input value={cc} inputMode="numeric" maxLength={4} onChange={(e) => setCc(e.target.value)} /></label>
           <label>Sekretaris penerima balasan (dari Database Pengurus)<select value={adminPhone} onChange={(e) => setAdminPhone(e.target.value)}>

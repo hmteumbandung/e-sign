@@ -487,7 +487,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
     setNextNotify(null);
     // Buka tab kosong SEKARANG (dalam klik pengguna) agar tidak diblokir peramban; diarahkan ke WhatsApp tembusan setelah tersimpan.
     let waTab: Window | null = null;
-    if (ccHeld || (sourceDoc && !isFinal)) { try { waTab = window.open('about:blank', '_blank'); if (waTab) waTab.document.title = 'Membuka WhatsApp…'; } catch { waTab = null; } }
+    if ((ccHeld && (settings?.wa_auto.cc ?? true)) || (sourceDoc && !isFinal && (settings?.wa_auto.next ?? true))) { try { waTab = window.open('about:blank', '_blank'); if (waTab) waTab.document.title = 'Membuka WhatsApp…'; } catch { waTab = null; } }
     const stepNo = activeStep?.step ?? 1;
     const path = sourceDoc ? `${result.verificationId}-s${stepNo}-${Date.now()}-signed.pdf` : `${result.verificationId}-signed.pdf`;
     let uploaded = false;

@@ -9,6 +9,7 @@ import { makeZip } from '../../lib/zip';
 import { extractZipEntry, readZipEntries } from '../../lib/zipRead';
 import { parseTemplateName } from '../../lib/templateImport';
 import TemplatePreview from './TemplatePreview';
+import { matchPdf, type PdfTarget } from './matchPdf';
 import BulkEditDialog from './BulkEditDialog';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
@@ -167,6 +168,44 @@ export default function TemplatesPage({ user, role, groups }: Props) {
    * NN = jenis surat (01-20), KODE = kode badan/departemen. Template yang sudah ada (badan/departemen + jenis sama)
    * diperbarui (versi naik); yang belum ada ditambahkan.
    */
+  async function importPdfs(files: File[]) {
+    if (!supabase || !files.length) return;
+    setBulk('Membaca PDF…');
+    const targets: PdfTarget[] = rows.map((t) => {
+      const jn = JENIS_SURAT.find((j) => j.code === t.letter_type);
+      return { id: t.id, path: t.file_path, names: [`${safeName(groupName(t.group_id), 60)}/${jn ? safeName(`${jn.code} - ${jn.name}`, 60) : 'Tanpa jenis'}/${dlName(t)}`, t.file_name || dlName(t)] };
+    });
+    const found = new Map<string, Uint8Array>(); // path template → isi PDF
+    let unknown = 0, double = 0;
+    const take = (name: string, data: Uint8Array) => {
+      if (String.fromCharCode(...data.slice(0, 5)) !== '%PDF-') { unknown++; return; }
+      const m = matchPdf(name, targets);
+      if (m === 'ganda') double++; else if (!m) unknown++; else found.set(m.path, data);
+    };
+    try {
+      for (const file of files) {
+        if (/\.zip$/i.test(file.name)) {
+          const buf = await file.arrayBuffer();
+          for (const e of readZipEntries(buf)) if (/\.pdf$/i.test(e.name) && !e.name.startsWith('__MACOSX')) take(e.name, await extractZipEntry(buf, e));
+        } else take(file.name, new Uint8Array(await file.arrayBuffer()));
+      }
+    } catch (e: any) { setBulk(''); notify(String(e?.message || 'Gagal membaca berkas.'), 'error'); return; }
+    setBulk('');
+    const skipped = [unknown && `${unknown} tidak cocok`, double && `${double} namanya dipakai lebih dari satu template`].filter(Boolean).join(', ');
+    if (!found.size) { notify(`Tidak ada PDF yang cocok${skipped ? ` (${skipped})` : ''}. Samakan folder dan nama dengan hasil "Unduh semua (ZIP)".`, 'warn'); return; }
+    const go = await ask({ title: 'Impor PDF pratinjau?', confirmLabel: 'Impor', danger: false, body: <><b>{found.size}</b> PDF cocok dengan template.{skipped && <> Dilewati: {skipped}.</>} PDF pratinjau yang sudah ada akan diganti.</> });
+    if (!go) return;
+    let done = 0, failed = '';
+    for (const [path, data] of found) {
+      setBulk(`Mengunggah ${done + 1}/${found.size}…`);
+      const r = await supabase.storage.from('templates').upload(`${path}.pdf`, new Blob([data as BlobPart], { type: 'application/pdf' }), { contentType: 'application/pdf', upsert: true, cacheControl: '0' });
+      if (r.error) { failed = /mime|type/i.test(r.error.message) ? 'Database menolak PDF. Jalankan supabase/update-v13.sql.' : r.error.message; break; }
+      done++;
+    }
+    setBulk(''); setPreview(null);
+    notify(failed ? `${done} PDF diimpor, lalu gagal: ${failed}` : `${done} PDF pratinjau diimpor.`, failed ? 'error' : 'success');
+  }
+
   async function importFiles(files: File[]) {
     if (!supabase || !user || !files.length) return;
     setBulk('Membaca berkas…');
@@ -270,6 +309,7 @@ export default function TemplatesPage({ user, role, groups }: Props) {
             <button type="button" className="button ghost sm" disabled={!visible.length || !!bulk} onClick={downloadAll}><Download size={14} />{bulk && bulk.startsWith('Menyiapkan') ? bulk : narrowed ? `Unduh hasil (ZIP · ${visible.length})` : 'Unduh semua (ZIP)'}</button>
             {isSuper && !error && <details className="tpl-admin"><summary className="button ghost sm"><Settings2 size={14} />Alat admin</summary><div className="tpl-admin-menu">
             {isSuper && builtin.length > 0 && <button type="button" className="button ghost sm" disabled={!!bulk} onClick={removeBuiltin}><Trash2 size={14} />Hapus template bawaan ({builtin.length})</button>}
+            {isSuper && !error && <label className={`button ghost sm${bulk ? ' disabled' : ''}`} title="PDF atau ZIP berisi PDF; nama sama dengan template"><Upload size={14} />Impor ZIP/PDF pratinjau<input type="file" accept=".zip,.pdf,application/pdf" multiple hidden disabled={!!bulk} onChange={(e) => { const list = Array.from(e.target.files || []); e.target.value = ''; void importPdfs(list); }} /></label>}
             {isSuper && !error && <label className={`button ghost sm${bulk ? ' disabled' : ''}`} title="Pilih berkas ZIP (mis. Template_Surat_BPH.zip) atau .docx; nama berkas: NN_..._KODE.docx"><Upload size={14} />{bulk && /^(Membaca|Mengunggah)/.test(bulk) ? bulk : 'Impor ZIP/DOCX'}<input type="file" hidden multiple accept=".zip,.docx,application/zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={!!bulk} onChange={(e) => { const fl = Array.from((e.target.files || []) as ArrayLike<File>); e.target.value = ''; importFiles(fl); }} /></label>}
             </div></details>}
             {isSuper && !error && <button type="button" className="button primary sm" onClick={() => setEdit('new')}><Plus size={14} />Tambah template</button>}

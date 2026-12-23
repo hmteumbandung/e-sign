@@ -84,8 +84,9 @@ export default function TemplatePreview({ tpl, subtitle, onClose, onDownload, ca
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', k);
-    window.addEventListener('resize', measure);
-    return () => { window.removeEventListener('keydown', k); window.removeEventListener('resize', measure); };
+    const ro = new ResizeObserver(() => measure()); // lebar area berubah → pas-kan ulang
+    if (stage.current) ro.observe(stage.current);
+    return () => { window.removeEventListener('keydown', k); ro.disconnect(); };
   }, [onClose, measure]);
 
   return (

@@ -27,8 +27,10 @@ export default function WaNotifyPanel({ value, onChange }: { value: Auto; onChan
           </li>
         ))}
       </ul>
-      <h4>Flowchart</h4>
+      <details>
+        <summary>Lihat flowchart alur</summary>
       <ol className="wa-flow">{FLOW.map((f) => <li key={f}>{f}</li>)}</ol>
+      </details>
     </>
   );
 }

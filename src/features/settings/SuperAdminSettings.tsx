@@ -140,23 +140,29 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
       {confirmDialog}
       <section className="panel">
         <div className="panel-head"><div><h3>Pengaturan Super Admin</h3><p>Hanya Super Admin yang dapat mengubah bagian ini. Daftar badan/departemen diatur di Manajemen Dokumen → Kelola badan/departemen.</p></div></div>
-        <div className="tabs" role="tablist" aria-label="Bagian pengaturan">
+        <div className="tabs set-tabs" role="tablist" aria-label="Bagian pengaturan">
           <button type="button" role="tab" aria-selected={tab === 'footer'} className={`tab ${tab === 'footer' ? 'on' : ''}`} onClick={() => setTab('footer')}>Footer QR</button>
           <button type="button" role="tab" aria-selected={tab === 'wa'} className={`tab ${tab === 'wa' ? 'on' : ''}`} onClick={() => setTab('wa')}>WhatsApp</button>
-          <button type="button" role="tab" aria-selected={tab === 'sig'} className={`tab ${tab === 'sig' ? 'on' : ''}`} onClick={() => setTab('sig')}>Metode tanda tangan</button>
-          <button type="button" role="tab" aria-selected={tab === 'menu'} className={`tab ${tab === 'menu' ? 'on' : ''}`} onClick={() => setTab('menu')}>Menu sidebar</button>
-          <button type="button" role="tab" aria-selected={tab === 'cc'} className={`tab ${tab === 'cc' ? 'on' : ''}`} onClick={() => setTab('cc')}>Daftar tembusan <b>{ccRecipients.length}</b></button>
+          <button type="button" role="tab" aria-selected={tab === 'sig'} className={`tab ${tab === 'sig' ? 'on' : ''}`} onClick={() => setTab('sig')}>Tanda tangan</button>
+          <button type="button" role="tab" aria-selected={tab === 'menu'} className={`tab ${tab === 'menu' ? 'on' : ''}`} onClick={() => setTab('menu')}>Menu</button>
+          <button type="button" role="tab" aria-selected={tab === 'cc'} className={`tab ${tab === 'cc' ? 'on' : ''}`} onClick={() => setTab('cc')}>Tembusan <b>{ccRecipients.length}</b></button>
         </div>
         <form className="acc-form wide-form" onSubmit={saveGeneral} hidden={tab === 'cc'}>
-          <div hidden={tab !== 'footer'}>
+          <div className="set-stack" hidden={tab !== 'footer'}>
+          <section className="set-card">
           <h4>Footer QR</h4>
+          <div className="set-grid">
           <label>Lebar footer (cm)<input type="number" step="0.5" min={8} max={21} value={width} onChange={(e) => setWidth(e.target.value)} /></label>
           <label>Tinggi footer (cm)<input type="number" step="0.1" min={1} max={10} value={height} onChange={(e) => setHeight(e.target.value)} /></label>
+          </div>
           <p className="muted small">Bawaan 17 × 2 cm. Ukuran ini berlaku untuk semua dokumen yang ditandatangani; pengguna tidak dapat mengubahnya di halaman Penandatanganan.</p>
           <label>Ukuran huruf teks footer (pt)<input type="number" step="0.5" min={5} max={16} value={fontPt} placeholder="Otomatis" onChange={(e) => setFontPt(e.target.value)} /></label>
           <p className="muted small">Kosong = otomatis menyesuaikan tinggi footer. Jika teks tidak muat pada tinggi footer, ukuran diperkecil seperlunya agar tidak terpotong; naikkan tinggi footer untuk huruf lebih besar.</p>
           <label>Teks footer<textarea className="footer-text" rows={5} maxLength={600} value={footerTxt} onChange={(e) => setFooterTxt(e.target.value)} /></label>
           <p className="muted small">Placeholder: <span className="mono">{'{penandatangan} {jabatan} {waktu} {kode} {nomor}'}</span>. Dipakai pada semua dokumen; tidak dapat diubah di halaman Penandatanganan.</p>
+          </section>
+          <section className="set-card">
+          <h4>Logo pada QR</h4>
           <label className="check"><input type="checkbox" checked={qrLogo} onChange={(e) => setQrLogo(e.target.checked)} />Tampilkan logo HMTE di tengah QR</label>
           <p className="muted small">Logo kecil di tengah QR; QR tetap dapat dipindai dan tautan verifikasinya tidak berubah. Dengan logo, QR memakai koreksi kesalahan lebih tinggi sehingga kotaknya sedikit lebih rapat. Matikan bila ingin QR paling sederhana.</p>
           {qrLogo && <>
@@ -164,25 +170,33 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
             <p className="muted small">Bawaan 27%. Makin besar logo makin sulit QR dipindai: sampai 33% masih cukup aman; di atas 33% QR otomatis dibuat lebih rapat dan lebih sulit dibaca HP. Pindai hasil cetak dengan HP sebelum dipakai.</p>
             {logoPct > 33 && <ErrorNote small>Peringatan: logo besar membuat QR lebih sulit dipindai.</ErrorNote>}
           </>}
+          </section>
+          <section className="set-card">
           <h4>Barcode sertifikat</h4>
           <label>Ukuran barcode sertifikat (cm, persegi)<input type="number" step="0.5" min={2} max={10} value={certCm} onChange={(e) => setCertCm(e.target.value)} /></label>
           <p className="muted small">Berlaku untuk dokumen berjenis <b>16 · Sertifikat</b>: hanya barcode dengan logo HMTE di tengah (tanpa kode dan tulisan footer). Bawaan 4 × 4 cm. Saat dipindai, barcode membuka halaman khusus verifikasi sertifikat. Ukuran logo mengikuti pengaturan di atas.</p>
+          </section>
+          <section className="set-card">
           <div className="notice"><b>Pratinjau footer</b>
             {preview ? <>
               <img className="footer-preview" src={preview.url} alt="Pratinjau footer QR" style={{ marginTop: 8 }} />
               <p className="muted small" style={{ margin: '6px 0 0' }}>Ukuran huruf efektif: <b>{preview.pt} pt</b>.{!preview.fits && <> <span className="error">Ukuran yang diminta tidak muat pada tinggi footer, otomatis diperkecil.</span></>}</p>
             </> : <p className="muted small" style={{ margin: '6px 0 0' }}>Isi lebar (8–21 cm), tinggi footer (1–10 cm) dan ukuran huruf (5–16 pt) yang sah untuk melihat pratinjau.</p>}
           </div>
+          </section>
           </div>
-          <div hidden={tab !== 'sig'}>
+          <div className="set-stack" hidden={tab !== 'sig'}>
+          <section className="set-card">
             <h4>Metode tanda tangan di halaman Penandatanganan</h4>
             <p className="muted small">Aktif = tab metode itu tampil; nonaktif = disembunyikan. Minimal satu harus aktif. Bila hanya satu aktif, pilihan tab tidak ditampilkan dan langsung memakai metode itu. Metode "Database" hanya tampil bila Supabase terhubung.</p>
             {SIG_METHODS.map((m) => (
               <label key={m.key} className="check"><input type="checkbox" checked={sigOn.includes(m.key)} onChange={(e) => setSigOn((l) => e.target.checked ? [...l, m.key] : l.filter((k) => k !== m.key))} />{m.label}{m.key === 'draw' ? ' — menggambar langsung di layar' : m.key === 'upload' ? ' — mengunggah gambar tanda tangan (PNG)' : ' — memakai tanda tangan tersimpan di Database Tanda Tangan'}</label>
             ))}
             {!sigOn.length && <ErrorNote small>Aktifkan minimal satu metode.</ErrorNote>}
+          </section>
           </div>
-          <div hidden={tab !== 'menu'}>
+          <div className="set-stack" hidden={tab !== 'menu'}>
+          <section className="set-card">
             <h4>Menu sidebar per peran</h4>
             <p className="muted small">Centang menu yang ditampilkan di sidebar untuk Sekretaris dan Penandatangan. Admin dan Super Admin selalu melihat semua menu. Dashboard dan Akun Saya selalu tampil. Ini hanya mengatur tampilan sidebar; hak akses data tetap diatur oleh peran.</p>
             <div className="menu-matrix" role="group" aria-label="Menu sidebar per peran">
@@ -198,6 +212,8 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
               ))}
             </div>
             <button type="button" className="button ghost sm" onClick={() => setHidden({ secretary: [], signer: [] })}>Tampilkan semua menu</button>
+          </section>
+          <section className="set-card">
             <h4>Menu sidebar untuk tamu (belum login)</h4>
             <p className="muted small">Menu yang terlihat oleh pengunjung yang belum masuk. Dashboard selalu tampil. Ini hanya mengatur tampilan sidebar; halaman publik (verifikasi dokumen dan sertifikat) tetap dapat dibuka lewat tautan/QR. Bawaan: semua menu tampil.</p>
             <div className="menu-matrix guest-matrix" role="group" aria-label="Menu sidebar untuk tamu">
@@ -212,10 +228,14 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
               <button type="button" className="button ghost sm" onClick={() => setGuestHidden(GUEST_ITEMS.filter((m) => !m.locked && m.path !== '/verifikasi').map((m) => m.path))}>Hanya Dashboard &amp; Verifikasi</button>
               <button type="button" className="button ghost sm" onClick={() => setGuestHidden([])}>Tampilkan semua</button>
             </div>
+          </section>
           </div>
-          <div hidden={tab !== 'wa'}>
+          <div className="set-stack" hidden={tab !== 'wa'}>
+          <section className="set-card">
           <WaNotifyPanel value={waAuto} onChange={setWaAuto} />
-          <h4>Pesan WhatsApp ke tembusan</h4>
+          </section>
+          <section className="set-card">
+          <h4>Nomor dan penerima balasan</h4>
           <label>Kode negara nomor HP<input value={cc} inputMode="numeric" maxLength={4} onChange={(e) => setCc(e.target.value)} /></label>
           <label>Sekretaris penerima balasan (dari Database Pengurus)<select value={adminPhone} onChange={(e) => setAdminPhone(e.target.value)}>
             <option value="">Otomatis: pengurus berjabatan Sekretaris Umum</option>
@@ -225,19 +245,30 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
             ? <p className="muted small">Dikirim ke {p.full_name}, +{waNumber(p.phone, cc)}.</p>
             : <ErrorNote>{p ? `Nomor HP ${p.full_name} kosong/tidak valid. Isi di Database Pengurus.` : 'Sekretaris Umum tidak ditemukan. Pilih dari daftar.'}</ErrorNote>; })()}
           <p className="muted small">Setelah penandatangan/tembusan menolak atau meminta revisi, atau tembusan meng-ACC, aplikasi menampilkan tombol untuk mengabari nomor ini lewat WhatsApp. Balasan berformat <span className="mono">TOLAK: alasan</span> dicatat sekretaris lewat tombol “Catat penolakan WA” di Detail dokumen. Nomor mengikuti Database Pengurus.</p>
+          </section>
+          <details className="set-card">
+          <summary>Templat pesan ke tembusan</summary>
           <label>Templat pesan<textarea className="footer-text" rows={8} maxLength={1200} value={tpl} onChange={(e) => setTpl(e.target.value)} /></label>
           <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {badan} {tautan} {tolak}'}</span>. {'{tolak}'} diganti petunjuk tolak/revisi lewat WhatsApp (templat lama tanpa {'{tolak}'} otomatis ditambah di akhir pesan). Pesan dibuka lewat WhatsApp (tombol WhatsApp di Detail dokumen), nomor diambil dari daftar tembusan di bawah.</p>
-          <h4>Pesan WhatsApp sekretaris ke penandatangan</h4>
+          <div className="notice"><b>Contoh pesan:</b><pre style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0', font: 'inherit' }}>{sample}</pre></div>
+          </details>
+          <details className="set-card">
+          <summary>Templat permintaan tanda tangan</summary>
           <label>Templat permintaan tanda tangan<textarea className="footer-text" rows={8} maxLength={1200} value={signTpl} onChange={(e) => setSignTpl(e.target.value)} /></label>
           <p className="muted small">Placeholder: <span className="mono">{'{nama} {nomor} {perihal} {badan} {catatan} {tautan} {tolak}'}</span>. {'{tolak}'} diganti petunjuk tolak/revisi lewat WhatsApp. {'{catatan}'} diisi sekretaris per dokumen (boleh kosong). Nomor HP diambil dari Database Pengurus.</p>
           <div className="notice"><b>Contoh pesan:</b><pre style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0', font: 'inherit' }}>{signMessage(signTpl, { name: 'Nama Penandatangan', number: '001/HMTE/XI/2026', title: 'Surat Undangan Rapat', group: 'Badan Pengurus Harian', note: 'Mohon ditandatangani sebelum Jumat', url: `${location.origin}${location.pathname}#/penandatanganan` })}</pre></div>
+          </details>
+          <section className="set-card">
+          <h4>Uji kirim</h4>
           <label>Uji kirim ke nomor HP<input value={testPhone} inputMode="tel" placeholder="0812xxxxxxx" onChange={(e) => setTestPhone(e.target.value)} /></label>
           {testPhone && !waValid(testPhone, cc) && <ErrorNote>Nomor belum sah. Contoh: 0812xxxxxxx atau {cc || '62'}812xxxxxxx.</ErrorNote>}
           {waValid(testPhone, cc) && <p className="muted small">Akan dikirim ke +{waNumber(testPhone, cc)}. <a className="button ghost sm" href={waLink(testPhone, sample, cc)} target="_blank" rel="noopener noreferrer"><MessageCircle size={13} />Kirim pesan uji</a></p>}
-          <div className="notice"><b>Contoh pesan:</b><pre style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0', font: 'inherit' }}>{sample}</pre></div>
+          </section>
           </div>
-          <button className="button primary" disabled={busy}><Save size={15} />{busy ? 'Menyimpan…' : 'Simpan pengaturan'}</button>
+          <div className="set-save">
+            <button className="button primary" disabled={busy}><Save size={15} />{busy ? 'Menyimpan…' : 'Simpan pengaturan'}</button>
           {msg && <ResultNote kind={msg.kind}>{msg.text}</ResultNote>}
+          </div>
         </form>
       </section>
 

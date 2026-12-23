@@ -346,3 +346,16 @@ td.empty { padding: 10px; }
 .wa-flow { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 22px; justify-items: center; }
 .wa-flow li { position: relative; width: min(420px, 100%); box-sizing: border-box; padding: 10px 14px; border: 1px solid #c5cfdd; border-radius: 8px; text-align: center; font-size: 13px; }
 .wa-flow li + li::before { content: "↓"; position: absolute; top: -21px; left: 50%; transform: translateX(-50%); color: #0B1F3A; }
+
+/* ===== Pengaturan Super Admin ===== */
+.set-tabs { position: sticky; top: 0; z-index: 3; background: #fff; }
+.set-stack { display: grid; gap: 14px; } .set-stack[hidden] { display: none; }
+.set-card { border: 1px solid #e3e8f0; border-radius: 12px; padding: 16px; display: grid; gap: 10px; min-width: 0; }
+details.set-card { display: block; } details.set-card > * + * { margin-top: 10px; }
+.acc-form .set-card h4 { margin: 0; }
+.set-card summary, .set-card details summary { cursor: pointer; font-weight: 700; min-height: 32px; }
+.set-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.set-card p.muted { margin: -4px 0 0; line-height: 1.5; }
+.set-card input[type="checkbox"] { width: auto; }
+.set-save { position: sticky; bottom: 0; z-index: 3; background: #fff; border-top: 1px solid #e3e8f0; padding: 10px 0 calc(10px + env(safe-area-inset-bottom, 0px)); margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; }
+.set-card textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; line-height: 1.5; border: 1px solid #c5cfdd; border-radius: 10px; padding: 10px 12px; }

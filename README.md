@@ -395,3 +395,7 @@ Database Pengurus, pilihan penandatangan, dan daftar lain yang memakai data peng
 ## v12.28 — Sidebar untuk tamu (belum login)
 Pengaturan → Pengaturan Super Admin → tab **Menu sidebar** → bagian **Menu sidebar untuk tamu**: centang menu yang terlihat oleh pengunjung yang belum masuk (Dashboard selalu tampil; tombol pintas "Hanya Dashboard & Verifikasi"). Bawaan: semua menu tampil seperti sebelumnya. Disimpan di kunci `sidebar_guest` (daftar menu yang disembunyikan).
 **Wajib agar berlaku untuk tamu:** jalankan `supabase/update-v12-sidebar-tamu.sql` (aman diulang) di SQL Editor. Skrip ini hanya membuka baca baris `sidebar_guest` untuk pengunjung; pengaturan lain tetap tertutup. Tanpa skrip ini, tamu tidak dapat membaca pengaturan sehingga semua menu tetap tampil. Hanya mengatur tampilan sidebar, bukan akses halaman.
+
+## v12.40 — Sekretaris dapat menghapus permanen surat
+- Tombol **Hapus permanen** (dengan alasan wajib + ketik HAPUS, tercatat di Riwayat Aktivitas) kini juga tampil untuk **Sekretaris berstatus aktif**, bukan hanya admin. Pencabutan (Cabut) tetap khusus admin.
+- **Wajib dijalankan sekali:** `supabase/update-v12-hapus-sekretaris.sql` (aman diulang). Isinya: fungsi `delete_document` dan trigger penjaga penghapusan kini mengizinkan sekretaris aktif; sekretaris hanya boleh menghapus file arsip yang sudah tidak dipakai dokumen mana pun (file yatim). Tanpa skrip ini tombol tampil tetapi database menolak.

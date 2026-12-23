@@ -32,6 +32,8 @@ type Props = {
   /** akun yang boleh mengelola dokumen (admin / sekretaris aktif); null bila tidak */
   user: any;
   isAdmin?: boolean;
+  /** Admin atau sekretaris aktif: boleh hapus permanen surat (dijaga juga di database). */
+  canPurge?: boolean;
   /** hanya Super Admin yang mengelola daftar badan/departemen */
   isSuperAdmin?: boolean;
   docCc?: DocCc[];
@@ -43,7 +45,7 @@ const dayMs = 86400000;
 const docDate = (d: Doc) => d.issued_at || (d.created_at || '').slice(0, 10);
 const fmtDT = (s?: string | null) => (s ? new Date(s).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) : '');
 
-export default function DocumentsPage({ docs, steps, signers, groups, groupsReady, settings, reload, user, isAdmin = false, isSuperAdmin = false, docCc = [], ccRecipients = [] }: Props) {
+export default function DocumentsPage({ docs, steps, signers, groups, groupsReady, settings, reload, user, isAdmin = false, canPurge = isAdmin, isSuperAdmin = false, docCc = [], ccRecipients = [] }: Props) {
   const [number, setNumber] = useState('');
   const [numTouched, setNumTouched] = useState(false);
   const [plan, setPlan] = useState<NumberPlan>(defaultPlan);
@@ -159,20 +161,20 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     if (!(await ask({ title: 'Hapus dokumen?', confirmLabel: 'Hapus', body: <p><b>{d.document_number}</b> — {d.title}<br />File PDF-nya juga akan dihapus. Tindakan ini tidak dapat dibatalkan.</p> }))) return;
     const r = await supabase.from('documents').delete().eq('id', d.id).in('status', EDITABLE_STATUSES).select('id');
     if (r.error) { notify(r.error.message); return; }
-    if (!r.data?.length) { notify('Dokumen tidak dapat dihapus. Dokumen yang sudah ditandatangani dihapus oleh admin lewat "Hapus permanen".'); return; }
+    if (!r.data?.length) { notify('Dokumen tidak dapat dihapus. Dokumen yang sudah ditandatangani dihapus lewat "Hapus permanen" (admin atau sekretaris).'); return; }
     const paths = [d.file_path, d.original_file_path, ...(stepsOf.get(d.id) || []).map((s) => (s as any).file_path)].filter(Boolean) as string[];
     if (paths.length) await supabase.storage.from('documents').remove([...new Set(paths)]);
     if (editing?.id === d.id) setEditing(null);
     await reload();
   }
 
-  /** Hapus permanen dokumen terverifikasi/dicabut (khusus admin). Alasan tercatat di Riwayat Aktivitas. */
+  /** Hapus permanen dokumen terverifikasi/dicabut (admin dan sekretaris aktif). Alasan tercatat di Riwayat Aktivitas. */
   async function purge({ reason }: { reason: string }) {
     if (!supabase || !purging) return;
     const r = await supabase.rpc('delete_document', { p_id: purging.id, p_reason: reason });
     if (r.error) {
       const m = r.error.message || '';
-      throw new Error(/function|schema cache/i.test(m) ? 'Fitur belum aktif di database. Jalankan supabase/esign-setup.sql, features-setup.sql, lalu workflow-setup.sql.' : m);
+      throw new Error(/function|schema cache/i.test(m) ? 'Fitur belum aktif di database. Jalankan supabase/esign-setup.sql, features-setup.sql, workflow-setup.sql, lalu update-v12-hapus-sekretaris.sql.' : m);
     }
     const d: any = r.data || {};
     const paths = [d.file_path, d.original_file_path, ...(d.extra_paths || [])].filter(Boolean) as string[];
@@ -462,7 +464,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         {EDITABLE_STATUSES.includes(d.status) && <button className="button ghost sm" onClick={() => setEditing(d)}>{d.status === 'rejected' ? 'Revisi' : 'Edit'}</button>}
         {EDITABLE_STATUSES.includes(d.status) && <button className="button danger sm" onClick={() => removeUnsigned(d)}>Hapus</button>}
         {isAdmin && d.status === 'verified' && <button className="button danger sm" onClick={() => setRevoking(d)}>Cabut</button>}
-        {isAdmin && (d.status === 'verified' || d.status === 'revoked') && <button className="button danger sm" title="Hapus permanen dokumen bertanda tangan" onClick={() => setPurging(d)}><Trash2 size={13} />Hapus permanen</button>}
+        {canPurge && (d.status === 'verified' || d.status === 'revoked') && <button className="button danger sm" title="Hapus permanen dokumen bertanda tangan" onClick={() => setPurging(d)}><Trash2 size={13} />Hapus permanen</button>}
       </div>
     ) : undefined}
   />

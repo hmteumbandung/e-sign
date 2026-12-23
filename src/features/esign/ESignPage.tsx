@@ -60,8 +60,6 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   const [qrAllPages, setQrAllPages] = useState(true); // bawaan aktif
   const [groupId, setGroupId] = useState('');
   const [letterType, setLetterType] = useState(certMenu ? '16' : '');
-  const [certQrOnly, setCertQrOnly] = useState(false);
-  const qrOnly = certMenu && certQrOnly;
   useEffect(() => { if (certMenu && letterType !== '16') setLetterType('16'); }, [certMenu, letterType]);
   const pageRatio = useRef(0.707);
   const needSnap = useRef(false);
@@ -78,7 +76,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   const [rejecting, setRejecting] = useState(false);
   const [pendingOk, setPendingOk] = useState('');
   /** pesan WhatsApp ke sekretaris setelah penolakan (tombol muncul di kartu hasil) */
-  const [rejectWa, setRejectWa] = useState<string | null>(null);
+  const [rejectWa, setRejectWa] = useState<{ docId: string; text: string } | null>(null);
   /** jiplak tanda tangan bitmap -> vektor bertinta pulpen (ketebalan goresan tetap) */
   const [vectorPen, setVectorPen] = useState(true);
   const [sigVec, setSigVec] = useState<SigVector | null>(null);
@@ -109,7 +107,8 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   const activeSigners = useMemo(() => signers.filter((s) => (s.status ?? 'active') === 'active'), [signers]);
 
   const qrAspect = qrHcm / qrWcm;
-  const isCert = certMenu || letterType === '16'; // jenis 16 = Sertifikat: hanya barcode ber-logo, tautan ke halaman verifikasi sertifikat
+  const isCert = certMenu || letterType === '16';
+  const qrOnly = isCert; // sertifikat hanya diberi barcode, tanpa tanda tangan // jenis 16 = Sertifikat: hanya barcode ber-logo, tautan ke halaman verifikasi sertifikat
   const certCm = Math.min(10, Math.max(2, Number(settings?.cert_qr_cm) || 4));
   const verifyUrlFor = (id: string) => (isCert ? buildCertUrl(id) : buildVerifyUrl(id));
   const qrW = Math.min(1, (qrWcm * CM) / pageWpt);
@@ -390,7 +389,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   }
 
   // ---------- 4. Bubuhkan ----------
-  const canStamp = Boolean(pdf && (qrOnly ? isFinal : signature) && signerName.trim());
+  const canStamp = Boolean(pdf && (qrOnly || signature) && signerName.trim());
 
   /** Sidik masukan yang memengaruhi dokumen hasil; berubah = hasil yang tampil sudah usang. */
   const stampKey = JSON.stringify([
@@ -589,7 +588,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
     const r = await supabase.rpc('reject_document', { p_doc: sourceDoc.id, p_reason: reason });
     if (r.error) throw r.error;
     const label = `${sourceDoc.document_number} — ${sourceDoc.title}`;
-    setRejectWa(rejectReportText({ kind: 'signer', name: activeStep?.signer_name, number: sourceDoc.document_number, title: sourceDoc.title, reason, url: signLink(sourceDoc.id) }));
+    setRejectWa({ docId: sourceDoc.id, text: rejectReportText({ kind: 'signer', name: activeStep?.signer_name, number: sourceDoc.document_number, title: sourceDoc.title, reason, url: signLink(sourceDoc.id) }) });
     setRejecting(false);
     setPdf(null); setSourceDoc(null); setActiveStepId(''); setResult(null); setViewResult(false); setSaveState('idle'); setSaveMsg('');
     setPendingOk(`Dokumen ${label} dikembalikan ke sekretaris dengan catatan Anda.`);
@@ -666,7 +665,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
             <div className="notice">
               <b>Kabari sekretaris lewat WhatsApp</b>
               <p className="muted small" style={{ margin: '4px 0 8px' }}>Penolakan sudah tersimpan di aplikasi. Kirim pesan ini agar sekretaris segera memperbaiki dokumen.</p>
-              <RejectWhatsApp adminPhone={settings?.wa_admin_phone} text={rejectWa} country={settings?.wa_country_code} />
+              <RejectWhatsApp docId={rejectWa.docId} text={rejectWa.text} country={settings?.wa_country_code} />
             </div>
           )}
           {pdf && (
@@ -700,16 +699,8 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
           )}
         </StepCard>
 
-        <StepCard n={2} title="Tanda tangan" done={qrOnly || Boolean(signature)}>
-          {certMenu && (
-            <div className="seg wide" role="group" aria-label="Isi pengesahan sertifikat">
-              <button type="button" aria-pressed={!certQrOnly} className={!certQrOnly ? 'on' : ''} onClick={() => { setCertQrOnly(false); setResult(null); setViewResult(false); setSaveState('idle'); }}><PenLine size={14} />Tanda tangan + barcode</button>
-              <button type="button" aria-pressed={certQrOnly} className={certQrOnly ? 'on' : ''} onClick={() => { setCertQrOnly(true); setResult(null); setViewResult(false); setSaveState('idle'); }}><QrCode size={14} />Barcode saja</button>
-            </div>
-          )}
-          {qrOnly ? (
-            <p className="notice small">{isFinal ? 'Sertifikat disahkan dengan barcode verifikasi saja, tanpa gambar tanda tangan.' : 'Masih ada penandatangan lain setelah Anda, jadi barcode belum dapat dipasang. Pilih "Tanda tangan + barcode".'}</p>
-          ) : (<>
+        {!qrOnly && (
+        <StepCard n={2} title="Tanda tangan" done={Boolean(signature)}>
           {sigMethods.length > 1 && (
           <div className="seg wide" role="tablist">
             {sigMethods.includes('draw') && <button type="button" role="tab" aria-selected={tab === 'draw'} className={tab === 'draw' ? 'on' : ''} onClick={() => setTab('draw')}><PenLine size={14} />Gambar</button>}
@@ -757,10 +748,10 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
               <button type="button" className="icon-btn" title="Hapus tanda tangan" aria-label="Hapus tanda tangan" onClick={() => { setSignature(null); setUploadFile(null); }}><Trash2 size={16} /></button>
             </div>
           )}
-          </>)}
         </StepCard>
+        )}
 
-        <StepCard n={3} title="Posisi & footer QR" done={Boolean(pdf && (qrOnly || signature))}>
+        <StepCard n={qrOnly ? 2 : 3} title={qrOnly ? 'Posisi barcode' : 'Posisi & footer QR'} done={Boolean(pdf && (qrOnly || signature))}>
           <div className="stack">
             <label className="field">{qrOnly ? 'Halaman barcode' : `Halaman footer QR${sigScope === 'one' ? ' & tanda tangan' : ''}`}
               <select value={stampPage} disabled={!numPages} onChange={(e) => changeStampPage(Number(e.target.value))}>
@@ -802,7 +793,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
           </div>
         </StepCard>
 
-        <StepCard n={4} title="Penandatangan & bubuhkan" done={Boolean(result)}>
+        <StepCard n={qrOnly ? 3 : 4} title={qrOnly ? 'Pengesah & pasang barcode' : 'Penandatangan & bubuhkan'} done={Boolean(result)}>
           <div className="stack">
             <label className="field">Penandatangan
               <select value={signerId} disabled={lockMeta} onChange={(e) => { const s = signers.find((x) => x.id === e.target.value); setSignerId(e.target.value); if (s) { setSignerName(s.full_name); setSignerPosition(s.position); } }}>
@@ -810,7 +801,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
                 {activeSigners.map((s) => <option key={s.id} value={s.id}>{s.full_name} — {s.position}</option>)}
               </select>
             </label>
-            <label className="field">Nama<input value={signerName} readOnly={lockMeta} onChange={(e) => setSignerName(e.target.value)} placeholder="Nama lengkap penandatangan" maxLength={80} /></label>
+            <label className="field">Nama<input value={signerName} readOnly={lockMeta} onChange={(e) => setSignerName(e.target.value)} placeholder={qrOnly ? 'Nama lengkap pengesah' : 'Nama lengkap penandatangan'} maxLength={80} /></label>
             <label className="field">Jabatan<input value={signerPosition} onChange={(e) => setSignerPosition(e.target.value)} placeholder="Contoh: Ketua Umum HMTE" maxLength={80} /></label>
             {!sourceDoc && isAdmin && <NumberPlanner plan={numPlan} onChange={setNumPlan} />}
             <label className="field">Nomor surat<input value={docNumber} readOnly={lockMeta} onChange={(e) => setDocNumber(e.target.value)} placeholder="001.02/BPH-HMTE/IN/XII/2026" /></label>
@@ -836,7 +827,8 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
             <button type="button" className="button primary" disabled={!canStamp || busy} onClick={stamp}>
               <PenLine size={16} />{busy ? 'Memproses…' : result ? 'Bubuhkan ulang' : 'Bubuhkan tanda tangan'}
             </button>
-            {!canStamp && <p className="muted small">Lengkapi: {[!pdf && 'PDF', !qrOnly && !signature && 'tanda tangan', !signerName.trim() && 'nama penandatangan'].filter(Boolean).join(', ')}.</p>}
+            {qrOnly && !isFinal && <p className="notice small">Persetujuan Anda dicatat; barcode baru dipasang oleh pengesah terakhir.</p>}
+            {!canStamp && <p className="muted small">Lengkapi: {[!pdf && 'PDF', !qrOnly && !signature && 'tanda tangan', !signerName.trim() && (qrOnly ? 'nama pengesah' : 'nama penandatangan')].filter(Boolean).join(', ')}.</p>}
             {error && <ErrorNote>{error}</ErrorNote>}
           </div>
         </StepCard>

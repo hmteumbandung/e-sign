@@ -13,6 +13,7 @@ export type Signer = {
 
 export type Doc = {
   id: string;
+  created_by?: string | null;
   document_number: string;
   title: string;
   signer_name: string | null;

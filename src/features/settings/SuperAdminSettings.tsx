@@ -237,8 +237,8 @@ export default function SuperAdminSettings({ signers, settings, ccRecipients, us
           <section className="set-card">
           <h4>Nomor dan penerima balasan</h4>
           <label>Kode negara nomor HP<input value={cc} inputMode="numeric" maxLength={4} onChange={(e) => setCc(e.target.value)} /></label>
-          <label>Sekretaris penerima balasan (dari Database Pengurus)<select value={adminPhone} onChange={(e) => setAdminPhone(e.target.value)}>
-            <option value="">Otomatis: pengurus berjabatan Sekretaris Umum</option>
+          <label>Sekretaris cadangan (hanya untuk surat lama tanpa catatan pembuat)<select value={adminPhone} onChange={(e) => setAdminPhone(e.target.value)}>
+            <option value="">Otomatis: Sekretaris Umum</option>
             {signers.map((x) => <option key={x.id} value={`owner:${x.id}`}>{x.full_name} — {x.position}</option>)}
           </select></label>
           {(() => { const p = secretaryOf(adminPhone, signers); return p && waValid(p.phone, cc)

@@ -1,14 +1,16 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { ReplyPhoneContext } from '../lib/replyPhone';
 import { Check, Copy, MessageCircle } from 'lucide-react';
 import { useToast } from './Toast';
 import { waLink, waNumber, waValid } from '../lib/appUrl';
 
 /**
  * Tombol "Kabari sekretaris lewat WhatsApp" setelah penerima menolak / meminta revisi.
- * Nomor tujuan = wa_admin_phone (diatur Super Admin). Pesan sudah terisi nomor surat, perihal, dan alasan.
+ * Nomor tujuan = sekretaris pembuat surat (Database Pengurus). Pesan sudah terisi nomor surat, perihal, dan alasan.
  */
-export default function RejectWhatsApp({ adminPhone, text, country = '62' }: { adminPhone?: string | null; text: string; country?: string }) {
+export default function RejectWhatsApp({ docId, text, country = '62' }: { docId: string; text: string; country?: string }) {
   const { notify } = useToast();
+  const adminPhone = useContext(ReplyPhoneContext)(docId);
   const [copied, setCopied] = useState(false);
   const ok = waValid(adminPhone, country);
 
@@ -24,7 +26,7 @@ export default function RejectWhatsApp({ adminPhone, text, country = '62' }: { a
           <MessageCircle size={13} />Kabari sekretaris lewat WhatsApp
         </a>
       ) : (
-        <span className="wa-warn" title="Super Admin mengisi nomor di Pengaturan → WhatsApp">Nomor WhatsApp sekretaris belum diatur</span>
+        <span className="wa-warn" title="Hubungkan akun pembuat surat dengan data pengurus dan isi nomor HP">Nomor WhatsApp pembuat surat belum ada</span>
       )}
       <button type="button" className="button ghost sm" onClick={copy} title="Salin teks pesan">{copied ? <Check size={13} /> : <Copy size={13} />}Salin</button>
     </span>

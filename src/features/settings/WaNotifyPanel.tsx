@@ -7,7 +7,7 @@ const MAP: Row[] = [
   { key: 'request', when: 'Dokumen diunggah', to: 'Penandatangan pertama', source: 'Database Pengurus', template: 'Permintaan tanda tangan' },
   { key: 'next', when: 'Tanda tangan disimpan, masih ada antrean', to: 'Penandatangan berikutnya', source: 'Database Pengurus', template: 'Permintaan tanda tangan' },
   { key: 'cc', when: 'Dokumen final', to: 'Tembusan', source: 'Daftar tembusan', template: 'Tembusan' },
-  { when: 'Ditolak, minta revisi, atau ACC', to: 'Sekretaris', source: 'Database Pengurus', template: 'Balasan bawaan' },
+  { when: 'Ditolak, minta revisi, atau ACC', to: 'Sekretaris pembuat surat', source: 'Database Pengurus', template: 'Balasan bawaan' },
   { when: 'Terlambat (pengingat di Dashboard)', to: 'Penandatangan / tembusan', source: 'Sesuai penerima', template: 'Permintaan / Tembusan' },
 ];
 

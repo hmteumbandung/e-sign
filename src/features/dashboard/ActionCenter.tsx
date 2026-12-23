@@ -12,7 +12,9 @@ export default function ActionCenter({ docs, steps, cc, mine, canSign, canManage
     const item = (note: string, to: string, label: string) => [{ d, note, to, label }];
     if (canManage && (own.some((s) => s.status === 'rejected') || cc.some((c) => c.document_id === d.id && c.status === 'rejected'))) return item('Diminta revisi', '/dokumen', 'Perbaiki');
     if (d.status !== 'pending') return [];
-    if (canSign && mine?.has(d.id)) return item('Menunggu tanda tangan Anda', `${d.letter_type === '16' ? '/ttd-sertifikat' : '/penandatanganan'}?doc=${d.id}`, 'Tandatangani');
+    if (canSign && mine?.has(d.id)) return d.letter_type === '16'
+      ? item('Sertifikat menunggu barcode', `/ttd-sertifikat?doc=${d.id}`, 'Beri barcode')
+      : item('Menunggu tanda tangan Anda', `/penandatanganan?doc=${d.id}`, 'Tandatangani');
     const next = own.filter((s) => s.status === 'pending').sort((a, b) => a.step - b.step)[0];
     if (canManage && next && !next.wa_sent_at) return item(`${next.signer_name} belum diberi tahu`, '/dokumen', 'Kirim WhatsApp');
     return [];

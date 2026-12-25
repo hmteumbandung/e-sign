@@ -532,8 +532,6 @@ table.resp tr.detail-row > td::before { content: none; }
 .org-edit { display: grid; gap: 10px; }
 .org-edit input, .org-edit textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 10px; border: 1px solid #c5cfdd; border-radius: 8px; }
 
-/* ===== Sertifikat massal ===== */
-.bulk-cert { display: grid; gap: 12px; min-width: 0; }
-.bulk-cert fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; }
-.bulk-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-.bulk-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* ===== Sertifikat: pilihan Satuan / Massal ===== */
+.cert-mode { display: inline-flex; margin-bottom: 14px; }
+.cert-mode button { min-width: 120px; min-height: 36px; justify-content: center; }

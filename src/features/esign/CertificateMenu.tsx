@@ -6,9 +6,9 @@ export default function CertificateMenu({ single, ...bulk }: { single: ReactNode
   const [mass, setMass] = useState(false);
   return (
     <>
-      <div className="tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={!mass} className={mass ? '' : 'active on'} onClick={() => setMass(false)}>Satuan</button>
-        <button type="button" role="tab" aria-selected={mass} className={mass ? 'active on' : ''} onClick={() => setMass(true)}>Massal</button>
+      <div className="seg cert-mode" role="tablist" aria-label="Jumlah sertifikat">
+        <button type="button" role="tab" aria-selected={!mass} className={mass ? '' : 'on'} onClick={() => setMass(false)}>Satuan</button>
+        <button type="button" role="tab" aria-selected={mass} className={mass ? 'on' : ''} onClick={() => setMass(true)}>Massal</button>
       </div>
       {mass ? <BulkCertificate {...bulk} /> : single}
     </>

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { PDFDocument } from 'pdf-lib';
 import { supabase } from '../../lib/supabase';
+import { FileUp } from 'lucide-react';
+import StepCard from './StepCard';
 import { useConfirm } from '../../components/useConfirm';
 import { makeZip } from '../../lib/zip';
 import PdfViewer, { type OverlayItem } from './PdfViewer';
@@ -47,6 +49,7 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
   const [msg, setMsg] = useState('');
   const done = useRef<{ number: string; bytes: Uint8Array }[]>([]);
   const [count, setCount] = useState(0);
+  const fileInput = useRef<HTMLInputElement>(null);
   const admin = role === 'super_admin' || role === 'admin';
 
   const numberAt = (i: number) => format.replace('{no}', String(start + i).padStart(digits, '0'));
@@ -134,31 +137,41 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
   const valid = src && title.trim() && format.includes('{no}') && start >= 0;
 
   return (
-    <section className="panel bulk-cert">
+    <div className="esign">
       {dialog}
-      <fieldset disabled={locked}>
-        <label className="field">PDF sertifikat (satu halaman = satu sertifikat)<input type="file" accept="application/pdf,.pdf" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} /></label>
-        <div className="bulk-grid">
-          <label className="field">Perihal<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Sertifikat Peserta …" /></label>
-          {groups.length > 0 && <label className="field">Badan/departemen<select value={groupId} onChange={(e) => setGroupId(e.target.value)}><option value="">Pilih…</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
-          <label className="field">Format nomor ({'{no}'} = urutan)<input value={format} onChange={(e) => setFormat(e.target.value)} /></label>
-          <label className="field">Nomor awal<input type="number" min={0} value={start} onChange={(e) => setStart(Math.max(0, Number(e.target.value) || 0))} /></label>
-          <label className="field">Jumlah digit<input type="number" min={1} max={6} value={digits} onChange={(e) => setDigits(Math.min(6, Math.max(1, Number(e.target.value) || 1)))} /></label>
-        </div>
-      </fieldset>
-      {src && (
-        <>
-          <p className="muted small">{total} halaman · {numberAt(0)} s.d. {numberAt(total - 1)}. Geser nomor dan barcode ke posisinya (berlaku untuk semua halaman); periksa beberapa halaman.</p>
-          <PdfViewer data={src} page={page} onPageChange={setPage} items={locked ? [] : items}
-            onAspect={(_r, w, h) => { if (w !== size.w || h !== size.h) { setSize({ w, h }); const qw = Math.min(0.3, (qrCm * CM) / w); if (!count) setQrPos({ x: 0.95 - qw, y: 0.95 - (qw * w) / h, w: qw }); } }}
-            onItemChange={(id, p) => (id === 'qr' ? setQrPos : setNoPos)((o) => ({ ...o, ...p }))} />
-        </>
-      )}
-      <div className="bulk-actions">
-        {count < total || !total ? <button type="button" className="button primary" disabled={!valid || Boolean(busy) || (groups.length > 0 && !groupId)} onClick={run}>{busy || (count ? 'Lanjutkan' : 'Terbitkan semua')}</button> : null}
-        {count > 0 && !busy && <><button type="button" className="button ghost" onClick={downloadPdf}>Unduh PDF gabungan</button><button type="button" className="button ghost" onClick={downloadZip}>Unduh ZIP</button></>}
+      <section className="panel esign-stage" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!locked) void open(e.dataTransfer.files?.[0]); }}>
+        <div className="panel-head"><div><h3>Pratinjau &amp; posisi</h3>
+          <p>{src ? 'Seret nomor dan barcode ke posisinya. Berlaku untuk semua halaman.' : 'Unggah PDF sertifikat: satu halaman menjadi satu sertifikat.'}</p></div></div>
+        <PdfViewer data={src} page={page} onPageChange={setPage} items={src && !locked ? items : []}
+          onAspect={(_r, w, h) => { if (w !== size.w || h !== size.h) { setSize({ w, h }); const qw = Math.min(0.3, (qrCm * CM) / w); if (!count) setQrPos({ x: 0.95 - qw, y: 0.95 - (qw * w) / h, w: qw }); } }}
+          onItemChange={(id, p) => (id === 'qr' ? setQrPos : setNoPos)((o) => ({ ...o, ...p }))} />
+      </section>
+
+      <div className="esign-side">
+        <StepCard n={1} title="Dokumen PDF" done={Boolean(src)}>
+          <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} />
+          <button type="button" className="button primary" disabled={locked} onClick={() => fileInput.current?.click()}><FileUp size={16} />{src ? 'Ganti PDF' : 'Pilih PDF'}</button>
+          {src && <p className="muted small">{total} halaman = {total} sertifikat</p>}
+        </StepCard>
+
+        <StepCard n={2} title="Penomoran otomatis" done={format.includes('{no}')}>
+          <label className="field">Format nomor ({'{no}'} = urutan)<input value={format} disabled={locked} onChange={(e) => setFormat(e.target.value)} /></label>
+          <div className="size-grid">
+            <label className="field">Nomor awal<input type="number" min={0} value={start} disabled={locked} onChange={(e) => setStart(Math.max(0, Number(e.target.value) || 0))} /></label>
+            <label className="field">Jumlah digit<input type="number" min={1} max={6} value={digits} disabled={locked} onChange={(e) => setDigits(Math.min(6, Math.max(1, Number(e.target.value) || 1)))} /></label>
+          </div>
+          <p className="notice small">{numberAt(0)}{total > 1 && ` s.d. ${numberAt(total - 1)}`}</p>
+        </StepCard>
+
+        <StepCard n={3} title="Data sertifikat & terbitkan" done={count > 0 && count === total}>
+          <label className="field">Perihal<input value={title} disabled={locked} onChange={(e) => setTitle(e.target.value)} placeholder="Sertifikat Peserta …" /></label>
+          {groups.length > 0 && <label className="field">Badan/Departemen<select value={groupId} disabled={locked} onChange={(e) => setGroupId(e.target.value)}><option value="">Pilih…</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
+          {(count < total || !total) && <button type="button" className="button primary" disabled={!valid || Boolean(busy) || (groups.length > 0 && !groupId)} onClick={run}>{busy || (count ? 'Lanjutkan' : 'Terbitkan semua')}</button>}
+          {!count && !busy && <p className="muted small">{[!src && 'PDF', !title.trim() && 'perihal', groups.length > 0 && !groupId && 'badan/departemen'].filter(Boolean).join(', ').replace(/^(.+)$/, 'Lengkapi: $1.')}</p>}
+          {count > 0 && !busy && <><button type="button" className="button dark" onClick={downloadPdf}>Unduh PDF gabungan</button><button type="button" className="button ghost" onClick={downloadZip}>Unduh ZIP</button></>}
+          {msg && <p className="notice small" role="status">{msg}</p>}
+        </StepCard>
       </div>
-      {msg && <p className="notice" role="status">{msg}</p>}
-    </section>
+    </div>
   );
 }

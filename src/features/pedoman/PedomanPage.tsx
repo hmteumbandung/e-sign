@@ -12,7 +12,6 @@ import { plainBody } from './richBody';
 
 type Props = { user: any; canManage: boolean };
 const BASE = '/pedoman-administrasi';
-const fmtShort = (s: string) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(s));
 const READY_MSG = 'Fitur Pedoman Administrasi belum aktif di database. Jalankan supabase/update-v12-pedoman.sql di Supabase SQL Editor.';
 const notReady = (m: string) => /relation|schema cache|bucket|does not exist|function/i.test(m);
 
@@ -133,64 +132,58 @@ export default function PedomanPage({ user, canManage }: Props) {
       )}
 
       {!id && !error && (
-        <section className="panel">
-          <div className="panel-head">
-            <div><h3>Pedoman Administrasi</h3><p>Panduan kesekretariatan, persuratan, keuangan, kegiatan, dan organisasi.</p></div>
-            {canManage && <div className="head-actions"><button type="button" className="button primary sm" onClick={() => setEditing({ guide: null })}><Plus size={15} />Tambah pedoman</button></div>}
-          </div>
+        <>
+          <section className="gd-hero">
+            <div><h2><BookOpen size={22} />Pedoman Administrasi</h2><p>Panduan kesekretariatan, persuratan, keuangan, kegiatan, dan organisasi HMTE UM Bandung.</p></div>
+            {canManage && <button type="button" className="button primary" onClick={() => setEditing({ guide: null })}><Plus size={16} />Tambah pedoman</button>}
+          </section>
 
-          <div className="gbar" role="tablist" aria-label="Kategori">
-            <button type="button" role="tab" aria-selected={!cat} className={`gtab ${!cat ? 'on' : ''}`} onClick={() => setCat('')}>Semua <b>{rows.length}</b></button>
+          <div className="gd-cats" role="list">
             {CATEGORIES.map((c) => (
-              <button type="button" role="tab" key={c.key} aria-selected={cat === c.key} className={`gtab gcolor ${cat === c.key ? 'on' : ''}`} style={{ ['--gc' as string]: c.color }} onClick={() => setCat(cat === c.key ? '' : c.key)}>
-                <c.icon size={15} />{c.code}. {c.label.replace('Administrasi ', '')} <b>{counts.get(c.key) || 0}</b>
+              <button type="button" role="listitem" key={c.key} className={`gd-cat-card ${cat === c.key ? 'on' : ''}`} style={{ ['--gc' as string]: c.color }} aria-pressed={cat === c.key} onClick={() => setCat(cat === c.key ? '' : c.key)}>
+                <span className="gd-ci"><c.icon size={20} /></span>
+                <b>{c.code}. {c.label}</b>
+                <small>{c.desc}</small>
+                <em>{counts.get(c.key) || 0} pedoman</em>
               </button>
             ))}
           </div>
 
-          <div className="tpl-toolbar">
+          <div className="gd-toolbar">
             <div className="searchbox"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari judul atau isi pedoman…" aria-label="Cari pedoman" />{q && <button type="button" className="icon-btn" aria-label="Hapus pencarian" onClick={() => setQ('')}><X size={15} /></button>}</div>
             <button type="button" className={`button ghost sm ${onlyNew ? 'on' : ''}`} aria-pressed={onlyNew} onClick={() => setOnlyNew((v) => !v)}><Sparkles size={14} />Terbaru</button>
             <button type="button" className={`button ghost sm ${onlyMarked ? 'on' : ''}`} aria-pressed={onlyMarked} onClick={() => setOnlyMarked((v) => !v)}><BookmarkCheck size={14} />Favorit{marks.size ? ` (${marks.size})` : ''}</button>
           </div>
 
           {!loading && !rows.length && (
-            <EmptyBox title="Belum ada pedoman" hint={canManage ? <>Isi dengan pedoman awal (38 topik di 5 kategori) atau tambahkan sendiri.<br /><button type="button" className="button primary sm" disabled={seedBusy} onClick={seed}><Sparkles size={14} />{seedBusy ? 'Mengisi…' : 'Isi pedoman awal'}</button></> : 'Pedoman akan tampil setelah dipublikasikan pengelola.'} />
+            <section className="panel">
+              <EmptyBox title="Belum ada pedoman" hint={canManage ? <>Isi dengan pedoman awal (38 topik di 5 kategori) atau tambahkan sendiri.<br /><button type="button" className="button primary sm" disabled={seedBusy} onClick={seed}><Sparkles size={14} />{seedBusy ? 'Mengisi…' : 'Isi pedoman awal'}</button></> : 'Pedoman akan tampil setelah dipublikasikan pengelola.'} />
+            </section>
           )}
           {rows.length > 0 && canManage && rows.length < SEED.length && !q && !cat && (
             <p className="notice seed-notice"><span>Beberapa topik pedoman awal belum ada.</span><button type="button" className="button ghost sm" disabled={seedBusy} onClick={seed}><Sparkles size={14} />{seedBusy ? 'Mengisi…' : 'Lengkapi pedoman awal'}</button></p>
           )}
+          {rows.length > 0 && !visible.length && <section className="panel"><EmptyBox title="Tidak ada pedoman yang cocok" hint="Ubah kata kunci atau filter." /></section>}
 
-          {rows.length > 0 && (
-            <div className="table-wrap">
-              <table className="resp">
-                <thead><tr><th>Pedoman</th><th>Kategori</th><th>Diperbarui</th><th>PDF</th><th></th></tr></thead>
-                <tbody>
-                  {visible.map((g) => {
-                    const c = catOf(g.category);
-                    return (
-                      <tr key={g.id}>
-                        <td data-label="Pedoman" className="cell-title">
-                          <button type="button" className="linklike gd-link" onClick={() => navigate(`${BASE}/${g.id}`)}>{g.title}</button>
-                          {isNewGuide(g) && <span className="gd-new">Terbaru</span>}{!g.published && <span className="gd-draft">Draf</span>}
-                          {g.summary && <small className="muted gd-sum-s">{g.summary}</small>}
-                        </td>
-                        <td data-label="Kategori"><span className="gchip" style={{ ['--gc' as string]: c.color }}><c.icon size={14} />{c.code}. {c.label.replace('Administrasi ', '')}</span></td>
-                        <td data-label="Diperbarui">{fmtShort(g.updated_at)}</td>
-                        <td data-label="PDF">{g.pdf_path ? <span className="gd-pdf"><FileText size={13} />PDF</span> : <span className="muted">—</span>}</td>
-                        <td className="cell-actions">
-                          <button type="button" className={`icon-btn gd-mark ${marks.has(g.id) ? 'on' : ''}`} aria-pressed={marks.has(g.id)} aria-label={marks.has(g.id) ? 'Hapus dari favorit' : 'Tambah ke favorit'} onClick={() => toggleMark(g.id)}>{marks.has(g.id) ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}</button>
-                          <button type="button" className="button ghost sm" onClick={() => navigate(`${BASE}/${g.id}`)}><BookOpen size={14} />Buka</button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {!visible.length && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center', padding: 18 }}>Tidak ada pedoman yang cocok dengan pencarian atau filter.</td></tr>}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+          <div className="gd-list">
+            {visible.map((g) => {
+              const c = catOf(g.category);
+              return (
+                <article key={g.id} className="gd-item" style={{ ['--gc' as string]: c.color }}>
+                  <button type="button" className="gd-open" onClick={() => navigate(`${BASE}/${g.id}`)}>
+                    <span className="gd-ci sm"><c.icon size={16} /></span>
+                    <span className="gd-it">
+                      <b>{g.title}{isNewGuide(g) && <span className="gd-new">Terbaru</span>}{!g.published && <span className="gd-draft">Draf</span>}</b>
+                      <small>{g.summary || c.label}</small>
+                      <em>{c.code}. {c.label}{g.pdf_path && <span className="gd-pdf"><FileText size={12} />PDF</span>}</em>
+                    </span>
+                  </button>
+                  <button type="button" className={`icon-btn gd-mark ${marks.has(g.id) ? 'on' : ''}`} aria-pressed={marks.has(g.id)} aria-label={marks.has(g.id) ? 'Hapus dari favorit' : 'Tambah ke favorit'} onClick={() => toggleMark(g.id)}>{marks.has(g.id) ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}</button>
+                </article>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );

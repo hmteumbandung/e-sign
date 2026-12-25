@@ -432,5 +432,10 @@ Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; 
 
 ## v12.50 — Arsip Lintas Periode, Pedoman Administrasi seragam, Pengaturan khusus Super Admin
 - Menu baru **Arsip Lintas Periode** (`/arsip-periode`, kelompok Dokumen): tab per periode kabinet (+ "Di luar periode") dengan jumlah, ringkasan, pencarian, filter badan/departemen dan status, tabel surat, tombol PDF, **Ekspor Excel**, dan **Unduh PDF (ZIP)** per periode (dikelompokkan `Periode/Badan`, maks. 60 PDF; surat yang menunggu ACC tembusan dilewati). Periode diatur Super Admin di Pengaturan → Periode kabinet.
-- **Pedoman Administrasi** memakai pola yang sama dengan menu lain: panel + judul, tab kategori (`gtab`), toolbar pencarian, dan tabel responsif. Pedoman Organisasi (AD/ART dst.) tidak lagi ikut tampil di daftar ini.
+- **Pedoman Administrasi**: tampilan kartu kategori dikembalikan seperti sebelumnya (v12.45); hanya ditambah penyaringan agar dokumen Pedoman Organisasi (AD/ART dst.) tidak ikut tampil di daftarnya.
 - **Seluruh pengaturan hanya untuk Super Admin**: menu Pengaturan hanya tampil untuk Super Admin dan halamannya menolak peran lain. Di database jalankan `supabase/update-v12-setelan-superadmin.sql` (trigger dan RLS `app_settings`: semua kunci hanya dapat ditulis Super Admin; membaca tetap untuk semua).
+
+## v12.51 — Perbaikan pop-up/dialog di HP
+- Halaman di belakang tidak lagi ikut bergulir saat pop-up terbuka.
+- Pop-up menjadi sheet penuh lebar tanpa celah di bawah (latar redup penuh layar, safe-area dihormati), dengan pegangan sheet, judul/isi lebih mudah dibaca, dan tombol berukuran nyaman sentuh (Konfirmasi di atas, Batal di bawah).
+- Dialog formulir panjang menjaga tombol aksi tetap terlihat. Berlaku untuk semua dialog (hapus, pindah, ubah, tolak, dll.). Tidak ada perubahan SQL.

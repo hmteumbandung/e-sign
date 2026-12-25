@@ -57,6 +57,7 @@ export default function EditDocumentPanel({ doc, steps, signers, groups = [], is
       if (!lockSigners && signersChanged && chosen.length !== ownerIds.length) throw new Error('Lengkapi semua baris penandatangan atau hapus baris yang kosong.');
       if (resubmit && !chosen.length && !steps.length) throw new Error('Tentukan penandatangan terlebih dahulu.');
 
+      if (groups.length && !groupId) throw new Error('Pilih badan/departemen.');
       const patch: Record<string, unknown> = { document_number: number.trim(), title: title.trim(), ...(groups.length ? { group_id: groupId || null } : {}), ...(isAdmin ? { letter_type: letterType || null } : {}) };
       if (file) {
         if (file.size > MAX_BYTES) throw new Error('Ukuran PDF maksimal 10 MB.');
@@ -111,7 +112,7 @@ export default function EditDocumentPanel({ doc, steps, signers, groups = [], is
         {groups.length > 0 && (
           <label>Badan/Departemen
             <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-              <option value="">Tanpa badan/departemen</option>
+              <option value="" disabled>Pilih badan/departemen…</option>
               {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>
           </label>

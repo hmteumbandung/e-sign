@@ -411,3 +411,16 @@ Pengaturan → Pengaturan Super Admin → tab **Sekretaris departemen**: daftar 
 
 ## v12.43 — Formulir "Unggah dokumen PDF" dirapikan
 Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; setiap kolom berikon (nomor, perihal, jenis, badan/departemen) dengan keterangan singkat di bawahnya sehingga kolom sejajar; pilihan berkas berupa kotak unggah besar yang menampilkan nama dan ukuran file; opsi WhatsApp berupa kartu berikon. Hanya tampilan; logika unggah tidak berubah.
+
+## v12.44 — Hapus "tanpa badan/departemen" & arsip lintas periode
+- Pilihan dan tab **Tanpa badan/departemen** dihapus (upload, edit dokumen, pindah massal, Dashboard). Badan/departemen kini wajib dipilih bila daftarnya ada. Dokumen lama yang masih kosong badan/departemennya tidak hilang: admin melihat pemberitahuan dengan tombol "Tampilkan" untuk memindahkannya. Badan/departemen yang masih berisi dokumen tidak bisa dihapus.
+- **Periode kabinet** (Pengaturan Super Admin → tab "Periode kabinet"): nama + tanggal mulai/selesai, disimpan di setelan `periods`. Periode dokumen dihitung dari tanggal surat; tidak ada perubahan tabel. Ada validasi (tumpang-tindih, tanggal terbalik, nama kembar) dan tombol "Tambah dari data pengurus".
+- Manajemen Dokumen: filter **Periode** (termasuk "Di luar periode"), kolom Periode di ekspor Excel/CSV, ZIP PDF dikelompokkan `Periode/Badan/Jenis`, indeks ZIP memuat kolom Periode.
+- SQL: jalankan ulang `supabase/update-v11.sql` (menambah kunci `periods` ke daftar setelan khusus Super Admin; aman diulang).
+
+## v12.45 — Pedoman Administrasi
+- Menu baru **Pedoman Administrasi** (`/pedoman-administrasi`, kelompok "Referensi", ikon BookOpen) dan detail langsung `/pedoman-administrasi/:id`. Hanya untuk akun aktif; Super Admin dapat menyembunyikannya per peran di Pengaturan → Menu sidebar.
+- 5 kategori (A–E) berbentuk kartu, pencarian judul + ringkasan + isi, penanda **Terbaru** (dibuat/diubah ≤ 30 hari), **Favorit** per pengguna, daftar isi otomatis dari `## judul bagian`, navigasi pedoman sebelumnya/berikutnya, **Lihat PDF** (PdfViewer yang sudah ada) dan **Unduh PDF**.
+- Pengelola (Super Admin, Admin, Sekretaris aktif): tambah/ubah/hapus, pindah kategori, unggah/ganti/lepas PDF (divalidasi: ekstensi, tipe, maks. 20 MB, tanda `%PDF-`), status terbit/draf. Tombol **Isi pedoman awal** memasukkan 38 topik contoh yang dapat diubah; tidak menimpa yang sudah ada.
+- Isi pedoman disajikan tanpa HTML mentah (aman dari XSS).
+- SQL: jalankan `supabase/update-v12-pedoman.sql` (tabel `guide_articles`, `guide_bookmarks`, bucket privat `guides`, RLS). Aditif dan aman diulang; fitur lama tidak disentuh.

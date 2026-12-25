@@ -20,6 +20,7 @@ import { downloadCsv, downloadXlsx, downloadZip, stamp, type Cell } from '../../
 import type { AppSettings, CcRecipient, Doc, DocCc, DocGroup, DocSigner, Signer } from '../../types';
 import { ResultNote } from '../../components/StateBlocks';
 import type { DocScope } from '../../lib/jabatan';
+import { parsePeriods, periodOf } from '../../lib/periode';
 
 type Props = {
   docs: Doc[];
@@ -72,6 +73,9 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   const [statusF, setStatusF] = useState('');
   const [signerF, setSignerF] = useState('');
   const [typeF, setTypeF] = useState('');
+  const [periodF, setPeriodF] = useState('');
+  const periods = useMemo(() => parsePeriods(settings?.periods), [settings?.periods]);
+  const periodName = (d: Doc) => periodOf(docDate(d), periods);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [manageGroups, setManageGroups] = useState(false);
@@ -128,6 +132,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
       if (filter !== 'all' && filter !== 'none' && d.group_id !== filter) return false;
       if (statusF && d.status !== statusF) return false;
       if (typeF && d.letter_type !== typeF) return false;
+      if (periodF && periodName(d) !== (periodF === '__out' ? '' : periodF)) return false;
       if (signerF && !(stepsOf.get(d.id) || []).some((s) => s.signer_name === signerF) && d.signer_name !== signerF) return false;
       const dd = docDate(d);
       if (from && dd < from) return false;
@@ -136,10 +141,10 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
       const sg = (stepsOf.get(d.id) || []).map((s) => s.signer_name).join(' ');
       return [d.document_number, d.title, d.signer_name || '', sg, d.short_code || '', statusLabel[d.status] || d.status, jenisLabel(d.letter_type)].join(' ').toLowerCase().includes(needle);
     });
-  }, [docs, groups, filter, q, statusF, typeF, signerF, from, to, stepsOf]);
+  }, [docs, groups, filter, q, statusF, typeF, signerF, periodF, periods, from, to, stepsOf]);
 
   const selectedVisible = visible.filter((d) => selected.has(d.id));
-  const filtersOn = Boolean(q || statusF || typeF || signerF || from || to || filter !== 'all');
+  const filtersOn = Boolean(q || statusF || typeF || periodF || signerF || from || to || filter !== 'all');
 
   // Nomor surat otomatis (dapat diubah manual); mengikuti kelompok yang dipilih
   useEffect(() => {
@@ -244,10 +249,10 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
   // ---- ekspor & unduh massal ----
   const groupName = (d: Doc) => groups.find((g) => g.id === d.group_id)?.name || '';
   function exportRows(list: Doc[]): Cell[][] {
-    const head = ['Nomor surat', 'Perihal', 'Badan/Departemen', 'Jenis surat', 'Penandatangan', 'Status', 'Tanggal surat', 'Waktu tanda tangan', 'Kode singkat', 'Verification ID', 'SHA-256', 'Revisi', 'Catatan penolakan'];
+    const head = ['Nomor surat', 'Perihal', 'Periode', 'Badan/Departemen', 'Jenis surat', 'Penandatangan', 'Status', 'Tanggal surat', 'Waktu tanda tangan', 'Kode singkat', 'Verification ID', 'SHA-256', 'Revisi', 'Catatan penolakan'];
     return [head, ...list.map((d) => {
       const sg = (stepsOf.get(d.id) || []).map((s) => `${s.step}. ${s.signer_name}${s.status === 'signed' ? ' ✓' : ''}`).join('; ') || d.signer_name || '';
-      return [d.document_number, d.title, groupName(d), jenisLabel(d.letter_type), sg, statusLabel[d.status] || d.status, docDate(d), fmtDT(d.signed_at), d.short_code || '', d.verification_id, d.sha256 || '', d.revision || 1, d.reject_reason || ''];
+      return [d.document_number, d.title, periodName(d), groupName(d), jenisLabel(d.letter_type), sg, statusLabel[d.status] || d.status, docDate(d), fmtDT(d.signed_at), d.short_code || '', d.verification_id, d.sha256 || '', d.revision || 1, d.reject_reason || ''];
     })];
   }
   const exportList = selectedVisible.length ? selectedVisible : visible;
@@ -271,11 +276,12 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     const used = new Set<string>();
     const entries: { name: string; data: Uint8Array }[] = [];
     const failed: string[] = [];
-    const idx: string[][] = [['Badan/Departemen', 'Jenis surat', 'Nomor surat', 'Perihal', 'Status', 'Tanggal surat', 'Berkas di ZIP']];
+    const idx: string[][] = [['Periode', 'Badan/Departemen', 'Jenis surat', 'Nomor surat', 'Perihal', 'Status', 'Tanggal surat', 'Berkas di ZIP']];
     const folderOf = (d: Doc) => {
       const g = groups.find((x) => x.id === d.group_id);
       const j = jenisOf(d.letter_type);
-      return `${safe(g?.name || 'Tanpa Badan-Departemen')}/${safe(j ? `${j.code} - ${j.name}` : 'Tanpa Jenis Surat')}`;
+      const per = periods.length ? `${safe(periodName(d) || 'Di luar periode')}/` : '';
+      return `${per}${safe(g?.name || 'Tanpa Badan-Departemen')}/${safe(j ? `${j.code} - ${j.name}` : 'Tanpa Jenis Surat')}`;
     };
     const paths = list.map((d) => {
       const base = `${folderOf(d)}/${docFileName(d.title || d.id, d.document_number).replace(/\.pdf$/, '')}`;
@@ -305,7 +311,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         if (!data) return;
         entries.push({ name: paths[i], data });
         const g = groups.find((x) => x.id === d.group_id);
-        idx.push([g?.name || 'Tanpa Badan-Departemen', jenisLabel(d.letter_type) || 'Tanpa jenis surat', d.document_number, d.title, statusLabel[d.status] || d.status, docDate(d), paths[i]]);
+        idx.push([periodName(d), g?.name || 'Tanpa Badan-Departemen', jenisLabel(d.letter_type) || 'Tanpa jenis surat', d.document_number, d.title, statusLabel[d.status] || d.status, docDate(d), paths[i]]);
       });
       if (!entries.length) throw new Error(failed[0] || 'Tidak ada file yang berhasil diunduh.');
       const csv = '\ufeff' + idx.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
@@ -483,7 +489,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
     const filtered = filtersOn || filter !== 'all';
     const secs = groups.map((g) => ({ id: g.id, group: g as DocGroup | null, list: visible.filter((d) => d.group_id === g.id) }));
     const none = visible.filter((d) => !d.group_id || !groups.some((g) => g.id === d.group_id));
-    if (none.length) secs.push({ id: '__none', group: null, list: none });
+    if (none.length && filter === 'none') secs.push({ id: '__none', group: null, list: none });
     return filtered ? secs.filter((x) => x.list.length > 0) : secs;
   }, [groups, visible, filtersOn, filter]);
   /** Daftar surat tersembunyi secara default; terbuka otomatis saat memilih tab instansi atau memakai pencarian/filter. */
@@ -525,13 +531,16 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         )}
         {groupsReady && !isSuperAdmin && groups.length === 0 && <p className="notice">Daftar badan/departemen belum diatur. Hubungi Super Admin.</p>}
 
+        {groupsReady && groups.length > 0 && counts.none > 0 && canManage && filter !== 'none' && (
+          <p className="notice">{counts.none} dokumen lama belum memiliki badan/departemen. <button type="button" className="linklike" onClick={() => setFilter('none')}>Tampilkan</button> lalu pindahkan ke badan/departemen yang sesuai.</p>
+        )}
+
         {groupsReady && (
           <div className="gbar" role="tablist" aria-label="Badan/Departemen">
             <button type="button" role="tab" aria-selected={filter === 'all'} className={`gtab ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>Semua <b>{docs.length}</b></button>
             {groups.map((g) => (
               <button type="button" role="tab" aria-selected={filter === g.id} key={g.id} className={`gtab gcolor ${filter === g.id ? 'on' : ''}`} style={{ ['--gc' as any]: g.color, ['--gi' as any]: inkOn(g.color) }} onClick={() => setFilter(g.id)} title={g.name}><GroupIcon group={g} />{groupShort(g)} <b>{counts.m.get(g.id) || 0}</b></button>
             ))}
-            <button type="button" role="tab" aria-selected={filter === 'none'} className={`gtab ${filter === 'none' ? 'on' : ''}`} onClick={() => setFilter('none')} title="Tanpa badan/departemen">Tanpa badan <b>{counts.none}</b></button>
           </div>
         )}
 
@@ -549,6 +558,15 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
               {Object.entries(statusLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
+          {periods.length > 0 && (
+            <label>Periode
+              <select value={periodF} onChange={(e) => setPeriodF(e.target.value)}>
+                <option value="">Semua periode</option>
+                {periods.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+                <option value="__out">Di luar periode</option>
+              </select>
+            </label>
+          )}
           <label>Jenis surat
             <select value={typeF} onChange={(e) => setTypeF(e.target.value)}>
               <option value="">Semua jenis</option>
@@ -563,7 +581,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
           </label>
           <label>Dari tanggal<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
           <label>Sampai tanggal<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-          {filtersOn && <button type="button" className="button ghost sm" onClick={() => { setQ(''); setStatusF(''); setTypeF(''); setSignerF(''); setFrom(''); setTo(''); setFilter('all'); }}>Reset filter</button>}
+          {filtersOn && <button type="button" className="button ghost sm" onClick={() => { setQ(''); setStatusF(''); setTypeF(''); setPeriodF(''); setSignerF(''); setFrom(''); setTo(''); setFilter('all'); }}>Reset filter</button>}
         </div>
 
         {canManage && selectedVisible.length > 0 && (
@@ -574,7 +592,6 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
                 <select value={bulkGroup} onChange={(e) => setBulkGroup(e.target.value)} aria-label="Pindahkan ke badan/departemen">
                   <option value="">Pindahkan ke badan/departemen…</option>
                   {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                  <option value="__none">Tanpa badan/departemen</option>
                 </select>
                 <button type="button" className="button primary sm" disabled={!bulkGroup} onClick={applyBulk}><FolderInput size={14} />Terapkan</button>
               </>
@@ -603,8 +620,9 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
         {filtersOn && (
           <div className="chips" aria-label="Filter aktif">
             {q && <button type="button" className="chip" onClick={() => setQ('')}>Cari: “{q}” <X size={12} /></button>}
-            {filter !== 'all' && <button type="button" className="chip" onClick={() => setFilter('all')}>Badan/Departemen: {filter === 'none' ? 'Tanpa badan/departemen' : groups.find((g) => g.id === filter)?.name || '—'} <X size={12} /></button>}
+            {filter !== 'all' && <button type="button" className="chip" onClick={() => setFilter('all')}>Badan/Departemen: {filter === 'none' ? 'Belum ada badan/departemen' : groups.find((g) => g.id === filter)?.name || '—'} <X size={12} /></button>}
             {statusF && <button type="button" className="chip" onClick={() => setStatusF('')}>Status: {statusLabel[statusF] || statusF} <X size={12} /></button>}
+            {periodF && <button type="button" className="chip" onClick={() => setPeriodF('')}>Periode: {periodF === '__out' ? 'Di luar periode' : periodF} <X size={12} /></button>}
             {typeF && <button type="button" className="chip" onClick={() => setTypeF('')}>Jenis: {jenisLabel(typeF)} <X size={12} /></button>}
             {signerF && <button type="button" className="chip" onClick={() => setSignerF('')}>TTE: {signerF} <X size={12} /></button>}
             {from && <button type="button" className="chip" onClick={() => setFrom('')}>Dari {from} <X size={12} /></button>}

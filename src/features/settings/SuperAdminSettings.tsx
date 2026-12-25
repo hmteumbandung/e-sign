@@ -15,6 +15,7 @@ import { ErrorNote, ResultNote } from '../../components/StateBlocks';
 import { DEFAULT_FOOTER_TEXT } from '../esign/pdfStamp';
 import { GUEST_ITEMS, parseGuestHidden } from '../../lib/sidebarMenu';
 import { SEKDEP_ALL, autoScopeGroup, parseSekdepMap } from '../../lib/jabatan';
+import { parsePeriods, periodIssues, type Periode } from '../../lib/periode';
 import { SIG_METHODS, activeSigMethods, type Tab } from '../esign/esignUtils';
 
 type Props = { groups?: DocGroup[]; signers: Signer[]; settings: AppSettings; ccRecipients: CcRecipient[]; user: any; onSaved: () => void };
@@ -44,8 +45,10 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
   useEffect(() => { setWaAuto(settings.wa_auto); }, [settings.wa_auto]);
   const [signTpl, setSignTpl] = useState(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE);
   const [testPhone, setTestPhone] = useState('');
-  const [tab, setTab] = useState<'footer' | 'wa' | 'cc' | 'menu' | 'sig' | 'sekdep'>('footer');
+  const [tab, setTab] = useState<'footer' | 'wa' | 'cc' | 'menu' | 'sig' | 'sekdep' | 'periode'>('footer');
   const [sigOn, setSigOn] = useState<Tab[]>(() => activeSigMethods(settings.sig_methods));
+  const [pers, setPers] = useState<Periode[]>(() => parsePeriods(settings.periods));
+  useEffect(() => { setPers(parsePeriods(settings.periods)); }, [settings.periods]);
   const [sekMap, setSekMap] = useState<Record<string, string>>(() => parseSekdepMap(settings.sekdep_map));
   useEffect(() => { setSekMap(parseSekdepMap(settings.sekdep_map)); }, [settings.sekdep_map]);
   const [guestHidden, setGuestHidden] = useState<string[]>(() => parseGuestHidden(settings.sidebar_guest));
@@ -88,6 +91,8 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
     const cm = Number(certCm.replace(',', '.'));
     if (!(cm >= 2 && cm <= 10)) { setMsg({ kind: 'error', text: 'Ukuran barcode sertifikat 2–10 cm.' }); return; }
     if (!sigOn.length) { setMsg({ kind: 'error', text: 'Aktifkan minimal satu metode tanda tangan.' }); return; }
+    const perIssues = periodIssues(pers);
+    if (perIssues.length) { setMsg({ kind: 'error', text: `Periode kabinet: ${perIssues[0]}` }); return; }
     const code = cc.replace(/[^0-9]/g, '');
     if (!code) { setMsg({ kind: 'error', text: 'Kode negara WhatsApp wajib diisi (mis. 62).' }); return; }
     setBusy(true);
@@ -104,6 +109,7 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
       { key: 'wa_cc_template', value: tpl.trim() === DEFAULT_CC_TEMPLATE ? '' : tpl.trim() },
       { key: 'wa_sign_template', value: signTpl.trim() === DEFAULT_SIGN_TEMPLATE ? '' : signTpl.trim() },
       { key: 'wa_admin_phone', value: adminPhone.trim() },
+      { key: 'periods', value: pers.length ? JSON.stringify(pers.map((p) => ({ name: p.name.trim(), start: p.start, end: p.end }))) : '' },
       { key: 'sekdep_map', value: Object.keys(sekMap).length ? JSON.stringify(sekMap) : '' },
       { key: 'sig_methods', value: sigOn.length === SIG_METHODS.length ? '' : sigOn.join(',') },
       { key: 'sidebar_guest', value: guestHidden.length ? JSON.stringify(guestHidden) : '' },
@@ -148,6 +154,7 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
           <button type="button" role="tab" aria-selected={tab === 'footer'} className={`tab ${tab === 'footer' ? 'on' : ''}`} onClick={() => setTab('footer')}>Footer QR</button>
           <button type="button" role="tab" aria-selected={tab === 'wa'} className={`tab ${tab === 'wa' ? 'on' : ''}`} onClick={() => setTab('wa')}>WhatsApp</button>
           <button type="button" role="tab" aria-selected={tab === 'sekdep'} className={`tab ${tab === 'sekdep' ? 'on' : ''}`} onClick={() => setTab('sekdep')}>Sekretaris departemen</button>
+          <button type="button" role="tab" aria-selected={tab === 'periode'} className={`tab ${tab === 'periode' ? 'on' : ''}`} onClick={() => setTab('periode')}>Periode kabinet</button>
           <button type="button" role="tab" aria-selected={tab === 'sig'} className={`tab ${tab === 'sig' ? 'on' : ''}`} onClick={() => setTab('sig')}>Tanda tangan</button>
           <button type="button" role="tab" aria-selected={tab === 'menu'} className={`tab ${tab === 'menu' ? 'on' : ''}`} onClick={() => setTab('menu')}>Menu</button>
           <button type="button" role="tab" aria-selected={tab === 'cc'} className={`tab ${tab === 'cc' ? 'on' : ''}`} onClick={() => setTab('cc')}>Tembusan <b>{ccRecipients.length}</b></button>
@@ -219,6 +226,34 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
               );
             })()}
             <p className="muted small">Perubahan berlaku setelah menekan <b>Simpan</b> di bawah. Aturan ini dijaga juga oleh database (jalankan <span className="mono">update-v12-batas-sekdep.sql</span> lalu <span className="mono">update-v12-sekdep-setelan.sql</span>).</p>
+          </div>
+          <div className="set-stack" hidden={tab !== 'periode'}>
+          <section className="set-card">
+            <h4>Periode kabinet (arsip lintas periode)</h4>
+            <p className="muted small">Tiap dokumen otomatis masuk ke periode berdasarkan <b>tanggal surat</b>. Dengan periode ini, Manajemen Dokumen mendapat filter Periode, ekspor Excel/CSV memuat kolom Periode, dan ZIP PDF dikelompokkan per periode. Data dokumen tidak diubah.</p>
+            <div className="per-list">
+              {pers.map((p, i) => (
+                <div className="per-row" key={i}>
+                  <input aria-label="Nama periode" placeholder="mis. 2025/2026" value={p.name} onChange={(e) => setPers((l) => l.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
+                  <input aria-label="Mulai" type="date" value={p.start} onChange={(e) => setPers((l) => l.map((x, j) => j === i ? { ...x, start: e.target.value } : x))} />
+                  <input aria-label="Selesai" type="date" value={p.end} onChange={(e) => setPers((l) => l.map((x, j) => j === i ? { ...x, end: e.target.value } : x))} />
+                  <button type="button" className="button ghost sm" aria-label="Hapus periode" onClick={() => setPers((l) => l.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+                </div>
+              ))}
+              {!pers.length && <p className="muted">Belum ada periode. Arsip ditampilkan tanpa pengelompokan periode.</p>}
+            </div>
+            <div className="row-actions">
+              <button type="button" className="button ghost sm" onClick={() => setPers((l) => [...l, { name: '', start: '', end: '' }])}><Plus size={14} />Tambah periode</button>
+              {(() => {
+                const known = new Set(pers.map((p) => p.name.trim()));
+                const fromSigners = Array.from(new Set(signers.map((x) => (x.period || '').trim()).filter((n) => n && !known.has(n))));
+                if (!fromSigners.length) return null;
+                return <button type="button" className="button ghost sm" onClick={() => setPers((l) => [...l, ...fromSigners.map((name) => { const m = name.match(/(\d{4})\D+(\d{4})/); return { name, start: m ? `${m[1]}-01-01` : '', end: m ? `${m[2]}-12-31` : '' }; })])}>Tambah dari data pengurus ({fromSigners.length})</button>;
+              })()}
+            </div>
+            {periodIssues(pers).map((t) => <ErrorNote key={t} small>{t}</ErrorNote>)}
+            <p className="muted small">Perubahan berlaku setelah menekan <b>Simpan</b> di bawah. Jalankan <span className="mono">update-v11.sql</span> terbaru agar kunci <span className="mono">periods</span> boleh disimpan. Tanggal yang tidak masuk periode mana pun muncul sebagai "Di luar periode".</p>
+          </section>
           </div>
           <div className="set-stack" hidden={tab !== 'sig'}>
           <section className="set-card">

@@ -18,7 +18,7 @@ export function MonthlyChart({ docs, groups = [] }: { docs: Doc[]; groups?: DocG
   const [mode, setMode] = useState<'group' | 'status'>('group');
   const hasGroups = groups.length > 0;
   const byGroup = hasGroups && mode === 'group';
-  const series = useMemo(() => [...sortGroups(groups).map((g) => ({ id: g.id, name: g.name, color: g.color })), { id: '', name: 'Tanpa badan/departemen', color: NO_GROUP }], [groups]);
+  const series = useMemo(() => [...sortGroups(groups).map((g) => ({ id: g.id, name: g.name, color: g.color })), ...(docs.some((d) => !d.group_id || !groups.some((g) => g.id === d.group_id)) ? [{ id: '', name: 'Belum ada badan/departemen', color: NO_GROUP }] : [])], [groups, docs]);
   const data = useMemo(() => {
     const now = new Date();
     const months = Array.from({ length: 12 }, (_, i) => {
@@ -94,7 +94,7 @@ export function MonthlyChart({ docs, groups = [] }: { docs: Doc[]; groups?: DocG
 export function GroupBars({ docs, groups }: { docs: Doc[]; groups: DocGroup[] }) {
   const rows = useMemo(() => {
     const known = new Set(groups.map((g) => g.id));
-    const base = [...sortGroups(groups).map((g) => ({ id: g.id, name: g.name, color: g.color })), { id: '', name: 'Tanpa badan/departemen', color: NO_GROUP }];
+    const base = [...sortGroups(groups).map((g) => ({ id: g.id, name: g.name, color: g.color })), ...(docs.some((d) => !d.group_id || !known.has(d.group_id)) ? [{ id: '', name: 'Belum ada badan/departemen', color: NO_GROUP }] : [])];
     return base.map((r) => {
       const mine = docs.filter((d) => (d.group_id && known.has(d.group_id) ? d.group_id : '') === r.id);
       return { ...r, total: mine.length, verified: mine.filter((d) => d.status === 'verified').length, pending: mine.filter((d) => d.status === 'pending').length };

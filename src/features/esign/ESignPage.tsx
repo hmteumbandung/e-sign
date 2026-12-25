@@ -482,6 +482,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   async function archive() {
     if (!result || !supabase || !user || !canArchive) return;
     if (!docTitle.trim() || (!docNumber.trim() && !isAdmin)) { setSaveMsg('Isi nomor surat dan perihal terlebih dahulu.'); return; }
+    if (groups.length > 0 && !groupId) { setSaveMsg('Pilih badan/departemen terlebih dahulu.'); return; }
     if (result.bytes.length > 10 * 1024 * 1024) { setSaveMsg('Ukuran PDF melebihi batas arsip 10 MB. Unduh file secara lokal.'); return; }
     setSaveState('saving');
     setSaveMsg('');
@@ -825,7 +826,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
             {groups.length > 0 && isAdmin && (
               <label className="field">Badan/Departemen
                 <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-                  <option value="">Tanpa badan/departemen</option>
+                  <option value="" disabled>Pilih badan/departemen…</option>
                   {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </select>
               </label>

@@ -141,7 +141,7 @@ export default function GroupManager({ groups, docs, userId, onChanged, onClose 
                 <small className="muted">{count(g.id)} surat{g.code ? ` · kode ${g.code}` : ''}{g.description ? ` · ${g.description}` : ''}</small>
                 <span className="row-actions">
                   <button type="button" className="button ghost sm" onClick={() => startEdit(g)}><Pencil size={13} />Ubah</button>
-                  <button type="button" className="button danger sm" onClick={() => setToDelete(g)}><Trash2 size={13} />Hapus</button>
+                  <button type="button" className="button danger sm" disabled={count(g.id) > 0} title={count(g.id) > 0 ? 'Pindahkan dulu semua surat di dalamnya ke badan/departemen lain' : 'Hapus badan/departemen'} onClick={() => setToDelete(g)}><Trash2 size={13} />Hapus</button>
                 </span>
               </>
             )}
@@ -152,7 +152,7 @@ export default function GroupManager({ groups, docs, userId, onChanged, onClose 
 
       {toDelete && (
         <ConfirmDialog title="Hapus badan/departemen?" confirmLabel="Hapus badan/departemen" onConfirm={remove} onClose={() => setToDelete(null)}>
-          <p>Badan/Departemen <b>{toDelete.name}</b> akan dihapus. {count(toDelete.id)} surat di dalamnya <b>tidak ikut dihapus</b>, hanya menjadi “tanpa badan/departemen”.</p>
+          <p>Badan/Departemen <b>{toDelete.name}</b> akan dihapus (tidak memiliki surat). Jenis template dan penomorannya ikut dihapus.</p>
         </ConfirmDialog>
       )}
     </section>

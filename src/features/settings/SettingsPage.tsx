@@ -30,7 +30,7 @@ export default function SettingsPage({ groups = [], signers, settings, user, isA
   useEffect(() => { setFmt(settings.number_format); setReset(settings.number_reset); setPad(settings.number_pad); setDays(String(settings.reminder_days)); }, [settings]);
 
   if (!user || !supabase) return <section className="panel"><h3>Pengaturan</h3><p className="muted">Login terlebih dahulu.</p></section>;
-  if (!isAdmin) return <section className="panel"><h3>Pengaturan</h3><p className="muted">Hanya admin yang dapat mengubah pengaturan. Sekretaris dapat menyimpan teks footer dari menu Penandatanganan.</p></section>;
+  if (!isAdmin) return <section className="panel"><h3>Pengaturan</h3><p className="muted">Seluruh pengaturan hanya dapat diubah oleh Super Admin.</p></section>;
   const sb = supabase;
 
   async function save(e: React.FormEvent) {

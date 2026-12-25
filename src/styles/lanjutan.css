@@ -535,3 +535,15 @@ table.resp tr.detail-row > td::before { content: none; }
 /* ===== Sertifikat: pilihan Satuan / Massal ===== */
 .cert-mode { display: inline-flex; margin-bottom: 14px; }
 .cert-mode button { min-width: 120px; min-height: 36px; justify-content: center; }
+
+/* v12.50 — Pedoman Administrasi memakai pola halaman yang sama dengan menu lain */
+.gd-link { font-weight: 700; font-size: 14px; color: var(--ink, #0f172a); text-align: left; padding: 0; }
+.gd-link:hover { color: #1d4ed8; }
+.gd-sum-s { display: block; margin-top: 2px; font-weight: 400; }
+.cell-title .gd-new, .cell-title .gd-draft { margin-left: 6px; }
+.arsip-stats { margin-bottom: 14px; }
+.arsip-stats .stat > div { display: grid; gap: 2px; }
+.stats.arsip-stats { grid-template-columns: repeat(3, 1fr); margin: 14px 0; }
+.arsip-stats .stat { flex-direction: column; align-items: flex-start; gap: 0; }
+.arsip-stats .stat strong { order: 2; }
+@media (max-width: 640px) { .stats.arsip-stats { grid-template-columns: 1fr; } }

@@ -424,3 +424,13 @@ Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; 
 - Pengelola (Super Admin, Admin, Sekretaris aktif): tambah/ubah/hapus, pindah kategori, unggah/ganti/lepas PDF (divalidasi: ekstensi, tipe, maks. 20 MB, tanda `%PDF-`), status terbit/draf. Tombol **Isi pedoman awal** memasukkan 38 topik contoh yang dapat diubah; tidak menimpa yang sudah ada.
 - Isi pedoman disajikan tanpa HTML mentah (aman dari XSS).
 - SQL: jalankan `supabase/update-v12-pedoman.sql` (tabel `guide_articles`, `guide_bookmarks`, bucket privat `guides`, RLS). Aditif dan aman diulang; fitur lama tidak disentuh.
+
+## v12.49 — Perbaikan tombol "Kirim WhatsApp" di Dashboard
+- Di panel **Perlu tindakan Anda**, tombol "Kirim WhatsApp" sebelumnya hanya berpindah ke halaman Dokumen. Kini langsung membuka WhatsApp ke penandatangan berikutnya dengan pesan siap kirim (nomor dari Database Pengurus, kode negara dan templat dari Pengaturan), ditambah tombol **Salin** dan konfirmasi "sudah terkirim" yang menandai dokumen sehingga baris itu hilang dari daftar.
+- Bila nomor HP kosong/tidak valid, tampil peringatan untuk mengisinya di Database Pengurus.
+- Tidak ada perubahan SQL.
+
+## v12.50 — Arsip Lintas Periode, Pedoman Administrasi seragam, Pengaturan khusus Super Admin
+- Menu baru **Arsip Lintas Periode** (`/arsip-periode`, kelompok Dokumen): tab per periode kabinet (+ "Di luar periode") dengan jumlah, ringkasan, pencarian, filter badan/departemen dan status, tabel surat, tombol PDF, **Ekspor Excel**, dan **Unduh PDF (ZIP)** per periode (dikelompokkan `Periode/Badan`, maks. 60 PDF; surat yang menunggu ACC tembusan dilewati). Periode diatur Super Admin di Pengaturan → Periode kabinet.
+- **Pedoman Administrasi** memakai pola yang sama dengan menu lain: panel + judul, tab kategori (`gtab`), toolbar pencarian, dan tabel responsif. Pedoman Organisasi (AD/ART dst.) tidak lagi ikut tampil di daftar ini.
+- **Seluruh pengaturan hanya untuk Super Admin**: menu Pengaturan hanya tampil untuk Super Admin dan halamannya menolak peran lain. Di database jalankan `supabase/update-v12-setelan-superadmin.sql` (trigger dan RLS `app_settings`: semua kunci hanya dapat ditulis Super Admin; membaca tetap untuk semua).

@@ -7,6 +7,7 @@ export const MENU_ITEMS: { path: string; label: string; locked?: boolean }[] = [
   { path: '/dokumen', label: 'Manajemen Dokumen' },
   { path: '/surat-masuk', label: 'Surat Masuk' },
   { path: '/template-surat', label: 'Template Surat' },
+  { path: '/arsip-periode', label: 'Arsip Lintas Periode' },
   { path: '/penandatanganan', label: 'Penandatanganan' },
   { path: '/ttd-sertifikat', label: 'Sertifikat TTE' },
   { path: '/tembusan', label: 'Tembusan' },

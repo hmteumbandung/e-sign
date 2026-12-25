@@ -519,3 +519,15 @@ table.resp tr.detail-row > td::before { content: none; }
 .gd-filerow span { overflow-wrap: anywhere; }
 @media (max-width: 860px) { .gd-cols.has-toc { grid-template-columns: 1fr; } .gd-toc { position: static; } }
 @media (max-width: 640px) { .gd-grid, .gd-pn { grid-template-columns: 1fr; } .gd-hero { padding: 16px; } .gd-head h2 { font-size: 19px; } }
+
+/* ===== Pedoman Organisasi ===== */
+.org-page { display: grid; gap: 12px; }
+.org-doc { border-left: 4px solid var(--gc); }
+.org-head { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; min-height: 44px; }
+.org-head > span { flex: 1; min-width: 0; display: grid; gap: 2px; } .org-head small { color: #475467; }
+.org-head em { display: flex; align-items: center; gap: 4px; font-style: normal; font-size: 12px; color: #475467; }
+.org-head[aria-expanded="true"] .org-chev { transform: rotate(180deg); }
+.org-body { margin-top: 14px; display: grid; gap: 12px; min-width: 0; }
+.org-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.org-edit { display: grid; gap: 10px; }
+.org-edit input, .org-edit textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 10px; border: 1px solid #c5cfdd; border-radius: 8px; }

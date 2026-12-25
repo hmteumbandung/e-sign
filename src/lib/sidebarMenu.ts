@@ -13,6 +13,7 @@ export const MENU_ITEMS: { path: string; label: string; locked?: boolean }[] = [
   { path: '/verifikasi', label: 'Verifikasi Dokumen' },
   { path: '/aktivitas', label: 'Riwayat Aktivitas' },
   { path: '/pedoman-administrasi', label: 'Pedoman Administrasi' },
+  { path: '/pedoman-organisasi', label: 'Pedoman Organisasi' },
   { path: '/profil', label: 'Akun Saya', locked: true },
 ];
 export const MENU_ROLES = [{ role: 'secretary', label: 'Sekretaris' }, { role: 'signer', label: 'Penandatangan' }] as const;
@@ -32,7 +33,7 @@ export function isMenuHidden(raw: string | undefined | null, role: string | unde
 }
 
 /** Menu yang dapat ditampilkan untuk tamu (belum login). Menu khusus peran tidak termasuk. */
-export const GUEST_ITEMS = MENU_ITEMS.filter((m) => !['/surat-masuk', '/template-surat', '/tembusan', '/profil', '/pedoman-administrasi'].includes(m.path));
+export const GUEST_ITEMS = MENU_ITEMS.filter((m) => !['/surat-masuk', '/template-surat', '/tembusan', '/profil', '/pedoman-administrasi', '/pedoman-organisasi'].includes(m.path));
 /** Daftar menu tamu yang DISEMBUNYIKAN (JSON array di app_settings.sidebar_guest). Kosong/rusak = tidak ada yang disembunyikan. */
 export function parseGuestHidden(raw?: string | null): string[] {
   try {

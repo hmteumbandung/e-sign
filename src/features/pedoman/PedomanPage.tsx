@@ -35,7 +35,7 @@ export default function PedomanPage({ user, canManage }: Props) {
     if (!supabase || !user) { setLoading(false); return; }
     setLoading(true);
     const [g, b] = await Promise.all([
-      supabase.from('guide_articles').select('*').order('sort_order').order('title'),
+      supabase.from('guide_articles').select('*').in('category', CATEGORIES.map((c) => c.key)).order('sort_order').order('title'),
       supabase.from('guide_bookmarks').select('article_id').eq('user_id', user.id),
     ]);
     setLoading(false);

@@ -1,5 +1,5 @@
 /** Periode kabinet untuk arsip lintas periode. Disimpan sebagai setelan `periods` (JSON), tanpa mengubah tabel dokumen. */
-export type Periode = { name: string; start: string; end: string };
+export type Periode = { name: string; start: string; end: string; jargon?: string; color?: string; logo?: string; note?: string };
 
 const isDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
@@ -11,7 +11,13 @@ export function parsePeriods(raw: string | null | undefined): Periode[] {
     if (!Array.isArray(v)) return [];
     return v
       .filter((p) => p && typeof p.name === 'string' && p.name.trim() && isDate(p.start) && isDate(p.end) && p.start <= p.end)
-      .map((p) => ({ name: p.name.trim(), start: p.start, end: p.end }))
+      .map((p) => ({
+        name: p.name.trim(), start: p.start, end: p.end,
+        ...(typeof p.jargon === 'string' && p.jargon ? { jargon: p.jargon } : {}),
+        ...(/^#[0-9a-f]{6}$/i.test(p.color) ? { color: p.color } : {}),
+        ...(typeof p.logo === 'string' && p.logo.startsWith('data:image/') ? { logo: p.logo } : {}),
+        ...(typeof p.note === 'string' && p.note ? { note: p.note } : {}),
+      }))
       .sort((a, b) => b.start.localeCompare(a.start));
   } catch { return []; }
 }

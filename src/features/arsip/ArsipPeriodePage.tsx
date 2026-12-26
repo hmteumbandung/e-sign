@@ -10,7 +10,9 @@ import DocTable, { statusLabel } from '../documents/DocTable';
 import { downloadXlsx, downloadZip, stamp, type Cell } from '../../lib/exporter';
 import { docFileName, safeName } from '../../lib/fileName';
 import { jenisLabel } from '../../lib/instansi';
-import { parsePeriods, periodOf } from '../../lib/periode';
+import { parsePeriods, periodOf, type Periode } from '../../lib/periode';
+import PeriodeEditor from './PeriodeEditor';
+import { Pencil, Plus } from 'lucide-react';
 import type { Doc, DocCc, DocGroup } from '../../types';
 
 type Props = { docs: Doc[]; groups: DocGroup[]; docCc: DocCc[]; periodsRaw: string; user: any; isSuperAdmin: boolean; canImport?: boolean; reload?: () => void | Promise<void> };
@@ -23,6 +25,7 @@ export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user
   const [importing, setImporting] = useState(false);
   const { notify } = useToast();
   const periods = useMemo(() => parsePeriods(periodsRaw), [periodsRaw]);
+  const [editing, setEditing] = useState<Periode | 'new' | null>(null);
   const [tab, setTab] = useState<string | null>(null); // null = daftar periode; selain itu = folder periode
   const [q, setQ] = useState('');
   const [statusF, setStatusF] = useState('');
@@ -111,7 +114,7 @@ export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user
   const filtersOn = Boolean(q || statusF);
   const total = docs.length || 1;
   const palette = ['#1d4ed8', '#7c3aed', '#059669', '#d97706', '#dc2626', '#0891b2', '#be185d'];
-  const cards = [...periods.map((x, i) => ({ key: x.name, name: x.name, range: `${x.start} s.d. ${x.end}`, color: palette[i % palette.length] })), ...((counts.get(OUT) || 0) > 0 || !periods.length ? [{ key: OUT, name: 'Di luar periode', range: periods.length ? 'Tanggal surat tidak masuk periode mana pun' : 'Periode belum diatur', color: '#64748b' }] : [])];
+  const cards = [...periods.map((x, i) => ({ key: x.name, name: x.name, range: `${x.start} s.d. ${x.end}`, color: x.color || palette[i % palette.length], period: x as Periode | undefined })), ...((counts.get(OUT) || 0) > 0 || !periods.length ? [{ period: undefined as Periode | undefined, key: OUT, name: 'Di luar periode', range: periods.length ? 'Tanggal surat tidak masuk periode mana pun' : 'Periode belum diatur', color: '#64748b' }] : [])];
 
   const importBtn = canImport && <button type="button" className="button ghost sm" onClick={() => setImporting(true)}><Upload size={15} />Impor ZIP</button>;
   const dialog = importing && <ImportArsipDialog groups={groups} periods={periods} docs={docs} userId={user.id} onClose={() => setImporting(false)} onDone={() => { reload?.(); }} />;
@@ -123,8 +126,9 @@ export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user
         {dialog}
         <div className="panel-head">
           <div><h3>Arsip Surat Lintas Periode</h3><p>Pilih periode kepengurusan untuk membuka arsip suratnya; periode ditentukan dari tanggal surat.</p></div>
-          <div className="head-actions">{importBtn}</div>
+          <div className="head-actions">{isSuperAdmin && <button type="button" className="button primary sm" onClick={() => setEditing('new')}><Plus size={15} />Tambah periode</button>}{importBtn}</div>
         </div>
+        {editing && <PeriodeEditor key={editing === 'new' ? 'new' : editing.name} periods={periods} target={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={async () => { await reload?.(); }} />}
         {!periods.length && (
           <p className="notice">Periode kabinet belum diatur, sehingga semua surat berada di "Di luar periode". {isSuperAdmin ? <NavLink to="/pengaturan" className="text-link">Atur periode di Pengaturan →</NavLink> : 'Hubungi Super Admin untuk mengaturnya.'}</p>
         )}
@@ -133,14 +137,17 @@ export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user
             const n = counts.get(c.key) || 0;
             const ok = withP.filter((x) => (x.p || OUT) === c.key && x.d.status === 'verified').length;
             return (
-              <button type="button" key={c.key} className="per-card" style={{ ['--gc' as string]: c.color }} onClick={() => { setTab(c.key); setQ(''); setStatusF(''); }}>
-                <span className="per-ico"><CalendarRange size={18} /></span>
-                <span className="per-name"><b>{c.name}</b><small className="per-range">{c.range}</small>
+              <div className="per-row" key={c.key}>
+              <button type="button" className="per-card" style={{ ['--gc' as string]: c.color }} onClick={() => { setTab(c.key); setQ(''); setStatusF(''); }}>
+                <span className={c.period?.logo ? 'per-ico has-logo' : 'per-ico'}>{c.period?.logo ? <img src={c.period.logo} alt="" /> : <CalendarRange size={18} />}</span>
+                <span className="per-name"><b>{c.name}</b>{c.period?.jargon && <small className="per-jargon">{c.period.jargon}</small>}<small className="per-range">{c.range}</small>{c.period?.note && <small>{c.period.note}</small>}
                   <small className="per-cover" title={`${n} dari ${docs.length} surat`}><i style={{ width: `${Math.round((n / total) * 100)}%` }} /><span>{ok} terverifikasi</span></small>
                 </span>
                 <span className="badge">{n}</span>
                 <ChevronRight size={18} className="per-go" />
               </button>
+              {isSuperAdmin && c.period && <button type="button" className="icon-btn" aria-label={`Ubah ${c.name}`} onClick={() => setEditing(c.period!)}><Pencil size={16} /></button>}
+              </div>
             );
           })}
         </div>

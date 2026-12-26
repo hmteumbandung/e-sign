@@ -109,7 +109,7 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
       { key: 'wa_cc_template', value: tpl.trim() === DEFAULT_CC_TEMPLATE ? '' : tpl.trim() },
       { key: 'wa_sign_template', value: signTpl.trim() === DEFAULT_SIGN_TEMPLATE ? '' : signTpl.trim() },
       { key: 'wa_admin_phone', value: adminPhone.trim() },
-      { key: 'periods', value: pers.length ? JSON.stringify(pers.map((p) => ({ name: p.name.trim(), start: p.start, end: p.end }))) : '' },
+      { key: 'periods', value: pers.length ? JSON.stringify(pers.map((p) => ({ ...p, name: p.name.trim() }))) : '' },
       { key: 'sekdep_map', value: Object.keys(sekMap).length ? JSON.stringify(sekMap) : '' },
       { key: 'sig_methods', value: sigOn.length === SIG_METHODS.length ? '' : sigOn.join(',') },
       { key: 'sidebar_guest', value: guestHidden.length ? JSON.stringify(guestHidden) : '' },

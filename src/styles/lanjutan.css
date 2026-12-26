@@ -607,3 +607,36 @@ table.resp tr.detail-row > td::before { content: none; }
 .per-go { color: #94a3b8; flex: none; }
 .per-back { margin-bottom: 8px; }
 @media (hover: hover) { .per-card:hover { box-shadow: 0 6px 18px rgba(15, 23, 42, .08); } .per-card:hover .per-go { color: var(--gc); } }
+
+/* ===== Editor periode kabinet ===== */
+.per-row { display: flex; gap: 8px; align-items: stretch; min-width: 0; } .per-row > .per-card { flex: 1; min-width: 0; }
+.per-row > .icon-btn { align-self: center; }
+.per-ico img { width: 100%; height: 100%; object-fit: contain; }
+.per-ico.has-logo { background: transparent; }
+.per-jargon { font-style: italic; color: #344054; }
+.per-edit { display: grid; gap: 10px; border: 1px solid #dbe3ef; border-radius: 14px; padding: 16px; }
+.per-edit h4 { margin: 0; }
+.per-fields { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.per-edit input:not([type="checkbox"]), .per-edit textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #c5cfdd; border-radius: 8px; min-height: 40px; }
+.per-check { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.per-preview { display: flex; gap: 12px; align-items: center; }
+.per-preview img { width: 72px; height: 72px; object-fit: contain; border: 1px dashed #c5cfdd; border-radius: 8px; background: repeating-conic-gradient(#eef2f7 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+.per-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ===== Ikon statistik timbul & susunan 2 x 2 di ponsel ===== */
+.stats .stat .stat-icon, .stats .stat:nth-child(n) .stat-icon { color: #fff; background: linear-gradient(145deg, #3f74ee, #2457cc); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 12px -3px rgba(36,87,204,.5); }
+.stats .stat:nth-child(2) .stat-icon { background: linear-gradient(145deg, #1fa9b4, #0c7f8c); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 12px -3px rgba(12,127,140,.5); }
+.stats .stat:nth-child(3) .stat-icon { background: linear-gradient(145deg, #38558c, #172c59); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 6px 12px -3px rgba(23,44,89,.5); }
+.stats .stat:nth-child(4) .stat-icon { background: linear-gradient(145deg, #34a866, #177a43); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 12px -3px rgba(23,122,67,.5); }
+@media (max-width: 640px) {
+  .main .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .main .stats .stat { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; min-width: 0; margin: 0; }
+}
+
+/* ===== Pedoman Administrasi: warna sama dengan menu lain ===== */
+.gd-hero { background: #fff; color: #0B1F3A; border: 1px solid #e2e8f0; }
+.gd-hero h2 { color: #0B1F3A; } .gd-hero p { color: #475467; opacity: 1; }
+.gd-cat-card, .gd-item, .gd-cat { --gc: #2563eb !important; }
+.gd-cat-card { border-top-width: 1px; border-top-color: #e2e8f0; }
+.gd-item { border-left-width: 1px; border-left-color: #e2e8f0; }
+.gd-cat-card > :first-child:not(b) { color: #1d4ed8; background: #e8f0ff; }

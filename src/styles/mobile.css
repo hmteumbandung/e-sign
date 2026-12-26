@@ -5,13 +5,21 @@
    dan menghormati area aman (poni/bar gestur).
    ========================================================================== */
 
-/* ===== v12.52 — font di HP diperkecil 2 angka dari ukuran desktop (min. 10px; kolom isian tetap 16px agar iOS tidak zoom). Dihasilkan dari aturan font-size berkas CSS lain; ditaruh di awal agar aturan HP eksplisit di bawah tetap menang. ===== */
+/* ===== v12.54 — font di HP diperkecil 1 angka dari ukuran desktop (mis. 13→12, 12→11; minimum 10px; kolom isian tetap 16px agar iOS tidak zoom). Dihasilkan dari aturan font-size berkas CSS lain; ditaruh di awal agar aturan HP eksplisit di bawah tetap menang. ===== */
 @media (max-width: 700px) {
+  .bell-count,
+  .chart-tick,
+  .gd-draft,
+  .gd-new,
+  .gd-pn button small,
+  .nav-badge,
+  .nav-label,
+  .stepno { font-size: 10px; }
+  .gd-it em { font-size: 10.5px; }
   .acc-form label,
   .acc-list,
   .attention-list small,
   .badge,
-  .bell-count,
   .bell-item small,
   .bell-more,
   .bk-t small,
@@ -23,7 +31,6 @@
   .cc-rows em,
   .chart-legend,
   .chart-seg button,
-  .chart-tick,
   .chart-tick.sub,
   .chip,
   .code-sm,
@@ -47,10 +54,6 @@
   .gd-cat,
   .gd-cat-card em,
   .gd-cat-card small,
-  .gd-draft,
-  .gd-it em,
-  .gd-new,
-  .gd-pn button small,
   .group-add label,
   .gtab,
   .gtab b,
@@ -67,8 +70,6 @@
   .menu-check,
   .mono,
   .muted,
-  .nav-badge,
-  .nav-label,
   .notice,
   .num-fields,
   .num-grid label,
@@ -111,14 +112,14 @@
   em.bad,
   footer,
   td,
-  th { font-size: 10px; }
+  th { font-size: 11px; }
   .brand b,
   .gd-it small,
   .notice,
   .panel > p,
   .panel-head p,
   .tpl-type h5,
-  td { font-size: 10.5px; }
+  td { font-size: 11.5px; }
   .bell-head,
   .bell-item b,
   .bk-act,
@@ -157,9 +158,9 @@
   .verify-form .button.primary,
   .verify-panel > p,
   .wa-flow li,
-  .zip-progress { font-size: 11px; }
+  .zip-progress { font-size: 12px; }
   .hero p,
-  .tpl-chip { font-size: 11.5px; }
+  .tpl-chip { font-size: 12.5px; }
   .brand b,
   .detail-title,
   .esign-card h4,
@@ -168,32 +169,32 @@
   .gd-it b,
   .gd-link,
   .info-card h3,
-  .uf-sec { font-size: 12px; }
+  .uf-sec { font-size: 13px; }
   .brandmark,
   .gd-body,
   .panel h3,
   .panel-head h3,
-  .tpl-sec > summary { font-size: 13px; }
+  .tpl-sec > summary { font-size: 14px; }
   .dlg-head h3,
   .panel h3,
   .panel-head h3,
-  .tpv-name h3 { font-size: 14px; }
+  .tpv-name h3 { font-size: 15px; }
   .dlg-head h3,
-  .gd-body h3 { font-size: 15px; }
-  .gd-hero h2 { font-size: 18px; }
-  .topbar h1 { font-size: 19px; }
+  .gd-body h3 { font-size: 16px; }
+  .gd-hero h2 { font-size: 19px; }
+  .topbar h1 { font-size: 20px; }
   .gd-head h2,
   .login-panel h2,
   .topbar h1,
-  .verify-panel h2 { font-size: 20px; }
+  .verify-panel h2 { font-size: 21px; }
   .stat strong,
-  .topbar h1 { font-size: 21px; }
+  .topbar h1 { font-size: 22px; }
   .cert-card h2,
   .login-panel h2,
-  .verify-panel h2 { font-size: 22px; }
-  .stat strong { font-size: 24px; }
-  .hero h2 { font-size: 28px; }
+  .verify-panel h2 { font-size: 23px; }
+  .stat strong { font-size: 25px; }
   .hero h2 { font-size: 29px; }
+  .hero h2 { font-size: 30px; }
 }
 
 

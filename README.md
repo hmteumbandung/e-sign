@@ -442,7 +442,7 @@ Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; 
 
 ## v12.52 — Optimasi mode HP
 - Tabel **Database Pengurus**, **Surat Masuk**, **Manajemen Akun**, dan **Riwayat Aktivitas** tetap berupa tabel di HP (dapat digeser ke samping), sesuai permintaan; sempat dijadikan kartu lalu dikembalikan.
-- Font di HP diperkecil 2 angka dari ukuran desktop (mis. 12→10, 13→11, minimum 10 px; kolom isian tetap 16 px agar iOS tidak zoom) lewat blok di awal `src/styles/mobile.css`.
+- Font di HP diperkecil 1 angka dari ukuran desktop (mis. 13→12, 12→11, minimum 10 px; kolom isian tetap 16 px agar iOS tidak zoom) lewat blok di awal `src/styles/mobile.css`.
 - Pratinjau PDF Pedoman ikut gulir halaman di HP dan ada tombol **Layar penuh** (tab baru).
 - Tinggi layar memakai `dvh` (kerangka halaman dan dialog) agar tidak ada gulir berlebih saat bilah alamat tampil.
 - Efek `:hover` (39 aturan) dibungkus `@media (hover: hover)` agar tidak "menempel" di layar sentuh.

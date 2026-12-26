@@ -106,7 +106,7 @@ export default function IncomingPage({ user, role, signers }: Props) {
           <label>Sifat<select value={priorityF} onChange={(e) => setPriorityF(e.target.value)}><option value="">Semua</option>{Object.entries(PRIORITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         </div>
         <div className="table-wrap">
-          <table className="resp">
+          <table>
             <thead><tr><th>No. agenda</th><th>Pengirim</th><th>Perihal</th><th>Diterima</th><th>Sifat</th><th>Status</th><th>Disposisi</th><th></th></tr></thead>
             <tbody>
               {visible.map((l) => {

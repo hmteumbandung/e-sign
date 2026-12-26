@@ -441,9 +441,12 @@ Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; 
 - Dialog formulir panjang menjaga tombol aksi tetap terlihat. Berlaku untuk semua dialog (hapus, pindah, ubah, tolak, dll.). Tidak ada perubahan SQL.
 
 ## v12.52 — Optimasi mode HP
-- Tabel **Database Pengurus**, **Surat Masuk**, **Manajemen Akun**, dan **Riwayat Aktivitas** kini tampil sebagai kartu di HP (tanpa geser samping). Pratinjau impor pengurus tetap tabel yang dapat digeser (berisi hingga 200 baris).
-- Teks kecil (10–12,5 px) dibesarkan di HP (12–13 px) lewat blok yang dihasilkan di akhir `src/styles/mobile.css`.
+- Tabel **Database Pengurus**, **Surat Masuk**, **Manajemen Akun**, dan **Riwayat Aktivitas** tetap berupa tabel di HP (dapat digeser ke samping), sesuai permintaan; sempat dijadikan kartu lalu dikembalikan.
+- Font di HP diperkecil 2 angka dari ukuran desktop (mis. 12→10, 13→11, minimum 10 px; kolom isian tetap 16 px agar iOS tidak zoom) lewat blok di awal `src/styles/mobile.css`.
 - Pratinjau PDF Pedoman ikut gulir halaman di HP dan ada tombol **Layar penuh** (tab baru).
 - Tinggi layar memakai `dvh` (kerangka halaman dan dialog) agar tidak ada gulir berlebih saat bilah alamat tampil.
 - Efek `:hover` (39 aturan) dibungkus `@media (hover: hover)` agar tidak "menempel" di layar sentuh.
 - Catatan pemeliharaan di `mobile.css`: aturan HP baru ditulis di berkas itu, yang wajib diimpor terakhir. Aturan HP lama di berkas lain tidak dipindahkan agar tidak ada regresi tampilan. Tidak ada perubahan SQL.
+
+### v12.52 — Impor ZIP PDF ke Arsip Lintas Periode
+- Tombol **Impor ZIP** (admin/sekretaris) di menu Arsip Lintas Periode: baca ZIP berisi PDF (hasil "Unduh PDF (ZIP)" dikenali: folder `Periode/Badan`, nama `Nomor - Perihal.pdf`), pratinjau per berkas yang dapat disunting (nomor, perihal, tanggal, badan/departemen), "Terapkan ke semua" periode/badan, validasi (PDF asli, maks. 10 MB, nomor wajib dan tidak ganda, tanggal tidak di masa depan), lalu simpan sebagai dokumen berstatus **Diarsipkan**. Periode mengikuti tanggal surat. Maks. 100 PDF per impor. Tidak ada perubahan SQL.

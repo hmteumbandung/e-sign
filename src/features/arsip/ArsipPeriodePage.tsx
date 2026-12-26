@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Archive, Download, FileSpreadsheet, Search, X } from 'lucide-react';
+import { Archive, Download, FileSpreadsheet, Search, Upload, X } from 'lucide-react';
+import ImportArsipDialog from './ImportArsipDialog';
 import { supabase } from '../../lib/supabase';
 import { useToast } from '../../components/Toast';
 import { EmptyBox } from '../../components/StateBlocks';
@@ -11,13 +12,14 @@ import { jenisLabel } from '../../lib/instansi';
 import { parsePeriods, periodOf } from '../../lib/periode';
 import type { Doc, DocCc, DocGroup } from '../../types';
 
-type Props = { docs: Doc[]; groups: DocGroup[]; docCc: DocCc[]; periodsRaw: string; user: any; isSuperAdmin: boolean };
+type Props = { docs: Doc[]; groups: DocGroup[]; docCc: DocCc[]; periodsRaw: string; user: any; isSuperAdmin: boolean; canImport?: boolean; reload?: () => void | Promise<void> };
 const docDate = (d: Doc) => d.issued_at || (d.created_at || '').slice(0, 10);
 const OUT = '__out';
 const MAX_ZIP = 60;
 
 /** Arsip surat lintas periode kabinet: telusuri, ekspor Excel, dan unduh ZIP PDF per periode. */
-export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user, isSuperAdmin }: Props) {
+export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user, isSuperAdmin, canImport = false, reload }: Props) {
+  const [importing, setImporting] = useState(false);
   const { notify } = useToast();
   const periods = useMemo(() => parsePeriods(periodsRaw), [periodsRaw]);
   const [tab, setTab] = useState('');
@@ -103,9 +105,11 @@ export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user
 
   return (
     <section className="panel">
+      {importing && <ImportArsipDialog groups={groups} periods={periods} docs={docs} userId={user.id} onClose={() => setImporting(false)} onDone={() => { reload?.(); }} />}
       <div className="panel-head">
         <div><h3>Arsip Surat Lintas Periode</h3><p>Telusuri surat dari seluruh periode kepengurusan; periode ditentukan dari tanggal surat.</p></div>
         <div className="head-actions">
+          {canImport && <button type="button" className="button ghost sm" onClick={() => setImporting(true)}><Upload size={15} />Impor ZIP</button>}
           <button type="button" className="button ghost sm" disabled={!visible.length} onClick={exportXlsx}><FileSpreadsheet size={15} />Ekspor Excel</button>
           {busy
             ? <button type="button" className="button ghost sm" onClick={() => { cancel.current = true; }}><X size={15} />{busy} Batal</button>

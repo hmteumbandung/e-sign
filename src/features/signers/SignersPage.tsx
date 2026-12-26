@@ -220,7 +220,7 @@ export default function SignersPage({ signers, docs = [], reload, user, isAdmin 
 
         <input ref={uploadRef} type="file" accept="image/png" hidden onChange={onPickSignature} />
         <div className="table-wrap">
-          <table className="resp">
+          <table>
             <thead>
               <tr>
                 {isAdmin && <th className="cell-check"><input type="checkbox" aria-label="Pilih semua" checked={allOn} onChange={(e) => toggleAll(e.target.checked)} /></th>}

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Archive, Download, FileSpreadsheet, Search, Upload, X } from 'lucide-react';
+import { Archive, ArrowLeft, CalendarRange, ChevronRight, Download, FileSpreadsheet, Search, Upload, X } from 'lucide-react';
+import GroupIcon from '../../components/GroupIcon';
 import ImportArsipDialog from './ImportArsipDialog';
 import { supabase } from '../../lib/supabase';
 import { useToast } from '../../components/Toast';
@@ -22,9 +23,8 @@ export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user
   const [importing, setImporting] = useState(false);
   const { notify } = useToast();
   const periods = useMemo(() => parsePeriods(periodsRaw), [periodsRaw]);
-  const [tab, setTab] = useState('');
+  const [tab, setTab] = useState<string | null>(null); // null = daftar periode; selain itu = folder periode
   const [q, setQ] = useState('');
-  const [groupF, setGroupF] = useState('');
   const [statusF, setStatusF] = useState('');
   const [busy, setBusy] = useState('');
   const cancel = useRef(false);
@@ -39,13 +39,12 @@ export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user
   const visible = useMemo(() => {
     const k = q.trim().toLowerCase();
     return withP.filter(({ d, p }) => {
-      if (tab && (p || OUT) !== tab) return false;
-      if (groupF && d.group_id !== groupF) return false;
+      if (tab !== null && (p || OUT) !== tab) return false;
       if (statusF && d.status !== statusF) return false;
       if (!k) return true;
       return [d.document_number, d.title, d.signer_name || '', d.short_code || ''].join(' ').toLowerCase().includes(k);
     }).map((x) => x.d);
-  }, [withP, tab, q, groupF, statusF]);
+  }, [withP, tab, q, statusF]);
 
   const locked = useMemo(() => {
     const m = new Map<string, { t: number; a: number }>();
@@ -55,6 +54,14 @@ export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user
 
   const gName = (d: Doc) => groups.find((g) => g.id === d.group_id)?.name || '';
   const tabName = tab === OUT ? 'Di luar periode' : tab || 'Semua periode';
+  const curPeriod = periods.find((x) => x.name === tab);
+  const sections = useMemo(() => {
+    const out = groups.map((g) => ({ id: g.id, group: g as DocGroup | null, list: visible.filter((d) => d.group_id === g.id) }));
+    const known = new Set(groups.map((g) => g.id));
+    const rest = visible.filter((d) => !d.group_id || !known.has(d.group_id));
+    if (rest.length) out.push({ id: '__none', group: null, list: rest });
+    return out.filter((x) => x.list.length > 0);
+  }, [visible, groups]);
   const verified = visible.filter((d) => d.status === 'verified').length;
   const pending = visible.filter((d) => d.status === 'pending').length;
 
@@ -101,15 +108,58 @@ export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user
   }
 
   if (!user) return <section className="panel"><EmptyBox title="Perlu login" hint="Arsip surat tersedia untuk pengguna yang sudah login." /></section>;
-  const filtersOn = Boolean(q || groupF || statusF);
+  const filtersOn = Boolean(q || statusF);
+  const total = docs.length || 1;
+  const palette = ['#1d4ed8', '#7c3aed', '#059669', '#d97706', '#dc2626', '#0891b2', '#be185d'];
+  const cards = [...periods.map((x, i) => ({ key: x.name, name: x.name, range: `${x.start} s.d. ${x.end}`, color: palette[i % palette.length] })), ...((counts.get(OUT) || 0) > 0 || !periods.length ? [{ key: OUT, name: 'Di luar periode', range: periods.length ? 'Tanggal surat tidak masuk periode mana pun' : 'Periode belum diatur', color: '#64748b' }] : [])];
 
+  const importBtn = canImport && <button type="button" className="button ghost sm" onClick={() => setImporting(true)}><Upload size={15} />Impor ZIP</button>;
+  const dialog = importing && <ImportArsipDialog groups={groups} periods={periods} docs={docs} userId={user.id} onClose={() => setImporting(false)} onDone={() => { reload?.(); }} />;
+
+  // ===== Daftar periode =====
+  if (tab === null) {
+    return (
+      <section className="panel">
+        {dialog}
+        <div className="panel-head">
+          <div><h3>Arsip Surat Lintas Periode</h3><p>Pilih periode kepengurusan untuk membuka arsip suratnya; periode ditentukan dari tanggal surat.</p></div>
+          <div className="head-actions">{importBtn}</div>
+        </div>
+        {!periods.length && (
+          <p className="notice">Periode kabinet belum diatur, sehingga semua surat berada di "Di luar periode". {isSuperAdmin ? <NavLink to="/pengaturan" className="text-link">Atur periode di Pengaturan →</NavLink> : 'Hubungi Super Admin untuk mengaturnya.'}</p>
+        )}
+        <div className="per-cards">
+          {cards.map((c) => {
+            const n = counts.get(c.key) || 0;
+            const ok = withP.filter((x) => (x.p || OUT) === c.key && x.d.status === 'verified').length;
+            return (
+              <button type="button" key={c.key} className="per-card" style={{ ['--gc' as string]: c.color }} onClick={() => { setTab(c.key); setQ(''); setStatusF(''); }}>
+                <span className="per-ico"><CalendarRange size={18} /></span>
+                <span className="per-name"><b>{c.name}</b><small className="per-range">{c.range}</small>
+                  <small className="per-cover" title={`${n} dari ${docs.length} surat`}><i style={{ width: `${Math.round((n / total) * 100)}%` }} /><span>{ok} terverifikasi</span></small>
+                </span>
+                <span className="badge">{n}</span>
+                <ChevronRight size={18} className="per-go" />
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
+
+  // ===== Folder satu periode =====
   return (
     <section className="panel">
-      {importing && <ImportArsipDialog groups={groups} periods={periods} docs={docs} userId={user.id} onClose={() => setImporting(false)} onDone={() => { reload?.(); }} />}
+      {dialog}
       <div className="panel-head">
-        <div><h3>Arsip Surat Lintas Periode</h3><p>Telusuri surat dari seluruh periode kepengurusan; periode ditentukan dari tanggal surat.</p></div>
+        <div>
+          <button type="button" className="button ghost sm per-back" onClick={() => setTab(null)}><ArrowLeft size={15} />Semua periode</button>
+          <h3>{tabName}</h3>
+          <p>{curPeriod ? `${curPeriod.start} s.d. ${curPeriod.end}` : tab === OUT ? 'Surat yang tanggalnya tidak masuk periode mana pun.' : ''}</p>
+        </div>
         <div className="head-actions">
-          {canImport && <button type="button" className="button ghost sm" onClick={() => setImporting(true)}><Upload size={15} />Impor ZIP</button>}
+          {importBtn}
           <button type="button" className="button ghost sm" disabled={!visible.length} onClick={exportXlsx}><FileSpreadsheet size={15} />Ekspor Excel</button>
           {busy
             ? <button type="button" className="button ghost sm" onClick={() => { cancel.current = true; }}><X size={15} />{busy} Batal</button>
@@ -117,37 +167,36 @@ export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user
         </div>
       </div>
 
-      {!periods.length && (
-        <p className="notice">Periode kabinet belum diatur, sehingga semua surat berada di "Di luar periode". {isSuperAdmin ? <NavLink to="/pengaturan" className="text-link">Atur periode di Pengaturan →</NavLink> : 'Hubungi Super Admin untuk mengaturnya.'}</p>
-      )}
-
-      <div className="gbar" role="tablist" aria-label="Periode">
-        <button type="button" role="tab" aria-selected={!tab} className={`gtab ${!tab ? 'on' : ''}`} onClick={() => setTab('')}>Semua <b>{docs.length}</b></button>
-        {periods.map((p) => (
-          <button type="button" role="tab" key={p.name} aria-selected={tab === p.name} className={`gtab ${tab === p.name ? 'on' : ''}`} onClick={() => setTab(p.name)}>{p.name} <b>{counts.get(p.name) || 0}</b></button>
-        ))}
-        {periods.length > 0 && (counts.get(OUT) || 0) > 0 && <button type="button" role="tab" aria-selected={tab === OUT} className={`gtab ${tab === OUT ? 'on' : ''}`} onClick={() => setTab(OUT)}>Di luar periode <b>{counts.get(OUT)}</b></button>}
-      </div>
-
       <div className="stats arsip-stats">
-        <div className="stat"><span>Surat ({tabName})</span><strong>{visible.length}</strong></div>
+        <div className="stat"><span>Surat</span><strong>{visible.length}</strong></div>
         <div className="stat"><span>Terverifikasi</span><strong>{verified}</strong></div>
         <div className="stat"><span>Menunggu TTE</span><strong>{pending}</strong></div>
       </div>
 
       <div className="tpl-toolbar">
         <div className="searchbox"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nomor, perihal, atau penandatangan…" aria-label="Cari surat" />{q && <button type="button" className="icon-btn" aria-label="Hapus pencarian" onClick={() => setQ('')}><X size={15} /></button>}</div>
-        <label className="tpl-type-sel"><span className="sr-only">Badan/departemen</span>
-          <select value={groupF} onChange={(e) => setGroupF(e.target.value)} aria-label="Badan/departemen"><option value="">Semua badan/departemen</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
-        </label>
         <label className="tpl-type-sel"><span className="sr-only">Status</span>
           <select value={statusF} onChange={(e) => setStatusF(e.target.value)} aria-label="Status"><option value="">Semua status</option>{Object.entries(statusLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </label>
-        {filtersOn && <button type="button" className="button ghost sm" onClick={() => { setQ(''); setGroupF(''); setStatusF(''); }}>Reset</button>}
+        {filtersOn && <button type="button" className="button ghost sm" onClick={() => { setQ(''); setStatusF(''); }}>Reset</button>}
       </div>
 
-      <DocTable docs={visible} groups={groups} emptyText="Tidak ada surat pada periode atau filter ini."
-        actions={(d) => d.file_path ? <button type="button" className="button ghost sm" disabled={locked(d)} title={locked(d) ? 'Menunggu ACC tembusan' : 'Buka PDF'} onClick={() => openFile(d)}><Download size={14} />PDF</button> : null} />
+      {!sections.length && <EmptyBox title="Tidak ada surat" hint={filtersOn ? 'Ubah pencarian atau filter.' : 'Belum ada surat pada periode ini.'} />}
+      <div className="inst-sections">
+        {sections.map((sec) => (
+          <details className="inst-section" key={`${sec.id}-${filtersOn}`} open={filtersOn || sections.length === 1 || undefined} style={{ ['--gc' as string]: sec.group?.color || '#64748B' }}>
+            <summary>
+              {sec.group
+                ? <span className="gchip" style={{ ['--gc' as string]: sec.group.color }}><GroupIcon group={sec.group} />{sec.group.name}</span>
+                : <span className="gchip" style={{ ['--gc' as string]: '#64748B' }}><GroupIcon />Belum ada badan/departemen</span>}
+              {sec.group?.code && <small className="mono code-sm">{sec.group.code}</small>}
+              <b className="inst-count">{sec.list.length} surat</b>
+            </summary>
+            <DocTable docs={sec.list}
+              actions={(d) => d.file_path ? <button type="button" className="button ghost sm" disabled={locked(d)} title={locked(d) ? 'Menunggu ACC tembusan' : 'Buka PDF'} onClick={() => openFile(d)}><Download size={14} />PDF</button> : null} />
+          </details>
+        ))}
+      </div>
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { FileUp, Save, Trash2, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { ErrorNote } from '../../components/StateBlocks';
 import { CATEGORIES, MAX_PDF_MB, validatePdf, type CatKey, type Guide } from './pedomanData';
+import Portal from '../../components/Portal';
 
 type Props = { guide: Guide | null; defaultCat: CatKey; userId: string; onClose: () => void; onSaved: (g: Guide) => void };
 
@@ -60,7 +61,7 @@ export default function GuideEditor({ guide, defaultCat, userId, onClose, onSave
 
   const hasPdf = Boolean(file) || (Boolean(guide?.pdf_path) && !dropPdf);
   return (
-    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+    <Portal><div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
       <form className="dlg wide gd-editor" role="dialog" aria-modal="true" aria-labelledby="ge-title" onSubmit={save}>
         <div className="dlg-head"><h3 id="ge-title">{guide ? 'Ubah pedoman' : 'Tambah pedoman'}</h3><button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose} disabled={busy}><X size={17} /></button></div>
         <div className="gd-grid">
@@ -89,6 +90,6 @@ export default function GuideEditor({ guide, defaultCat, userId, onClose, onSave
         {err && <ErrorNote>{err}</ErrorNote>}
         <div className="dlg-actions"><button type="button" className="button ghost" onClick={onClose} disabled={busy}>Batal</button><button className="button primary" disabled={busy}><Save size={15} />{busy ? 'Menyimpan…' : 'Simpan'}</button></div>
       </form>
-    </div>
+    </div></Portal>
   );
 }

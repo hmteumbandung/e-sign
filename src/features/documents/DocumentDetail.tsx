@@ -11,6 +11,7 @@ import SignerWhatsApp from '../../components/SignerWhatsApp';
 import { ccMessage, mailLink, signLink, signMessage, signRequestText, tembusanLink, verifyLink } from '../../lib/appUrl';
 import type { AppSettings, CcRecipient, Doc, DocCc, DocGroup, DocSigner, Signer } from '../../types';
 import { ErrorNote } from '../../components/StateBlocks';
+import Portal from '../../components/Portal';
 
 type Props = {
   doc: Doc;
@@ -148,7 +149,7 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
   const pendingSteps = steps.filter((s) => s.status === 'pending');
   const url = signLink(doc.id);
 
-  return (
+  const content = (
     <div className={inline ? 'detail-inline' : 'dlg-backdrop'} role="presentation" onMouseDown={(e) => { if (!inline && e.target === e.currentTarget) onClose(); }}>
       <div className={inline ? 'detail-box' : 'dlg wide'} role={inline ? 'region' : 'dialog'} aria-modal={inline ? undefined : true} aria-labelledby="dd-title">
         <div className="dlg-head">
@@ -317,4 +318,5 @@ export default function DocumentDetail({ doc, steps, owners, canManage, isAdmin 
       )}
     </div>
   );
+  return inline ? content : <Portal>{content}</Portal>;
 }

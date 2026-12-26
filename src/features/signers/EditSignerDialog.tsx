@@ -3,6 +3,7 @@ import { Save, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import type { Signer } from '../../types';
 import { ErrorNote } from '../../components/StateBlocks';
+import Portal from '../../components/Portal';
 
 type Props = { signer: Signer; onClose: () => void; onSaved: () => void | Promise<void> };
 
@@ -37,7 +38,7 @@ export default function EditSignerDialog({ signer, onClose, onSaved }: Props) {
   }
 
   return (
-    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+    <Portal><div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
       <form className="dlg" role="dialog" aria-modal="true" aria-labelledby="es-title" onSubmit={save}>
         <div className="dlg-head">
           <h3 id="es-title">Edit pengurus</h3>
@@ -64,6 +65,6 @@ export default function EditSignerDialog({ signer, onClose, onSaved }: Props) {
           <button className="button primary" disabled={busy}><Save size={15} />{busy ? 'Menyimpan…' : 'Simpan'}</button>
         </div>
       </form>
-    </div>
+    </div></Portal>
   );
 }

@@ -6,7 +6,7 @@
 @keyframes drop-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 
 /* Hanya saat pindah halaman; tidak diulang saat data dimuat ulang, mencari, atau memfilter */
-.page-enter { animation: fade-up var(--t) var(--ease) both; }
+.page-enter { animation: fade-up var(--t) var(--ease) backwards; }
 
 /* Transisi warna saja (tanpa gerakan) agar terasa responsif dan tidak melayang */
 .button, .icon-btn, .chip, .tab, .menu-pop button, .menu-check, .sidebar nav a, .status {
@@ -34,7 +34,7 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px #2563eb26; }
 .menu[open] .menu-pop { animation: drop-in var(--t-fast) var(--ease); }
 .menu > summary svg:last-child { transition: transform var(--t) var(--ease); }
 .menu[open] > summary svg:last-child { transform: rotate(180deg); }
-.chips, .cc-notify, .lock-banner, .zip-progress { animation: fade-up var(--t) var(--ease) both; }
+.chips, .cc-notify, .lock-banner, .zip-progress { animation: fade-up var(--t) var(--ease) backwards; }
 .sidebar-backdrop { animation: fade-in var(--t) ease-out; }
 
 /* Kurangi gerakan: hormati pengaturan aksesibilitas perangkat */
@@ -79,7 +79,7 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px #2563eb26; }
 .button:active:not(:disabled), .button.primary:active:not(:disabled), .button.light:active,
 .icon-btn:active:not(:disabled), .top-actions .icon-btn:active, .mobile-menu:active { transform: scale(.96); transition-duration: .1s; transition-timing-function: var(--ease); }
 /* stagger 50 ms per item (maks. 8 item pertama), hanya saat elemen pertama kali muncul */
-.stats > *, .sidebar nav > *, .attention-list > *, .cc-list > *, .group-list > * { animation: fade-up var(--t) var(--ease) both; }
+.stats > *, .sidebar nav > *, .attention-list > *, .cc-list > *, .group-list > * { animation: fade-up var(--t) var(--ease) backwards; }
 .stats > :nth-child(1), .sidebar nav > :nth-child(1), .attention-list > :nth-child(1), .cc-list > :nth-child(1), .group-list > :nth-child(1), .share-row:nth-of-type(1) { animation-delay: 0ms; }
 .stats > :nth-child(2), .sidebar nav > :nth-child(2), .attention-list > :nth-child(2), .cc-list > :nth-child(2), .group-list > :nth-child(2), .share-row:nth-of-type(2) { animation-delay: 50ms; }
 .stats > :nth-child(3), .sidebar nav > :nth-child(3), .attention-list > :nth-child(3), .cc-list > :nth-child(3), .group-list > :nth-child(3), .share-row:nth-of-type(3) { animation-delay: 100ms; }
@@ -148,7 +148,7 @@ tbody tr + tr td { border-top: 1px solid #eef2f8; }
 }
 
 /* Stagger 50 ms per item untuk daftar tambahan (maks. 8, hanya saat pertama muncul) */
-.menu[open] .menu-pop > *, .chips > *, .snacks > *, tbody tr { animation: fade-up var(--t) var(--ease) both; }
+.menu[open] .menu-pop > *, .chips > *, .snacks > *, tbody tr { animation: fade-up var(--t) var(--ease) backwards; }
 tbody tr { animation-name: fade-in; }
 .menu[open] .menu-pop > :nth-child(1), .chips > :nth-child(1), tbody tr:nth-child(1) { animation-delay: 0ms; }
 .menu[open] .menu-pop > :nth-child(2), .chips > :nth-child(2), tbody tr:nth-child(2) { animation-delay: 50ms; }
@@ -592,3 +592,18 @@ table.resp tr.detail-row > td::before { content: none; }
 .imp-table td { vertical-align: middle; }
 .imp-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imp-st { min-width: 150px; }
+
+/* v12.59 — daftar periode (mirip daftar badan/departemen di Template Surat) */
+.per-cards { display: grid; gap: 12px; margin-top: 8px; }
+.per-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px 16px; border: 1px solid var(--line, #d8dfeb); border-left: 4px solid var(--gc, #64748b); border-radius: 14px; background: color-mix(in srgb, var(--gc, #64748b) 8%, #fff); cursor: pointer; font: inherit; color: inherit; }
+.per-card:active { transform: translateY(1px); }
+.per-ico { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--gc) 15%, #fff); color: color-mix(in srgb, var(--gc) 80%, #000); }
+.per-name { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.per-name b { font-size: 16px; }
+.per-range { color: #64748b; font-size: 12px; }
+.per-cover { position: relative; display: block; max-width: 300px; height: 20px; border-radius: 999px; background: color-mix(in srgb, var(--gc) 12%, #eef2f8); overflow: hidden; }
+.per-cover i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--gc) 45%, #fff); border-radius: 999px; min-width: 6px; }
+.per-cover span { position: relative; padding: 0 10px; font-size: 12px; font-weight: 700; line-height: 20px; }
+.per-go { color: #94a3b8; flex: none; }
+.per-back { margin-bottom: 8px; }
+@media (hover: hover) { .per-card:hover { box-shadow: 0 6px 18px rgba(15, 23, 42, .08); } .per-card:hover .per-go { color: var(--gc); } }

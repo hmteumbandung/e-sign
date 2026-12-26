@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { JENIS_SURAT } from '../../lib/instansi';
 import type { DocGroup } from '../../types';
 import { ErrorNote } from '../../components/StateBlocks';
+import Portal from '../../components/Portal';
 
 export type BulkTpl = {
   id: string; title: string; group_id: string | null; letter_type: string | null; description: string | null; file_path: string; file_name: string;
@@ -130,7 +131,7 @@ export default function BulkEditDialog({ userId, scopeName, items, allRows, grou
   const [confirmDel, setConfirmDel] = useState(false);
 
   return (
-    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+    <Portal><div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
       <form className="dlg wide bulk-dlg" role="dialog" aria-modal="true" aria-labelledby="bk-title" onSubmit={run}>
         <div className="dlg-head"><h3 id="bk-title">Edit sekaligus · {scopeName}</h3><button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose} disabled={busy}><X size={17} /></button></div>
 
@@ -194,6 +195,6 @@ export default function BulkEditDialog({ userId, scopeName, items, allRows, grou
           <button className={`button ${action === 'delete' ? 'danger' : 'primary'}`} disabled={busy || !chosen.length || (action === 'delete' && !confirmDel)}>{busy ? 'Memproses…' : `Terapkan ke ${chosen.length} template`}</button>
         </div>
       </form>
-    </div>
+    </div></Portal>
   );
 }

@@ -453,3 +453,11 @@ Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; 
 
 ## v12.56 — Pop-up selalu di tengah layar
 - Semua dialog (hapus, ubah, pindah, tolak, pratinjau template, dll.) kini berada tepat di tengah layar, baik di laptop maupun HP; sebelumnya di HP berupa sheet dari bawah. Latar redup menutupi seluruh layar, halaman di belakang tidak bergulir, area aman HP dihormati, dialog panjang digulir di dalam kotaknya dengan tombol aksi tetap terlihat. Tidak ada perubahan SQL.
+
+## v12.57 — Dialog tidak lagi terpotong/bergeser (laptop dan HP)
+- Penyebab: dialog (`position: fixed`) berada di dalam wadah halaman yang beranimasi, sehingga peramban memperlakukan wadah itu sebagai "layar" dialog: latar redup hanya menutupi sebagian halaman dan kotak dialog terpotong di atas.
+- Perbaikan: semua dialog kini dirender langsung di `<body>` (komponen `Portal`), dan animasi masuk halaman tidak lagi mempertahankan transform sesudah selesai. Dialog selalu mengikuti layar penuh dan berada di tengah. Tidak ada perubahan SQL.
+- v12.58: animasi masuk baris tabel, chip, dan menu juga tidak lagi mempertahankan transform sesudah selesai, sehingga menu yang `position: fixed` di HP (mis. menu Ekspor) tidak terjebak di dalam baris/wadah beranimasi.
+
+## v12.59 — Arsip Lintas Periode: daftar periode → folder
+- Halaman kini menampilkan **daftar periode** (kartu dengan garis warna, ikon, rentang tanggal, bar jumlah terverifikasi, dan jumlah surat). Klik periode untuk membuka **tampilan folder** seperti Manajemen Dokumen: bagian badan/departemen yang bisa dibuka-tutup dengan jumlah surat, berisi tabel surat. Dari dalam folder: cari, filter status, Ekspor Excel, Unduh PDF (ZIP) khusus periode itu, dan Impor ZIP. Tidak ada perubahan SQL.

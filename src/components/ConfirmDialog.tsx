@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { ErrorNote } from './StateBlocks';
+import Portal from './Portal';
 
 type Props = {
   title: string;
@@ -51,7 +52,7 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Hapus',
   }
 
   return (
-    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+    <Portal><div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
       <form className="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlg-title" onSubmit={submit}>
         <div className="dlg-head">
           <span className={`dlg-icon ${danger ? 'bad' : ''}`}><AlertTriangle size={20} /></span>
@@ -80,6 +81,6 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Hapus',
           <button className={`button ${danger ? 'danger-solid' : 'primary'}`} disabled={!ok || busy}>{busy ? 'Memproses…' : confirmLabel}</button>
         </div>
       </form>
-    </div>
+    </div></Portal>
   );
 }

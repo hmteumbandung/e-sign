@@ -6,6 +6,7 @@ import { useConfirm } from '../../components/useConfirm';
 import { downloadCsv, downloadXlsx, stamp, type Cell } from '../../lib/exporter';
 import type { Signer } from '../../types';
 import { ErrorNote, EmptyRow } from '../../components/StateBlocks';
+import Portal from '../../components/Portal';
 
 type Letter = {
   id: string; agenda_no: string | null; letter_number: string | null; sender: string; subject: string; letter_date: string | null;
@@ -175,7 +176,7 @@ function AddLetter({ userId, nextAgenda, onClose, onSaved }: { userId: string; n
   }
 
   return (
-    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+    <Portal><div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
       <form className="dlg wide" role="dialog" aria-modal="true" aria-labelledby="al-title" onSubmit={save}>
         <div className="dlg-head"><h3 id="al-title">Catat surat masuk</h3><button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose} disabled={busy}><X size={17} /></button></div>
         <div className="dlg-fields two">
@@ -192,7 +193,7 @@ function AddLetter({ userId, nextAgenda, onClose, onSaved }: { userId: string; n
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="dlg-actions"><button type="button" className="button ghost" onClick={onClose} disabled={busy}>Batal</button><button className="button primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan'}</button></div>
       </form>
-    </div>
+    </div></Portal>
   );
 }
 
@@ -242,7 +243,7 @@ function LetterDetail({ letter, disps, signers, staff, userId, onClose, onChange
   }
 
   return (
-    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <Portal><div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="dlg wide" role="dialog" aria-modal="true" aria-labelledby="ld-title">
         {confirmDialog}
         <div className="dlg-head"><h3 id="ld-title">{letter.subject}</h3><button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose}><X size={17} /></button></div>
@@ -289,6 +290,6 @@ function LetterDetail({ letter, disps, signers, staff, userId, onClose, onChange
         )}
         {msg && <ErrorNote>{msg}</ErrorNote>}
       </div>
-    </div>
+    </div></Portal>
   );
 }

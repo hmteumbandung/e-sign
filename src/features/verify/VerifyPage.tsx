@@ -8,6 +8,7 @@ import { useToast } from '../../components/Toast';
 import { sha256Hex } from '../esign/pdfStamp';
 import PdfViewer from '../esign/PdfViewer';
 import { ErrorNote } from '../../components/StateBlocks';
+import Portal from '../../components/Portal';
 
 type VSigner = { step: number; name: string; position: string | null; status: string; signed_at: string | null };
 type VDoc = {
@@ -137,12 +138,12 @@ export default function VerifyPage() {
       </form>
 
       {scanning && (
-        <div className="dlg-backdrop" role="presentation">
+        <Portal><div className="dlg-backdrop" role="presentation">
           <div className="dlg scan-dlg" role="dialog" aria-modal="true" aria-label="Pindai QR">
             <div className="dlg-head"><h3>Arahkan kamera ke QR Code</h3><button type="button" className="icon-btn" aria-label="Tutup" onClick={() => setScanning(false)}><X size={17} /></button></div>
             <video ref={videoRef} playsInline muted className="scan-video" />
           </div>
-        </div>
+        </div></Portal>
       )}
 
       {out && (

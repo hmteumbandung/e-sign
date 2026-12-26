@@ -6,6 +6,7 @@ import { hashFile } from '../documents/DocTable';
 import { ErrorNote, ResultNote } from '../../components/StateBlocks';
 import { periodOf, type Periode } from '../../lib/periode';
 import type { Doc, DocGroup } from '../../types';
+import Portal from '../../components/Portal';
 
 type Row = { key: string; name: string; data: Uint8Array; number: string; title: string; date: string; groupId: string; on: boolean; err: string; state: '' | 'ok' | 'fail' | 'dup' };
 type Props = { groups: DocGroup[]; periods: Periode[]; docs: Doc[]; userId: string; onClose: () => void; onDone: () => void };
@@ -110,7 +111,7 @@ export default function ImportArsipDialog({ groups, periods, docs, userId, onClo
   }
 
   return (
-    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+    <Portal><div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
       <div className="dlg wide imp-arsip" role="dialog" aria-modal="true" aria-labelledby="ia-t">
         <div className="dlg-head"><h3 id="ia-t">Impor ZIP PDF ke arsip</h3><button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose} disabled={Boolean(busy)}><X size={17} /></button></div>
         <p className="muted small">Pilih ZIP berisi PDF surat lama, mis. hasil <b>Unduh PDF (ZIP)</b> (folder <span className="mono">Periode/Badan</span>, nama <span className="mono">Nomor - Perihal.pdf</span> dikenali otomatis). Surat disimpan berstatus <b>Diarsipkan</b>; periodenya mengikuti tanggal surat.</p>
@@ -155,6 +156,6 @@ export default function ImportArsipDialog({ groups, periods, docs, userId, onClo
           <button type="button" className="button primary" onClick={run} disabled={Boolean(busy) || !ready.length}><Upload size={15} />{busy || `Impor ${ready.length} PDF`}</button>
         </div>
       </div>
-    </div>
+    </div></Portal>
   );
 }

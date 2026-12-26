@@ -14,6 +14,7 @@ import BulkEditDialog from './BulkEditDialog';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
 import { ErrorNote, Loading, EmptyBox } from '../../components/StateBlocks';
+import Portal from '../../components/Portal';
 
 type Tpl = {
   id: string; title: string; group_id: string | null; letter_type: string | null; description: string | null; file_path: string; file_name: string;
@@ -429,7 +430,7 @@ function TemplateForm({ userId, groups, tpl, onClose, onSaved }: { userId: strin
   }
 
   return (
-    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+    <Portal><div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
       <form className="dlg wide" role="dialog" aria-modal="true" aria-labelledby="tp-title" onSubmit={save}>
         <div className="dlg-head"><h3 id="tp-title">{tpl ? 'Ubah template' : 'Tambah template'}</h3><button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose} disabled={busy}><X size={17} /></button></div>
         <div className="dlg-fields two">
@@ -443,7 +444,7 @@ function TemplateForm({ userId, groups, tpl, onClose, onSaved }: { userId: strin
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="dlg-actions"><button type="button" className="button ghost" onClick={onClose} disabled={busy}>Batal</button><button className="button primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan'}</button></div>
       </form>
-    </div>
+    </div></Portal>
   );
 }
 

@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { downloadXlsx, readTable } from '../../lib/exporter';
 import type { Signer } from '../../types';
 import { ErrorNote } from '../../components/StateBlocks';
+import Portal from '../../components/Portal';
 
 type Props = { existing: Signer[]; defaultPeriod?: string; onClose: () => void; onDone: (n: number) => void | Promise<void> };
 type Row = { full_name: string; student_id: string; position: string; department: string; period: string; phone: string; status: string; error?: string; skip?: string };
@@ -73,7 +74,7 @@ export default function ImportSignersDialog({ existing, defaultPeriod = '', onCl
   }
 
   return (
-    <div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+    <Portal><div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
       <div className="dlg wide" role="dialog" aria-modal="true" aria-labelledby="imp-title">
         <div className="dlg-head">
           <h3 id="imp-title">Impor pengurus dari Excel / CSV</h3>
@@ -109,6 +110,6 @@ export default function ImportSignersDialog({ existing, defaultPeriod = '', onCl
           <button type="button" className="button primary" onClick={run} disabled={busy || !valid.length}>{busy ? 'Mengimpor…' : `Impor ${valid.length} data`}</button>
         </div>
       </div>
-    </div>
+    </div></Portal>
   );
 }

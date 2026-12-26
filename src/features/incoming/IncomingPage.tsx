@@ -106,21 +106,21 @@ export default function IncomingPage({ user, role, signers }: Props) {
           <label>Sifat<select value={priorityF} onChange={(e) => setPriorityF(e.target.value)}><option value="">Semua</option>{Object.entries(PRIORITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         </div>
         <div className="table-wrap">
-          <table>
+          <table className="resp">
             <thead><tr><th>No. agenda</th><th>Pengirim</th><th>Perihal</th><th>Diterima</th><th>Sifat</th><th>Status</th><th>Disposisi</th><th></th></tr></thead>
             <tbody>
               {visible.map((l) => {
                 const d = dispsOf.get(l.id) || [];
                 return (
                   <tr key={l.id}>
-                    <td><b>{l.agenda_no || '—'}</b>{l.letter_number && <small className="code-sm">{l.letter_number}</small>}</td>
-                    <td>{l.sender}</td>
-                    <td>{l.subject}</td>
-                    <td>{l.received_date}</td>
-                    <td><span className={`status ${l.priority === 'biasa' ? 'pending' : 'bad'}`}>{PRIORITY[l.priority]}</span></td>
-                    <td><span className={`status ${l.status === 'selesai' ? 'good' : 'pending'}`}>{LSTATUS[l.status]}</span></td>
-                    <td>{d.length ? `${d.filter((x) => x.status === 'selesai').length}/${d.length} selesai` : '—'}</td>
-                    <td><div className="row-actions">
+                    <td data-label="No. agenda" className="cell-num"><b>{l.agenda_no || '—'}</b>{l.letter_number && <small className="code-sm">{l.letter_number}</small>}</td>
+                    <td data-label="Pengirim">{l.sender}</td>
+                    <td data-label="Perihal" className="cell-title">{l.subject}</td>
+                    <td data-label="Diterima">{l.received_date}</td>
+                    <td data-label="Sifat"><span className={`status ${l.priority === 'biasa' ? 'pending' : 'bad'}`}>{PRIORITY[l.priority]}</span></td>
+                    <td data-label="Status"><span className={`status ${l.status === 'selesai' ? 'good' : 'pending'}`}>{LSTATUS[l.status]}</span></td>
+                    <td data-label="Disposisi">{d.length ? `${d.filter((x) => x.status === 'selesai').length}/${d.length} selesai` : '—'}</td>
+                    <td className="cell-actions" data-label=""><div className="row-actions">
                       <button className="button ghost sm" onClick={() => setDetailId(l.id)}><Eye size={13} />Detail</button>
                       {staff && <button className="button danger sm" onClick={() => setToDelete(l)}><Trash2 size={13} />Hapus</button>}
                     </div></td>

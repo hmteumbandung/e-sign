@@ -85,10 +85,16 @@ body {
   font-size: 13px;
   font-weight: 600;
 }
-.sidebar nav a.active,
+.sidebar nav a.active {
+  background: #ffffff18;
+  color: white;
+}
+
+@media (hover: hover) {
 .sidebar nav a:hover {
   background: #ffffff18;
   color: white;
+}
 }
 .sidebar-bottom {
   margin-top: auto;

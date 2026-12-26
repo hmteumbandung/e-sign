@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Download, Eye, FileText, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bookmark, ExternalLink, BookmarkCheck, ChevronLeft, ChevronRight, Download, Eye, FileText, Pencil, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { safeName } from '../../lib/fileName';
 import PdfViewer from '../esign/PdfViewer';
@@ -44,6 +44,17 @@ export default function GuideDetail({ guide, marked, canManage, onBack, onToggle
     if (b) setData(new Uint8Array(await b.arrayBuffer()));
     else setViewer(false);
   }
+  async function openTab() {
+    setBusy(true); setPdfErr('');
+    // Tab dibuka saat klik agar tidak diblokir peramban; diarahkan ke PDF setelah terunduh.
+    const w = window.open('about:blank', '_blank');
+    const b = data ? new Blob([data as BlobPart], { type: 'application/pdf' }) : await loadPdf();
+    setBusy(false);
+    if (!b) { w?.close(); return; }
+    const url = URL.createObjectURL(b);
+    if (w) w.location.href = url; else window.location.href = url;
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
   async function download() {
     setBusy(true); setPdfErr('');
     const b = await loadPdf();
@@ -76,6 +87,7 @@ export default function GuideDetail({ guide, marked, canManage, onBack, onToggle
         <div className="gd-pdfbar">
           <FileText size={18} /><span><b>{guide.pdf_name || 'Dokumen PDF'}</b></span>
           <button type="button" className="button ghost sm" disabled={busy} onClick={viewer ? () => setViewer(false) : openViewer}><Eye size={15} />{viewer ? 'Tutup tampilan' : 'Lihat PDF'}</button>
+          <button type="button" className="button ghost sm" disabled={busy} onClick={openTab}><ExternalLink size={15} />Layar penuh</button>
           <button type="button" className="button primary sm" disabled={busy} onClick={download}><Download size={15} />Unduh PDF</button>
         </div>
       )}

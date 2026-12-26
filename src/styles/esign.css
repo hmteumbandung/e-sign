@@ -517,9 +517,14 @@ tr.attention td:first-child {
   font: inherit;
   color: #17243b;
 }
-.bell-item:hover,
 .bell-item:focus-visible {
   background: #f1f5fd;
+}
+
+@media (hover: hover) {
+.bell-item:hover {
+  background: #f1f5fd;
+}
 }
 .bell-item b {
   font-size: 13px;

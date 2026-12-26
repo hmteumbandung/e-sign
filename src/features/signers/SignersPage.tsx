@@ -220,7 +220,7 @@ export default function SignersPage({ signers, docs = [], reload, user, isAdmin 
 
         <input ref={uploadRef} type="file" accept="image/png" hidden onChange={onPickSignature} />
         <div className="table-wrap">
-          <table>
+          <table className="resp">
             <thead>
               <tr>
                 {isAdmin && <th className="cell-check"><input type="checkbox" aria-label="Pilih semua" checked={allOn} onChange={(e) => toggleAll(e.target.checked)} /></th>}
@@ -232,17 +232,17 @@ export default function SignersPage({ signers, docs = [], reload, user, isAdmin 
             <tbody>
               {filtered.map((s) => (
                 <tr key={s.id}>
-                  {isAdmin && <td className="cell-check"><input type="checkbox" aria-label={`Pilih ${s.full_name}`} checked={selected.has(s.id)} onChange={() => toggle(s.id)} /></td>}
-                  <td><b>{s.full_name}</b></td>
-                  <td>{s.student_id || '—'}</td>
-                  <td>{s.position}</td>
-                  <td>{s.department || '—'}</td>
-                  <td>{s.period || '—'}</td>
-                  <td><span className={`status ${(s.status || 'active') === 'active' ? 'good' : 'pending'}`}>{STATUS_LABEL[s.status || 'active'] || s.status}</span></td>
-                  <td><span className={`status ${s.signature_path ? 'good' : 'pending'}`}>{s.signature_path ? 'Terdaftar' : 'Belum ada file'}</span></td>
-                  {isAdmin && <td><AccountLink signer={s} profiles={profiles} reload={reload} /></td>}
+                  {isAdmin && <td className="cell-check" data-label=""><input type="checkbox" aria-label={`Pilih ${s.full_name}`} checked={selected.has(s.id)} onChange={() => toggle(s.id)} /></td>}
+                  <td data-label="Nama" className="cell-title"><b>{s.full_name}</b></td>
+                  <td data-label="NIM">{s.student_id || '—'}</td>
+                  <td data-label="Jabatan">{s.position}</td>
+                  <td data-label="Departemen">{s.department || '—'}</td>
+                  <td data-label="Periode">{s.period || '—'}</td>
+                  <td data-label="Status"><span className={`status ${(s.status || 'active') === 'active' ? 'good' : 'pending'}`}>{STATUS_LABEL[s.status || 'active'] || s.status}</span></td>
+                  <td data-label="TTE"><span className={`status ${s.signature_path ? 'good' : 'pending'}`}>{s.signature_path ? 'Terdaftar' : 'Belum ada file'}</span></td>
+                  {isAdmin && <td data-label="Akun login"><AccountLink signer={s} profiles={profiles} reload={reload} /></td>}
                   {isAdmin && (
-                    <td>
+                    <td className="cell-actions" data-label="">
                       <div className="row-actions">
                         {signaturesOnly ? (
                           <>

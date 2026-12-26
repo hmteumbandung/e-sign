@@ -439,3 +439,11 @@ Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; 
 - Halaman di belakang tidak lagi ikut bergulir saat pop-up terbuka.
 - Pop-up menjadi sheet penuh lebar tanpa celah di bawah (latar redup penuh layar, safe-area dihormati), dengan pegangan sheet, judul/isi lebih mudah dibaca, dan tombol berukuran nyaman sentuh (Konfirmasi di atas, Batal di bawah).
 - Dialog formulir panjang menjaga tombol aksi tetap terlihat. Berlaku untuk semua dialog (hapus, pindah, ubah, tolak, dll.). Tidak ada perubahan SQL.
+
+## v12.52 — Optimasi mode HP
+- Tabel **Database Pengurus**, **Surat Masuk**, **Manajemen Akun**, dan **Riwayat Aktivitas** kini tampil sebagai kartu di HP (tanpa geser samping). Pratinjau impor pengurus tetap tabel yang dapat digeser (berisi hingga 200 baris).
+- Teks kecil (10–12,5 px) dibesarkan di HP (12–13 px) lewat blok yang dihasilkan di akhir `src/styles/mobile.css`.
+- Pratinjau PDF Pedoman ikut gulir halaman di HP dan ada tombol **Layar penuh** (tab baru).
+- Tinggi layar memakai `dvh` (kerangka halaman dan dialog) agar tidak ada gulir berlebih saat bilah alamat tampil.
+- Efek `:hover` (39 aturan) dibungkus `@media (hover: hover)` agar tidak "menempel" di layar sentuh.
+- Catatan pemeliharaan di `mobile.css`: aturan HP baru ditulis di berkas itu, yang wajib diimpor terakhir. Aturan HP lama di berkas lain tidak dipindahkan agar tidak ada regresi tampilan. Tidak ada perubahan SQL.

@@ -450,3 +450,6 @@ Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; 
 
 ### v12.52 — Impor ZIP PDF ke Arsip Lintas Periode
 - Tombol **Impor ZIP** (admin/sekretaris) di menu Arsip Lintas Periode: baca ZIP berisi PDF (hasil "Unduh PDF (ZIP)" dikenali: folder `Periode/Badan`, nama `Nomor - Perihal.pdf`), pratinjau per berkas yang dapat disunting (nomor, perihal, tanggal, badan/departemen), "Terapkan ke semua" periode/badan, validasi (PDF asli, maks. 10 MB, nomor wajib dan tidak ganda, tanggal tidak di masa depan), lalu simpan sebagai dokumen berstatus **Diarsipkan**. Periode mengikuti tanggal surat. Maks. 100 PDF per impor. Tidak ada perubahan SQL.
+
+## v12.56 — Pop-up selalu di tengah layar
+- Semua dialog (hapus, ubah, pindah, tolak, pratinjau template, dll.) kini berada tepat di tengah layar, baik di laptop maupun HP; sebelumnya di HP berupa sheet dari bawah. Latar redup menutupi seluruh layar, halaman di belakang tidak bergulir, area aman HP dihormati, dialog panjang digulir di dalam kotaknya dengan tombol aksi tetap terlihat. Tidak ada perubahan SQL.

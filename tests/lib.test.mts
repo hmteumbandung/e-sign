@@ -193,3 +193,15 @@ test('pengurus per periode untuk sertifikat', () => {
   assert.deepEqual(peopleForPeriod(all, { name: '2023/2024', jargon: 'Kabinet Resonansi' }).map((x) => x.full_name), ['A', 'B']);
   assert.deepEqual(peopleForPeriod(all, { name: 'Lain' }).map((x) => x.full_name), ['D']);
 });
+
+import { parseDesign } from '../src/lib/bulkCert.ts';
+test('desain sertifikat pengurus', () => {
+  const p = { x: 0.1, y: 0.2, w: 0.5 };
+  const ok = parseDesign(JSON.stringify({ v: 1, name: p, role: p, no: p, qr: p, format: '{no}/S', digits: 9 }))!;
+  assert.ok(ok && ok.digits === 6 && ok.format === '{no}/S');
+  assert.ok(parseDesign(JSON.stringify({ v: 1, name: p, role: p, no: p, qr: p, format: 'tanpa' }))!.format.includes('{no}'));
+  assert.equal(parseDesign(JSON.stringify({ v: 1, name: p, role: p, no: p })), null);
+  assert.equal(parseDesign(JSON.stringify({ v: 1, name: { ...p, w: 2 }, role: p, no: p, qr: p })), null);
+  assert.equal(parseDesign(''), null);
+  assert.equal(parseDesign('xx'), null);
+});

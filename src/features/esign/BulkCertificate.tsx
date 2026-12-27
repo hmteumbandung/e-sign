@@ -9,17 +9,18 @@ import PdfViewer, { type OverlayItem } from './PdfViewer';
 import { buildCertUrl, renderQrBlock, sha256Hex, stampPdf, type StampInfo } from './pdfStamp';
 import { wibDate } from './esignUtils';
 import { readTable } from '../../lib/exporter';
-import { draftMatches, nameMismatch, namesFromRows, parseDraft, parseNames, type BulkDraft } from '../../lib/bulkCert';
+import { DESIGN_PATH, draftMatches, type CertDesign, nameMismatch, namesFromRows, parseDraft, parseNames, type BulkDraft } from '../../lib/bulkCert';
 
 const CM = 72 / 2.54;
 const MAX_PAGES = 300;
 type Pos = { x: number; y: number; w: number };
+export type { Pos };
 /** Mode kepengurusan: satu halaman template dipakai untuk semua pengurus satu periode (nama + jabatan). */
-export type BulkPreset = { key: string; label: string; people: { name: string; role: string }[] };
+export type BulkPreset = { key: string; label: string; people: { name: string; role: string }[]; design?: CertDesign };
 type Props = { user: any; role: string | null; groups?: { id: string; name: string }[]; qrCm?: number; reload: () => void; preset?: BulkPreset };
 
 /** Teks nomor dijadikan gambar PNG, agar yang terlihat di pratinjau sama dengan yang ditempel. */
-async function textPng(text: string) {
+export async function textPng(text: string) {
   const c = document.createElement('canvas');
   const font = '600 96px "Times New Roman", Times, serif';
   const g = c.getContext('2d')!;
@@ -30,7 +31,7 @@ async function textPng(text: string) {
   return { bytes: new Uint8Array(await blob.arrayBuffer()), width: c.width, height: c.height, url: c.toDataURL() };
 }
 /** Nama peserta dijadikan PNG berlebar tetap (teks di tengah, mengecil bila panjang) agar kotak posisinya konsisten untuk semua nama. */
-async function namePng(text: string, basePx = 150, weight = 700) {
+export async function namePng(text: string, basePx = 150, weight = 700) {
   const W = 2400, H = 220;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d')!;
@@ -43,15 +44,20 @@ async function namePng(text: string, basePx = 150, weight = 700) {
   return { bytes: new Uint8Array(await blob.arrayBuffer()), width: W, height: H, url: c.toDataURL() };
 }
 const draftKey = (uid: string, key = '') => `sh-bulkcert-${uid}${key ? `-${key}` : ''}`;
-const rolePng = (t: string) => namePng(t, 92, 400);
+export const rolePng = (t: string) => namePng(t, 92, 400);
 function save(bytes: Uint8Array, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
   const a = document.createElement('a'); a.href = url; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+export async function sampleQr() {
+  const q = await renderQrBlock({ verificationId: '00000000-0000-4000-8000-000000000000', verifyUrl: buildCertUrl('00000000-0000-4000-8000-000000000000'), signerName: '', signerPosition: '', originalSha256: '0'.repeat(64), signedAt: new Date(), documentNumber: '', certificate: true, qrLogo: true, qrLogoPct: 27 }, 1);
+  return q.dataUrl;
+}
 export default function BulkCertificate({ user, role, groups = [], qrCm = 4, reload, preset }: Props) {
   const rep = Boolean(preset); // satu halaman template diulang untuk tiap pengurus
+  const fixed = preset?.design || null; // desain tetap dari Super Admin: posisi & berkas tidak dapat diubah
   const { ask, dialog } = useConfirm();
   const [src, setSrc] = useState<Uint8Array | null>(null);
   const [total, setTotal] = useState(0);
@@ -59,16 +65,16 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
   const [page, setPage] = useState(1);
   const [title, setTitle] = useState(preset ? `Sertifikat Pengurus ${preset.label}` : '');
   const [groupId, setGroupId] = useState('');
-  const [format, setFormat] = useState(`{no}/SERT/HMTE/${new Date().getFullYear()}`);
+  const [format, setFormat] = useState(fixed?.format || `{no}/SERT/HMTE/${new Date().getFullYear()}`);
   const [start, setStart] = useState(1);
-  const [digits, setDigits] = useState(3);
-  const [qrPos, setQrPos] = useState<Pos>({ x: 0.82, y: 0.72, w: 0.13 });
-  const [noPos, setNoPos] = useState<Pos>({ x: 0.36, y: 0.2, w: 0.28 });
+  const [digits, setDigits] = useState(fixed?.digits || 3);
+  const [qrPos, setQrPos] = useState<Pos>(fixed?.qr || { x: 0.82, y: 0.72, w: 0.13 });
+  const [noPos, setNoPos] = useState<Pos>(fixed?.no || { x: 0.36, y: 0.2, w: 0.28 });
   const [imgs, setImgs] = useState<{ qr: string; no: string; noAspect: number }>({ qr: '', no: '', noAspect: 0.1 });
-  const [namePos, setNamePos] = useState<Pos>({ x: 0.2, y: 0.42, w: 0.6 });
+  const [namePos, setNamePos] = useState<Pos>(fixed?.name || { x: 0.2, y: 0.42, w: 0.6 });
   const [names, setNames] = useState<string[]>(() => preset?.people.map((p) => p.name) || []);
   const roles = preset?.people.map((p) => p.role) || [];
-  const [rolePos, setRolePos] = useState<Pos>({ x: 0.2, y: 0.52, w: 0.6 });
+  const [rolePos, setRolePos] = useState<Pos>(fixed?.role || { x: 0.2, y: 0.52, w: 0.6 });
   const [roleImg, setRoleImg] = useState('');
   const [namesText, setNamesText] = useState('');
   const [nameImg, setNameImg] = useState('');
@@ -132,14 +138,32 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
 
   async function open(file?: File) {
     if (!file) return;
+    await loadPdf(new Uint8Array(await file.arrayBuffer()), file.name);
+  }
+
+  // Desain tetap: berkas template diunduh otomatis dari penyimpanan.
+  useEffect(() => {
+    if (!fixed || !supabase) return;
+    let off = false;
+    (async () => {
+      const r = await supabase!.storage.from('templates').download(DESIGN_PATH);
+      if (off) return;
+      if (r.error || !r.data) { setMsg('Berkas template sertifikat belum tersedia. Hubungi Super Admin.'); return; }
+      await loadPdf(new Uint8Array(await r.data.arrayBuffer()), 'template-pengurus.pdf');
+    })();
+    return () => { off = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function loadPdf(bytes: Uint8Array, fname: string) {
+    const file = { name: fname };
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
       const pages = (await PDFDocument.load(bytes)).getPageCount();
       const n = rep ? preset!.people.length : pages;
       if (n > MAX_PAGES) { setMsg(`Maksimal ${MAX_PAGES} halaman per proses.`); return; }
       setSrc(bytes); setTotal(n); setPage(1); done.current = []; setCount(0); setMsg(''); setFileName(file.name); setBase(0);
       if (draft && draftMatches(draft, file.name, n)) {
         applyDraft(draft);
+        if (fixed) { setQrPos(fixed.qr); setNoPos(fixed.no); setNamePos(fixed.name); setRolePos(fixed.role); }
         if (draft.published > 0) {
           // pastikan nomor yang dianggap terbit memang ada di database
           const nums = Array.from({ length: draft.published }, (_, i) => draft.format.replace('{no}', String(draft.start + i).padStart(draft.digits, '0')));
@@ -240,19 +264,20 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
           <p>{rep ? (src ? 'Seret nama, jabatan, nomor, dan barcode ke posisinya. Berlaku untuk semua pengurus.' : 'Unggah PDF template (halaman pertama dipakai untuk semua pengurus).') : src ? 'Seret nomor dan barcode ke posisinya. Berlaku untuk semua halaman.' : 'Unggah PDF sertifikat: satu halaman menjadi satu sertifikat.'}</p></div></div>
         {rep && src && <div className="btn-row"><button type="button" className="button ghost sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>‹ Sebelumnya</button><span className="muted small">Pengurus {page} dari {total}: <b>{names[page - 1]}</b></span><button type="button" className="button ghost sm" disabled={page >= total} onClick={() => setPage((p) => Math.min(total, p + 1))}>Berikutnya ›</button></div>}
         <PdfViewer data={src} page={vp} onPageChange={rep ? () => {} : setPage} items={src && !locked ? items : []}
-          onAspect={(_r, w, h) => { if (w !== size.w || h !== size.h) { setSize({ w, h }); const qw = Math.min(0.3, (qrCm * CM) / w); if (!count) setQrPos({ x: 0.95 - qw, y: 0.95 - (qw * w) / h, w: qw }); } }}
-          onItemChange={(id, p) => (id === 'qr' ? setQrPos : id === 'name' ? setNamePos : id === 'role' ? setRolePos : setNoPos)((o) => ({ ...o, ...p }))} />
+          onAspect={(_r, w, h) => { if (w !== size.w || h !== size.h) { setSize({ w, h }); const qw = Math.min(0.3, (qrCm * CM) / w); if (!count && !fixed) setQrPos({ x: 0.95 - qw, y: 0.95 - (qw * w) / h, w: qw }); } }}
+          onItemChange={(id, p) => fixed ? undefined : (id === 'qr' ? setQrPos : id === 'name' ? setNamePos : id === 'role' ? setRolePos : setNoPos)((o) => ({ ...o, ...p }))} />
       </section>
 
       <div className="esign-side">
         {draft && !src && draft.published > 0 && draft.published < draft.total && (
           <p className="notice small" role="status">Ada proses yang belum selesai: <b>{draft.published}</b> dari <b>{draft.total}</b> sertifikat sudah terbit (berkas <b>{draft.file}</b>). Pilih PDF yang sama untuk melanjutkan. <button type="button" className="button ghost sm" onClick={dropDraft}>Hapus draf</button></p>
         )}
+        {fixed ? <StepCard n={1} title="Desain sertifikat" done={Boolean(src)}><p className="muted small">Memakai desain tetap yang ditetapkan Super Admin (template, posisi nama, jabatan, nomor, dan barcode).{!src && ' Memuat template…'}</p></StepCard> :
         <StepCard n={1} title="Dokumen PDF" done={Boolean(src)}>
           <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} />
           <button type="button" className="button primary" disabled={locked} onClick={() => fileInput.current?.click()}><FileUp size={16} />{src ? 'Ganti PDF' : 'Pilih PDF'}</button>
           {src && <p className="muted small">{rep ? `${total} pengurus = ${total} sertifikat (halaman 1 dipakai sebagai template)` : `${total} halaman = ${total} sertifikat`}</p>}
-        </StepCard>
+        </StepCard>}
 
         {rep ? <StepCard n={2} title={`Pengurus ${preset!.label}`} done>
           <p className="muted small">{names.length} pengurus dengan nama dan jabatannya diambil dari Database Pengurus periode ini. Perubahan data dilakukan di Database Pengurus atau Arsip Lintas Periode.</p>

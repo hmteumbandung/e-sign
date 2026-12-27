@@ -61,3 +61,19 @@ export function roleLabel(position: string, department?: string | null): string 
 export function peopleForPeriod<T extends PersonIn>(all: T[], period: { name: string; jargon?: string | null }): T[] {
   return all.filter((s) => (eq(s.period, period.name) || eq(s.period, period.jargon)) && (s.status || 'active') !== 'inactive');
 }
+
+export type Pos = { x: number; y: number; w: number };
+/** Desain sertifikat pengurus yang ditetapkan Super Admin (disimpan di pengaturan `cert_pengurus`). */
+export type CertDesign = { v: 1; name: Pos; role: Pos; no: Pos; qr: Pos; format: string; digits: number; updatedAt?: string };
+export const DESIGN_PATH = 'sertifikat-pengurus/template.pdf';
+
+export function parseDesign(raw: string | null | undefined): CertDesign | null {
+  try {
+    const d = JSON.parse(raw || 'null');
+    const pos = (p: any) => p && [p.x, p.y, p.w].every((n: unknown) => typeof n === 'number' && Number.isFinite(n)) && p.w > 0 && p.w <= 1;
+    if (!d || d.v !== 1 || !pos(d.name) || !pos(d.role) || !pos(d.no) || !pos(d.qr)) return null;
+    const digits = Number.isInteger(d.digits) ? Math.min(6, Math.max(1, d.digits)) : 3;
+    const format = typeof d.format === 'string' && d.format.includes('{no}') ? d.format : '{no}/SERT/HMTE/' + new Date().getFullYear();
+    return { v: 1, name: d.name, role: d.role, no: d.no, qr: d.qr, format, digits, ...(typeof d.updatedAt === 'string' ? { updatedAt: d.updatedAt } : {}) };
+  } catch { return null; }
+}

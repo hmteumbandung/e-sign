@@ -187,7 +187,7 @@ export default function ArsipPeriodePage({ signers = [], docs, groups, docCc, pe
           <summary><span className="gchip" style={{ ['--gc' as string]: curPeriod.color || '#1d4ed8' }}><Users size={15} />Pengurus periode ini</span><b className="inst-count">{people.length} orang</b></summary>
           <div className="head-actions" style={{ padding: '8px 4px' }}>
             {canImport && <button type="button" className="button ghost sm" onClick={() => setImportingPeople(true)}><FileSpreadsheet size={15} />Impor pengurus (Excel)</button>}
-            {canImport && <NavLink className={`button primary sm ${people.length ? '' : 'disabled'}`} to={`/arsip-periode/sertifikat/${encodeURIComponent(curPeriod.name)}`} aria-disabled={!people.length}><Award size={15} />Cetak sertifikat pengurus</NavLink>}
+            {canImport && <NavLink className={`button primary sm ${people.length ? '' : 'disabled'}`} to={`/sertifikat-pengurus?periode=${encodeURIComponent(curPeriod.name)}`} aria-disabled={!people.length}><Award size={15} />Cetak sertifikat pengurus</NavLink>}
           </div>
           {!people.length ? <EmptyBox title="Belum ada pengurus" hint="Impor daftar pengurus periode ini dari Excel (kolom Nama, Jabatan, NIM, Departemen)." /> : (
             <div className="table-wrap"><table><thead><tr><th>Nama</th><th>NIM</th><th>Jabatan</th><th>Status</th></tr></thead>

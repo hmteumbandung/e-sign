@@ -46,12 +46,14 @@ type Props = {
   onAspect?: (ratio: number, widthPt: number, heightPt: number) => void;
   items?: OverlayItem[];
   onItemChange?: (id: string, patch: { x?: number; y?: number; w?: number }) => void;
+  /** hanya tampil: teks/barcode ditempel apa adanya, tanpa bingkai, label, atau penggeser */
+  readOnly?: boolean;
 };
 
 const MAX_CSS_WIDTH = 940;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
-export default function PdfViewer({ data, page, onPageChange, onLoaded, onAspect, items = [], onItemChange }: Props) {
+export default function PdfViewer({ data, page, onPageChange, onLoaded, onAspect, items = [], onItemChange, readOnly = false }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const taskRef = useRef<pdfjs.RenderTask | null>(null);
@@ -139,7 +141,7 @@ export default function PdfViewer({ data, page, onPageChange, onLoaded, onAspect
 
   return (
     <div className="pdfv" ref={wrapRef}>
-      {doc && (
+      {doc && !readOnly && (
         <div className="pdfv-bar">
           <button type="button" className="icon-btn" aria-label="Halaman sebelumnya" disabled={page <= 1} onClick={() => onPageChange(page - 1)}><ChevronLeft size={18} /></button>
           <span>Halaman <b>{page}</b> dari {numPages}</span>
@@ -151,7 +153,9 @@ export default function PdfViewer({ data, page, onPageChange, onLoaded, onAspect
       {error && <div className="pdfv-empty error">{error}</div>}
       <div className="pdfv-page" style={{ width: size.w || undefined, height: size.h || undefined, display: doc && !error ? 'block' : 'none' }}>
         <canvas ref={canvasRef} style={{ width: size.w, height: size.h }} />
-        {pageItems.map((it) => (
+        {pageItems.map((it) => readOnly ? (
+          <img key={it.id} className="ovl-static" src={it.src} alt="" draggable={false} style={{ left: it.x * size.w, top: it.y * size.h, width: it.w * size.w, height: it.w * size.w * it.aspect }} />
+        ) : (
           <Draggable key={it.id} item={it} pageW={size.w} pageH={size.h} onChange={(patch) => onItemChange?.(it.id, patch)} />
         ))}
       </div>

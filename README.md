@@ -508,3 +508,6 @@ Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; 
 - Menu Sertifikat Pengurus kini punya 3 mode. **Pratinjau**: dapat dibuka semua pengguna yang login (pilih periode & pengurus, lihat hasilnya di template; hanya melihat, nomor/barcode contoh). **Cetak** dan **Desain template**: hanya untuk peran yang diizinkan Super Admin di **Pengaturan → Super Admin → Sertifikat Pengurus** (Super Admin selalu boleh). Bawaan: Cetak = Admin & Sekretaris; Desain = hanya Super Admin.
 - **SQL**: `supabase/update-v20-izin-sertifikat.sql` — izin Desain dijaga database (kunci pengaturan `cert_pengurus` dan berkas `templates/sertifikat-pengurus/` boleh ditulis peran yang diizinkan). Izin Cetak mengatur tampilan; penerbitan dokumen tetap mengikuti aturan tabel `documents`. Tanpa SQL ini, peran selain Super Admin tetap tidak dapat menyimpan desain.
 - Tamu (belum login) tidak dapat melihat pratinjau karena data pengurus hanya terbaca setelah login.
+
+## v12.74 — Pratinjau bersih
+- Pratinjau Sertifikat Pengurus (dan tampilan Cetak dengan desain tetap) kini menampilkan nama, jabatan, nomor, dan barcode apa adanya: tanpa bingkai biru, label, penggeser, maupun bilah halaman. Mode Desain template tetap dapat digeser.

@@ -265,7 +265,7 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
         {rep && src && <div className="btn-row"><button type="button" className="button ghost sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>‹ Sebelumnya</button><span className="muted small">Pengurus {page} dari {total}: <b>{names[page - 1]}</b></span><button type="button" className="button ghost sm" disabled={page >= total} onClick={() => setPage((p) => Math.min(total, p + 1))}>Berikutnya ›</button></div>}
         <PdfViewer data={src} page={vp} onPageChange={rep ? () => {} : setPage} items={src && !locked ? items : []}
           onAspect={(_r, w, h) => { if (w !== size.w || h !== size.h) { setSize({ w, h }); const qw = Math.min(0.3, (qrCm * CM) / w); if (!count && !fixed) setQrPos({ x: 0.95 - qw, y: 0.95 - (qw * w) / h, w: qw }); } }}
-          onItemChange={(id, p) => fixed ? undefined : (id === 'qr' ? setQrPos : id === 'name' ? setNamePos : id === 'role' ? setRolePos : setNoPos)((o) => ({ ...o, ...p }))} />
+          readOnly={Boolean(fixed)} onItemChange={(id, p) => fixed ? undefined : (id === 'qr' ? setQrPos : id === 'name' ? setNamePos : id === 'role' ? setRolePos : setNoPos)((o) => ({ ...o, ...p }))} />
       </section>
 
       <div className="esign-side">

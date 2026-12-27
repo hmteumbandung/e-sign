@@ -51,7 +51,7 @@ export default function SertifikatPratinjau({ signers, periodsRaw, design, initi
     <div className="esign">
       <section className="panel esign-stage">
         <div className="panel-head"><div><h3>Pratinjau sertifikat</h3><p>Hanya untuk dilihat. Nomor dan barcode adalah contoh; yang asli dibuat saat sertifikat diterbitkan.</p></div></div>
-        <PdfViewer data={pdf} page={1} onPageChange={() => {}} items={pdf && people.length ? items : []} onAspect={() => {}} onItemChange={() => {}} />
+        <PdfViewer data={pdf} page={1} onPageChange={() => {}} items={pdf && people.length ? items : []} onAspect={() => {}} readOnly />
         {err && <p className="notice small">{err}</p>}
       </section>
       <div className="esign-side">

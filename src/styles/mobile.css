@@ -411,3 +411,6 @@ td[data-label="Penandatangan"] { min-width: max-content; }
 .cert-side .cert-preview { padding: 10px 12px; border-radius: 10px; background: #f1f5fb; font-size: 13px; }
 .cert-side .cert-preview b { display: block; font-size: 14px; overflow-wrap: anywhere; }
 .cert-side .cert-steps { margin: 0; padding-left: 18px; color: #475569; font-size: 13px; display: grid; gap: 4px; }
+
+/* Pratinjau: teks & barcode saja, tanpa bingkai edit */
+.ovl-static { position: absolute; display: block; pointer-events: none; user-select: none; object-fit: contain; }

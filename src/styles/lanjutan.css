@@ -673,3 +673,26 @@ table.resp tr.detail-row > td::before { content: none; }
 .panduan-list li { display: flex; gap: 12px; align-items: flex-start; }
 .panduan-list p { margin: 4px 0 0; }
 .panduan-n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: rgba(37, 99, 235, .12); }
+
+/* ===== Panduan pengguna (infografis) ===== */
+.pdn { display: grid; gap: 14px; grid-template-columns: minmax(0, 250px) minmax(0, 620px); justify-content: center; align-items: start; }
+.pdn-nav { display: grid; gap: 4px; grid-row: span 2; }
+.pdn-nav button { display: flex; gap: 8px; align-items: center; min-height: 40px; padding: 6px 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; font: inherit; font-size: 13px; text-align: left; color: #0B1F3A; cursor: pointer; }
+.pdn-nav button b { min-width: 20px; } .pdn-nav button.on { background: #0B1F3A; color: #fff; }
+.pdn-card { background: #fff; border-radius: 18px; overflow: hidden; border: 1px solid #e2e8f0; min-height: 700px; display: flex; flex-direction: column; }
+.pdn-card header { background: linear-gradient(140deg, #0B1F3A, #1d4ed8); color: #fff; padding: 22px; }
+.pdn-card header h2 { margin: 6px 0; color: #fff; font-size: 28px; } .pdn-card header p { margin: 0; color: #dbe6ff; }
+.pdn-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 18px 0; } .pdn-meta span { display: inline-flex; gap: 4px; align-items: center; background: #eef3ff; color: #1d3a8a; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; }
+.pdn-card ol { list-style: none; margin: 14px 18px; padding: 0; display: grid; gap: 10px; }
+.pdn-card li { display: flex; gap: 12px; align-items: center; background: #f5f7fb; border-radius: 12px; padding: 10px 12px; font-size: 14px; color: #0B1F3A; }
+.pdn-card li i { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: #2563eb; color: #fff; font-style: normal; font-weight: 800; }
+.pdn-flow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 18px 12px; }
+.pdn-flow span { border: 1px solid #2563eb; color: #1d4ed8; border-radius: 8px; padding: 4px 8px; font-size: 12px; font-weight: 700; }
+.pdn-flow span + span::before { content: "→ "; }
+.pdn-note { display: flex; gap: 8px; margin: auto 18px 18px; background: #fff7e0; border: 1px solid #f4dc9a; color: #6b4e00; border-radius: 12px; padding: 12px; font-size: 13px; }
+.pdn-pager { display: flex; justify-content: space-between; align-items: center; grid-column: 2; }
+.pdn-toggle { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+@media (max-width: 800px) {
+  .pdn { grid-template-columns: minmax(0, 1fr); } .pdn-nav { grid-row: auto; display: flex; overflow-x: auto; padding-bottom: 4px; } .pdn-nav button { flex: none; } .pdn-pager { grid-column: 1; }
+  .pdn-card { min-height: 0; aspect-ratio: auto; } .pdn-card header h2 { font-size: 22px; }
+}

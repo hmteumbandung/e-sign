@@ -86,6 +86,8 @@ export type AppSettings = {
   wa_country_code: string;
   /** templat pesan WhatsApp ke tembusan; kosong = templat bawaan */
   wa_cc_template: string;
+  /** JSON nomor bagian panduan yang disembunyikan. */
+  panduan_hidden?: string;
   /** Buka WhatsApp otomatis per peristiwa. */
   wa_auto: { request: boolean; next: boolean; cc: boolean; reply: boolean; reminder: boolean };
   /** templat pesan WhatsApp sekretaris ke penandatangan; kosong = bawaan */

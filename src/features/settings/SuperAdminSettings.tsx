@@ -17,6 +17,7 @@ import { ErrorNote, ResultNote } from '../../components/StateBlocks';
 import { DEFAULT_FOOTER_TEXT } from '../esign/pdfStamp';
 import { GUEST_ITEMS, parseGuestHidden } from '../../lib/sidebarMenu';
 import { SEKDEP_ALL, autoScopeGroup, parseSekdepMap } from '../../lib/jabatan';
+import { BAGIAN, hiddenParts } from '../panduan/panduanData';
 import { SIG_METHODS, activeSigMethods, type Tab } from '../esign/esignUtils';
 
 type Props = { groups?: DocGroup[]; signers: Signer[]; settings: AppSettings; ccRecipients: CcRecipient[]; user: any; onSaved: () => void };
@@ -42,11 +43,13 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [edit, setEdit] = useState<Partial<CcRecipient> | null>(null);
   const [rMsg, setRMsg] = useState('');
+  const [pdnOff, setPdnOff] = useState(() => hiddenParts(settings.panduan_hidden));
+  useEffect(() => { setPdnOff(hiddenParts(settings.panduan_hidden)); }, [settings.panduan_hidden]);
   const [waAuto, setWaAuto] = useState(settings.wa_auto);
   useEffect(() => { setWaAuto(settings.wa_auto); }, [settings.wa_auto]);
   const [signTpl, setSignTpl] = useState(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE);
   const [testPhone, setTestPhone] = useState('');
-  const [tab, setTab] = useState<'footer' | 'wa' | 'cc' | 'menu' | 'sig' | 'sekdep' | 'cert'>('footer');
+  const [tab, setTab] = useState<'footer' | 'wa' | 'cc' | 'menu' | 'sig' | 'sekdep' | 'cert' | 'panduan'>('footer');
   const [certAcc, setCertAcc] = useState<CertAccess>(() => parseCertAccess(settings.cert_access));
   useEffect(() => { setCertAcc(parseCertAccess(settings.cert_access)); }, [settings.cert_access]);
   const [sigOn, setSigOn] = useState<Tab[]>(() => activeSigMethods(settings.sig_methods));
@@ -104,6 +107,7 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
       { key: 'footer_qr_logo_pct', value: String(logoPct) },
       { key: 'cert_qr_cm', value: String(Math.round(cm * 10) / 10) },
       { key: 'wa_country_code', value: code },
+      { key: 'panduan_hidden', value: pdnOff.length ? JSON.stringify(pdnOff) : '' },
       { key: 'wa_auto', value: JSON.stringify(waAuto) },
       { key: 'wa_cc_template', value: tpl.trim() === DEFAULT_CC_TEMPLATE ? '' : tpl.trim() },
       { key: 'wa_sign_template', value: signTpl.trim() === DEFAULT_SIGN_TEMPLATE ? '' : signTpl.trim() },
@@ -156,6 +160,7 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
           <button type="button" role="tab" aria-selected={tab === 'cert'} className={`tab ${tab === 'cert' ? 'on' : ''}`} onClick={() => setTab('cert')}>Sertifikat Pengurus</button>
           <button type="button" role="tab" aria-selected={tab === 'sig'} className={`tab ${tab === 'sig' ? 'on' : ''}`} onClick={() => setTab('sig')}>Tanda tangan</button>
           <button type="button" role="tab" aria-selected={tab === 'menu'} className={`tab ${tab === 'menu' ? 'on' : ''}`} onClick={() => setTab('menu')}>Menu</button>
+          <button type="button" role="tab" aria-selected={tab === 'panduan'} className={`tab ${tab === 'panduan' ? 'on' : ''}`} onClick={() => setTab('panduan')}>Panduan</button>
           <button type="button" role="tab" aria-selected={tab === 'cc'} className={`tab ${tab === 'cc' ? 'on' : ''}`} onClick={() => setTab('cc')}>Tembusan <b>{ccRecipients.length}</b></button>
         </div>
         <form className="acc-form wide-form" onSubmit={saveGeneral} hidden={tab === 'cc'}>
@@ -249,6 +254,15 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
             ))}
             {!sigOn.length && <ErrorNote small>Aktifkan minimal satu metode.</ErrorNote>}
           </section>
+          </div>
+          <div className="set-stack" hidden={tab !== 'panduan'}>
+            <section className="set-card" style={{ gridColumn: '1 / -1' }}>
+              <h4>Bagian panduan yang ditampilkan</h4>
+              <p className="muted small">Hilangkan centang untuk menyembunyikan bagian dari menu Panduan Pengguna, lalu simpan.</p>
+              <div className="pdn-toggle">
+                {BAGIAN.map((b, i) => <label key={b[0]} className="check"><input type="checkbox" checked={!pdnOff.includes(i + 1)} onChange={(e) => setPdnOff((o) => (e.target.checked ? o.filter((x) => x !== i + 1) : [...o, i + 1]))} />{i + 1}. {b[0]}</label>)}
+              </div>
+            </section>
           </div>
           <div className="set-stack" hidden={tab !== 'menu'}>
           <section className="set-card">

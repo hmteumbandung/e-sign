@@ -414,3 +414,13 @@ td[data-label="Penandatangan"] { min-width: max-content; }
 
 /* Pratinjau: teks & barcode saja, tanpa bingkai edit */
 .ovl-static { position: absolute; display: block; pointer-events: none; user-select: none; object-fit: contain; }
+
+/* ===== Perbaikan: isi melebar di ponsel & bilah atas tidak penuh ===== */
+.main > .topbar { max-width: none; }
+.set-page, .set-page .set-stack, .set-page .set-card, .set-page .pdn-toggle { grid-template-columns: minmax(0, 1fr); }
+.set-page > *, .set-page .set-stack > *, .set-page .set-card > * { min-width: 0; max-width: 100%; }
+.set-page .set-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; }
+.set-page .set-tabs > button { flex: none; }
+.set-page p, .set-page small, .set-page h3, .set-page h4 { overflow-wrap: anywhere; }
+@media (min-width: 1200px) { .set-page .set-stack { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); } }
+@media (min-width: 700px) { .set-page .pdn-toggle { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); } }

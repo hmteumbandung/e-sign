@@ -1,26 +1,32 @@
 import { useState } from 'react';
-import { Lightbulb } from 'lucide-react';
-import { PANDUAN, defaultPanduan, type PanduanRole } from './panduanData';
+import { ChevronLeft, ChevronRight, Lightbulb, Lock } from 'lucide-react';
+import { BAGIAN, hiddenParts } from './panduanData';
 
-/** Panduan singkat per peran. Isinya statis, tidak memakai database. */
-export default function PanduanPage({ role }: { role: string | null }) {
-  const [tab, setTab] = useState<PanduanRole>(defaultPanduan(role));
-  const sec = PANDUAN.find((p) => p.id === tab)!;
+/** Buku panduan visual; bagian yang disembunyikan Super Admin tidak ditampilkan. */
+export default function PanduanPage({ hidden }: { hidden?: string }) {
+  const off = hiddenParts(hidden);
+  const list = BAGIAN.map((b, i) => ({ n: i + 1, b })).filter((x) => !off.includes(x.n));
+  const [at, setAt] = useState(0);
+  if (!list.length) return <section className="panel"><p className="muted">Panduan sedang tidak ditampilkan.</p></section>;
+  const i = Math.min(at, list.length - 1);
+  const { n, b: [title, menu, access, goal, steps, note, flow] } = list[i];
   return (
-    <section className="panel">
-      <div className="panel-head"><div><h3>Panduan pengguna</h3><p>{sec.intro}</p></div></div>
-      <div className="seg" role="tablist" aria-label="Peran">
-        {PANDUAN.map((p) => <button key={p.id} type="button" role="tab" aria-selected={tab === p.id} className={tab === p.id ? 'on' : ''} onClick={() => setTab(p.id)}>{p.label}</button>)}
+    <div className="pdn">
+      <div className="pdn-nav" role="tablist" aria-label="Bagian panduan">
+        {list.map((x, k) => <button key={x.n} type="button" role="tab" aria-selected={k === i} className={k === i ? 'on' : ''} onClick={() => setAt(k)}><b>{x.n}</b>{x.b[0]}</button>)}
       </div>
-      <ol className="panduan-list">
-        {sec.steps.map((s, i) => (
-          <li key={s.title}>
-            <span className="panduan-n">{i + 1}</span>
-            <div><b>{s.title}</b>{s.where && <small className="muted"> · {s.where}</small>}<p>{s.body}</p></div>
-          </li>
-        ))}
-      </ol>
-      <div className="notice small"><Lightbulb size={15} style={{ verticalAlign: '-2px' }} /> <b>Tips</b><ul>{sec.tips.map((t) => <li key={t}>{t}</li>)}</ul></div>
-    </section>
+      <article className="pdn-card">
+        <header><small>SIGNATURE HUB HMTE UMBandung · Bagian {n}</small><h2>{title}</h2><p>{goal}</p></header>
+        <p className="pdn-meta"><span>Menu: {menu}</span><span><Lock size={12} />{access}</span></p>
+        <ol>{steps.map((s, k) => <li key={s}><i>{k + 1}</i>{s}</li>)}</ol>
+        {flow && <div className="pdn-flow" aria-label="Alur">{flow.split(' → ').map((f) => <span key={f}>{f}</span>)}</div>}
+        <p className="pdn-note"><Lightbulb size={16} />{note}</p>
+      </article>
+      <div className="pdn-pager">
+        <button type="button" className="button ghost sm" disabled={i === 0} onClick={() => setAt(i - 1)}><ChevronLeft size={14} />Sebelumnya</button>
+        <span>{i + 1} / {list.length}</span>
+        <button type="button" className="button ghost sm" disabled={i === list.length - 1} onClick={() => setAt(i + 1)}>Berikutnya<ChevronRight size={14} /></button>
+      </div>
+    </div>
   );
 }

@@ -13,6 +13,7 @@ export const PANDUAN: PanduanSection[] = [
       { title: 'Pantau dan unduh hasil', where: 'Manajemen Dokumen', body: 'Surat berstatus Menunggu, Terverifikasi, atau Dicabut. Surat yang sudah ditandatangani dapat diunduh dengan QR verifikasi.' },
       { title: 'Surat masuk dan template', where: 'Surat Masuk, Template Surat', body: 'Catat surat masuk dan disposisinya. Template Surat menyediakan berkas siap pakai per badan/departemen.' },
       { title: 'Sertifikat', where: 'Sertifikat', body: 'Mode Satuan untuk satu sertifikat. Mode Massal: unggah PDF (satu halaman = satu sertifikat), impor atau tempel daftar nama, atur posisi nama/nomor/barcode, lalu terbitkan. Bila halaman tertutup di tengah jalan, pilih PDF yang sama untuk melanjutkan.' },
+      { title: 'Sertifikat kepengurusan satu periode', where: 'Arsip Lintas Periode → folder periode', body: 'Impor daftar pengurus periode dari Excel (kolom Nama, Jabatan, NIM, Departemen), lalu “Cetak sertifikat pengurus”: unggah 1 PDF template, atur posisi nama, jabatan, nomor, dan barcode, lalu terbitkan. Satu pengurus = satu sertifikat.' },
       { title: 'Cari cepat', where: 'Ikon kaca pembesar (Ctrl+K)', body: 'Cari nomor surat, perihal, atau nama dari halaman mana pun.' },
     ],
     tips: ['Sekretaris Departemen hanya mengelola surat departemennya sendiri.', 'Periksa nomor surat sebelum menyimpan; nomor tidak boleh kembar.', 'Arsip surat lama ada di Arsip Lintas Periode.'],

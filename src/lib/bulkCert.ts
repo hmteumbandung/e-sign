@@ -20,7 +20,7 @@ export type BulkDraft = {
   v: 1;
   file: string; total: number;
   title: string; groupId: string; format: string; start: number; digits: number;
-  qrPos: { x: number; y: number; w: number }; noPos: { x: number; y: number; w: number }; namePos: { x: number; y: number; w: number };
+  qrPos: { x: number; y: number; w: number }; noPos: { x: number; y: number; w: number }; namePos: { x: number; y: number; w: number }; rolePos?: { x: number; y: number; w: number };
   names: string[]; published: number; savedAt: string;
 };
 
@@ -31,6 +31,7 @@ export function parseDraft(raw: string | null | undefined): BulkDraft | null {
     if (d.published < 0 || d.published > d.total) return null;
     const pos = (p: any) => p && [p.x, p.y, p.w].every((n: unknown) => typeof n === 'number' && Number.isFinite(n));
     if (!pos(d.qrPos) || !pos(d.noPos) || !pos(d.namePos)) return null;
+    if (d.rolePos && !pos(d.rolePos)) delete d.rolePos;
     if (!Array.isArray(d.names)) d.names = [];
     return d as BulkDraft;
   } catch { return null; }
@@ -45,4 +46,18 @@ export function nameMismatch(names: string[], total: number): string {
   if (names.length < total) return `Nama (${names.length}) lebih sedikit dari halaman (${total}); halaman sisanya terbit tanpa nama.`;
   if (names.length > total) return `Nama (${names.length}) lebih banyak dari halaman (${total}); kelebihannya diabaikan.`;
   return '';
+}
+
+type PersonIn = { full_name: string; position: string; department?: string | null; period?: string | null; status?: string | null };
+const eq = (a?: string | null, b?: string | null) => Boolean(a && b && a.trim().toLowerCase() === b.trim().toLowerCase());
+
+/** Tulisan jabatan di sertifikat; departemen ditambahkan bila belum disebut di jabatan. */
+export function roleLabel(position: string, department?: string | null): string {
+  const pos = (position || '').trim(), dep = (department || '').trim();
+  return dep && !pos.toLowerCase().includes(dep.toLowerCase()) ? `${pos} ${dep}`.trim() : pos;
+}
+
+/** Pengurus satu periode: kolom "periode" sama dengan nama periode atau nama kabinetnya; yang nonaktif tidak ikut. */
+export function peopleForPeriod<T extends PersonIn>(all: T[], period: { name: string; jargon?: string | null }): T[] {
+  return all.filter((s) => (eq(s.period, period.name) || eq(s.period, period.jargon)) && (s.status || 'active') !== 'inactive');
 }

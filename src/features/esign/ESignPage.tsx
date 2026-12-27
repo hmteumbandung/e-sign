@@ -1,5 +1,5 @@
 import { JENIS_SURAT } from '../../lib/instansi';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Ban, FileUp, Image as ImageIcon, PenLine, QrCode, Trash2, Upload } from 'lucide-react';
 import { isConfigured, supabase } from '../../lib/supabase';
@@ -10,10 +10,13 @@ import { buildCertUrl, DEFAULT_FOOTER_TEXT, QR_DEFAULT_H_CM, QR_DEFAULT_W_CM, bu
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { docFileName } from '../../lib/fileName';
 import RejectWhatsApp from '../../components/RejectWhatsApp';
+import { ReplyPhoneContext } from '../../lib/replyPhone';
+import { chainNote, nextPending, phoneForStep } from '../../lib/signFlow';
+import { closeWaTab, goWaTab, prepareWaTab } from '../../lib/waAuto';
 import NumberPlanner from '../documents/NumberPlanner';
 import { defaultPlan, fetchDocNumber, type NumberPlan } from '../../lib/numberPlan';
 import { traceSignature, vectorToDataUrl, type SigVector } from './signatureVector';
-import { CM, ccMessage, rejectReportText, signLink, signMessage, tembusanLink, waLink, waValid } from '../../lib/appUrl';
+import { CM, ccMessage, rejectReportText, signLink, signMessage, tembusanLink, waValid } from '../../lib/appUrl';
 import type { DocCc, DocSigner } from '../../types';
 import { ErrorNote } from '../../components/StateBlocks';
 
@@ -97,6 +100,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   const [result, setResult] = useState<Result | null>(null);
   /** tembusan yang perlu diberi tahu lewat WhatsApp setelah dokumen selesai diarsipkan */
   const [ccNotify, setCcNotify] = useState<{ docId: string; number: string; title: string; group: string; items: DocCc[] } | null>(null);
+  const replyPhone = useContext(ReplyPhoneContext);
   const [nextNotify, setNextNotify] = useState<{ step: DocSigner; phone?: string | null; text: string } | null>(null);
   const [viewResult, setViewResult] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -489,8 +493,8 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
     setCcNotify(null);
     setNextNotify(null);
     // Buka tab kosong SEKARANG (dalam klik pengguna) agar tidak diblokir peramban; diarahkan ke WhatsApp tembusan setelah tersimpan.
-    let waTab: Window | null = null;
-    if ((ccHeld && (settings?.wa_auto.cc ?? true)) || (sourceDoc && !isFinal && (settings?.wa_auto.next ?? true))) { try { waTab = window.open('about:blank', '_blank'); if (waTab) waTab.document.title = 'Membuka WhatsApp…'; } catch { waTab = null; } }
+    // Sumber dokumen penugasan: selalu siapkan tab bila salah satu WhatsApp otomatis (berikutnya / tembusan) aktif; ditutup lagi bila tidak terpakai.
+    const waTab: Window | null = (sourceDoc && ((settings?.wa_auto.next ?? true) || (settings?.wa_auto.cc ?? true))) || (ccHeld && (settings?.wa_auto.cc ?? true)) ? prepareWaTab() : null;
     const stepNo = activeStep?.step ?? 1;
     const path = sourceDoc ? `${result.verificationId}-s${stepNo}-${Date.now()}-signed.pdf` : `${result.verificationId}-signed.pdf`;
     let uploaded = false;
@@ -550,14 +554,15 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
       let opened = false;
       // Belum final: beri tahu penandatangan berikutnya (nomor dari Database Pengurus)
       if (!completed && sourceDoc) {
-        const next = docSteps.filter((s) => s.status === 'pending' && s.id !== activeStep?.id).sort((a, b) => a.step - b.step)[0];
+        const next = nextPending(docSteps, activeStep?.id);
         if (next) {
-          const phone = signers.find((x) => x.id === next.owner_id)?.phone;
-          const text = signMessage(settings?.wa_sign_template, { name: next.signer_name, number: docNumber.trim() || sourceDoc.document_number, title: docTitle.trim(), group: groups.find((g) => g.id === sourceDoc.group_id)?.name || '', url: signLink(sourceDoc.id) });
+          const phone = phoneForStep(next, signers);
+          const group = groups.find((g) => g.id === sourceDoc.group_id)?.name || '';
+          const text = signMessage(settings?.wa_sign_template, { name: next.signer_name, number: docNumber.trim() || sourceDoc.document_number, title: docTitle.trim(), group, note: chainNote(docSteps, next.id, activeStep?.id), url: signLink(sourceDoc.id) });
           setNextNotify({ step: next, phone, text });
-          if (waTab && waValid(phone, settings?.wa_country_code)) {
-            waTab.location.href = waLink(phone, text, settings?.wa_country_code);
+          if ((settings?.wa_auto.next ?? true) && goWaTab(waTab, phone, text, settings?.wa_country_code)) {
             opened = true;
+            void supabase.rpc('mark_next_signer_sent', { p_doc: sourceDoc.id }); // penanda "sudah diberi tahu"; perlu supabase/update-v18-wa-berurutan.sql
           }
         }
       }
@@ -571,17 +576,14 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
           setCcNotify({ docId: savedId, number, title: docTitle.trim(), group: gname, items: pend });
           const phoneOf = (c: DocCc) => ccRecipients.find((r) => r.id === c.recipient_id)?.phone || c.phone;
           const first = pend.find((c) => waValid(phoneOf(c), settings?.wa_country_code));
-          if (first && waTab) {
-            waTab.location.href = waLink(phoneOf(first), ccMessage(settings?.wa_cc_template, { name: first.name, number, title: docTitle.trim(), group: gname, url: tembusanLink(savedId) }), settings?.wa_country_code);
-            opened = true;
-          }
+          if (first && (settings?.wa_auto.cc ?? true) && goWaTab(waTab, phoneOf(first), ccMessage(settings?.wa_cc_template, { name: first.name, number, title: docTitle.trim(), group: gname, url: tembusanLink(savedId) }), settings?.wa_country_code)) opened = true;
         }
       }
-      if (waTab && !opened) { try { waTab.close(); } catch { /* abaikan */ } }
+      if (waTab && !opened) closeWaTab(waTab);
       if (source === 'archive') refreshPending();
       if (docParam) setParams({}, { replace: true });
     } catch (e: any) {
-      try { waTab?.close(); } catch { /* abaikan */ }
+      closeWaTab(waTab);
       if (uploaded) await supabase.storage.from('documents').remove([path]); // dapat gagal bila tanpa izin hapus; tidak masalah
       setSaveState('idle');
       const m = String(e?.message || 'Gagal menyimpan dokumen.');
@@ -591,10 +593,13 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
 
   async function doReject({ reason }: { reason: string }) {
     if (!supabase || !sourceDoc) return;
+    const replyTab = (settings?.wa_auto.reply ?? true) ? prepareWaTab() : null; // dibuka sekarang (saat klik) agar tidak diblokir
     const r = await supabase.rpc('reject_document', { p_doc: sourceDoc.id, p_reason: reason });
-    if (r.error) throw r.error;
+    if (r.error) { closeWaTab(replyTab); throw r.error; }
     const label = `${sourceDoc.document_number} — ${sourceDoc.title}`;
-    setRejectWa({ docId: sourceDoc.id, text: rejectReportText({ kind: 'signer', name: activeStep?.signer_name, number: sourceDoc.document_number, title: sourceDoc.title, reason, url: signLink(sourceDoc.id) }) });
+    const rejText = rejectReportText({ kind: 'signer', name: activeStep?.signer_name, number: sourceDoc.document_number, title: sourceDoc.title, reason, url: signLink(sourceDoc.id) });
+    setRejectWa({ docId: sourceDoc.id, text: rejText });
+    goWaTab(replyTab, replyPhone(sourceDoc.id), rejText, settings?.wa_country_code);
     setRejecting(false);
     setPdf(null); setSourceDoc(null); setActiveStepId(''); setResult(null); setViewResult(false); setSaveState('idle'); setSaveMsg('');
     setPendingOk(`Dokumen ${label} dikembalikan ke sekretaris dengan catatan Anda.`);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Download, Eye, Lock, RotateCcw, XCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -6,6 +6,8 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import { docFileName } from '../../lib/fileName';
 import CcWhatsApp from '../../components/CcWhatsApp';
 import RejectWhatsApp from '../../components/RejectWhatsApp';
+import { ReplyPhoneContext } from '../../lib/replyPhone';
+import { closeWaTab, goWaTab, prepareWaTab } from '../../lib/waAuto';
 import { accReportText, ccMessage, rejectReportText, tembusanLink } from '../../lib/appUrl';
 import PdfViewer from '../esign/PdfViewer';
 import { GroupChip } from '../documents/DocTable';
@@ -18,6 +20,7 @@ const fmtDT = (s?: string | null) => (s ? new Date(s).toLocaleString('id-ID', { 
 
 /** Dokumen yang sudah ditandatangani dan menunggu ACC tembusan. Dokumen baru dapat diunduh setelah SEMUA tembusan meng-ACC. */
 export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipients = [], groups, settings, user, isAdmin, reload }: Props) {
+  const replyPhone = useContext(ReplyPhoneContext);
   const [params, setParams] = useSearchParams();
   const focus = params.get('doc');
   const [tab, setTab] = useState<'pending' | 'done'>('pending');
@@ -70,11 +73,13 @@ export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipien
 
   async function approve({ reason }: { reason: string }) {
     if (!supabase || !approving) return;
+    const tab = (settings?.wa_auto.reply ?? true) ? prepareWaTab() : null; // dibuka saat klik agar tidak diblokir
     const r = await supabase.rpc('approve_document_cc', { p_cc: approving.id, p_note: reason || null });
+    if (r.error) closeWaTab(tab);
     if (r.error) throw new Error(/function|schema cache/i.test(r.error.message) ? 'Fitur tembusan belum aktif. Jalankan supabase/update-v4.sql.' : r.error.message);
     const left = (r.data as any)?.remaining ?? 0;
     const ad = docs.find((x) => x.id === approving.document_id);
-    if (ad) { setRejectWa(null); setAccWa({ docId: ad.id, text: accReportText({ name: approving.name, number: ad.document_number, title: ad.title, note: reason, remaining: left, url: tembusanLink(ad.id) }) }); }
+    if (ad) { const t = accReportText({ name: approving.name, number: ad.document_number, title: ad.title, note: reason, remaining: left, url: tembusanLink(ad.id) }); setRejectWa(null); setAccWa({ docId: ad.id, text: t }); goWaTab(tab, replyPhone(ad.id), t, settings?.wa_country_code); } else closeWaTab(tab);
     setApproving(null);
     setMsg(left === 0 ? 'Seluruh tembusan sudah meng-ACC. Dokumen kini dapat diunduh.' : `ACC tersimpan. Masih menunggu ${left} tembusan lain.`);
     await reload();
@@ -83,11 +88,13 @@ export default function TembusanPage({ canStaff = false, docs, docCc, ccRecipien
   const friendly = (m: string) => (/function|schema cache|constraint/i.test(m) ? 'Fitur tolak/revisi belum aktif. Jalankan supabase/update-v7.sql.' : m);
   async function reject({ reason }: { reason: string }) {
     if (!supabase || !rejecting) return;
+    const tab = (settings?.wa_auto.reply ?? true) ? prepareWaTab() : null;
     const r = await supabase.rpc('reject_document_cc', { p_cc: rejecting.id, p_reason: reason });
+    if (r.error) closeWaTab(tab);
     if (r.error) throw new Error(friendly(r.error.message));
     const rd = docs.find((x) => x.id === rejecting.document_id);
     if (rd) setAccWa(null);
-    if (rd) setRejectWa({ docId: rd.id, text: rejectReportText({ kind: 'cc', name: rejecting.name, number: rd.document_number, title: rd.title, reason, url: tembusanLink(rd.id) }) });
+    if (rd) { const t = rejectReportText({ kind: 'cc', name: rejecting.name, number: rd.document_number, title: rd.title, reason, url: tembusanLink(rd.id) }); setRejectWa({ docId: rd.id, text: t }); goWaTab(tab, replyPhone(rd.id), t, settings?.wa_country_code); } else closeWaTab(tab);
     closeReject();
     setMsg('Penolakan tersimpan. Dokumen tetap terkunci sampai tembusan meng-ACC atau admin membuka kembali.');
     await reload();

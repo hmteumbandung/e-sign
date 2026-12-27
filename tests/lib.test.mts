@@ -158,3 +158,38 @@ test('panduan pengguna', () => {
   assert.equal(defaultPanduan('super_admin'), 'admin');
   assert.equal(defaultPanduan(null), 'secretary');
 });
+
+import { nextPending, phoneForStep, chainNote } from '../src/lib/signFlow.ts';
+test('alur tanda tangan berurutan', () => {
+  const st = [
+    { id: 'a', step: 1, status: 'signed', signer_name: 'Ani' },
+    { id: 'b', step: 2, status: 'pending', signer_name: 'Budi', owner_id: 'o2' },
+    { id: 'c', step: 3, status: 'pending', signer_name: 'Cici', user_id: 'u3' },
+  ];
+  assert.equal(nextPending(st, 'a')?.id, 'b');
+  assert.equal(nextPending(st.slice(0, 1), 'a'), undefined);
+  assert.equal(nextPending(st, 'b')?.id, 'c');
+  const owners = [{ id: 'o2', phone: '0811' }, { id: 'o3', user_id: 'u3', phone: '0822' }];
+  assert.equal(phoneForStep(st[1], owners), '0811');
+  assert.equal(phoneForStep(st[2], owners), '0822');
+  assert.equal(phoneForStep({ owner_id: null, user_id: null }, owners), null);
+  assert.equal(chainNote(st, 'b'), 'Giliran Anda (urutan ke-2 dari 3). Sudah ditandatangani: Ani.');
+  assert.equal(chainNote(st.map((s) => (s.id === 'b' ? { ...s, status: 'pending' } : s)), 'c', 'b'), 'Giliran Anda (urutan ke-3 dari 3). Sudah ditandatangani: Ani, Budi.');
+  assert.equal(chainNote(st, 'zzz'), '');
+});
+
+import { roleLabel, peopleForPeriod } from '../src/lib/bulkCert.ts';
+test('pengurus per periode untuk sertifikat', () => {
+  assert.equal(roleLabel('Ketua Umum', null), 'Ketua Umum');
+  assert.equal(roleLabel('Kepala Departemen', 'Ristek'), 'Kepala Departemen Ristek');
+  assert.equal(roleLabel('Kepala Departemen Ristek', 'Ristek'), 'Kepala Departemen Ristek');
+  const all = [
+    { full_name: 'A', position: 'x', period: '2023/2024', status: 'active' },
+    { full_name: 'B', position: 'x', period: 'Kabinet Resonansi', status: 'archived' },
+    { full_name: 'C', position: 'x', period: 'kabinet resonansi', status: 'inactive' },
+    { full_name: 'D', position: 'x', period: 'Lain', status: 'active' },
+    { full_name: 'E', position: 'x', period: null },
+  ];
+  assert.deepEqual(peopleForPeriod(all, { name: '2023/2024', jargon: 'Kabinet Resonansi' }).map((x) => x.full_name), ['A', 'B']);
+  assert.deepEqual(peopleForPeriod(all, { name: 'Lain' }).map((x) => x.full_name), ['D']);
+});

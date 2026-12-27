@@ -6,7 +6,7 @@ import type { Signer } from '../../types';
 import { ErrorNote } from '../../components/StateBlocks';
 import Portal from '../../components/Portal';
 
-type Props = { existing: Signer[]; defaultPeriod?: string; onClose: () => void; onDone: (n: number) => void | Promise<void> };
+type Props = { existing: Signer[]; defaultPeriod?: string; defaultStatus?: string; title?: string; onClose: () => void; onDone: (n: number) => void | Promise<void> };
 type Row = { full_name: string; student_id: string; position: string; department: string; period: string; phone: string; status: string; error?: string; skip?: string };
 
 const norm = (h: string) => h.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -22,7 +22,7 @@ const FIELD: Record<string, keyof Omit<Row, 'error' | 'skip'>> = {
 const STATUS: Record<string, string> = { aktif: 'active', active: 'active', nonaktif: 'inactive', inactive: 'inactive', arsip: 'archived', diarsipkan: 'archived', archived: 'archived' };
 
 /** Impor pengurus dari Excel (.xlsx) atau CSV: pratinjau + validasi dulu, baru disimpan. */
-export default function ImportSignersDialog({ existing, defaultPeriod = '', onClose, onDone }: Props) {
+export default function ImportSignersDialog({ existing, defaultPeriod = '', defaultStatus = 'active', title = 'Impor pengurus dari Excel / CSV', onClose, onDone }: Props) {
   const [rows, setRows] = useState<Row[]>([]);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
@@ -41,9 +41,9 @@ export default function ImportSignersDialog({ existing, defaultPeriod = '', onCl
       if (!cols.includes('full_name') || !cols.includes('position')) throw new Error('Kolom "Nama" dan "Jabatan" wajib ada pada baris pertama. Unduh templat untuk contoh.');
       const seen = new Set<string>();
       const out: Row[] = table.slice(1).map((cells) => {
-        const r: Row = { full_name: '', student_id: '', position: '', department: '', period: defaultPeriod, phone: '', status: 'active' };
+        const r: Row = { full_name: '', student_id: '', position: '', department: '', period: defaultPeriod, phone: '', status: defaultStatus };
         cols.forEach((c, i) => { if (c && cells[i] != null) (r as any)[c] = String(cells[i]).trim(); });
-        r.status = STATUS[norm(r.status)] || 'active';
+        r.status = STATUS[norm(r.status)] || defaultStatus;
         if (!r.full_name || !r.position) r.error = 'Nama/jabatan kosong';
         else {
           const k = r.student_id.toLowerCase();
@@ -77,7 +77,7 @@ export default function ImportSignersDialog({ existing, defaultPeriod = '', onCl
     <Portal><div className="dlg-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
       <div className="dlg wide" role="dialog" aria-modal="true" aria-labelledby="imp-title">
         <div className="dlg-head">
-          <h3 id="imp-title">Impor pengurus dari Excel / CSV</h3>
+          <h3 id="imp-title">{title}</h3>
           <button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose} disabled={busy}><X size={17} /></button>
         </div>
         <p className="muted small">Kolom: Nama*, Jabatan*, NIM, Departemen, Periode, Telepon, Status (aktif/nonaktif/arsip). Baris dengan NIM yang sudah terdaftar dilewati. File tanda tangan diunggah terpisah di Database Tanda Tangan.</p>

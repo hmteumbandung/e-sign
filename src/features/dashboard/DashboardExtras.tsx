@@ -6,6 +6,8 @@ import { sortGroups } from '../../lib/instansi';
 import { ccMessage, signLink, signMessage, tembusanLink } from '../../lib/appUrl';
 import CcWhatsApp from '../../components/CcWhatsApp';
 import SignerWhatsApp from '../../components/SignerWhatsApp';
+import ReminderQueue from '../../components/ReminderQueue';
+import { phoneForStep } from '../../lib/signFlow';
 import type { CcRecipient, Doc, DocCc, DocGroup, DocSigner, Signer } from '../../types';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -116,7 +118,7 @@ export function GroupBars({ docs, groups }: { docs: Doc[]; groups: DocGroup[] })
 }
 
 /** Dokumen yang menunggu tanda tangan lebih lama dari batas pengingat, lengkap dengan tombol ingatkan lewat WhatsApp. */
-export function OverduePanel({ docs, steps, owners, days, canRemind, country, template, reload }: { docs: Doc[]; steps: DocSigner[]; owners: Signer[]; days: number; canRemind: boolean; country?: string; template?: string; reload?: () => void | Promise<void> }) {
+export function OverduePanel({ docs, steps, owners, days, canRemind, country, template, reload, auto = true }: { docs: Doc[]; steps: DocSigner[]; owners: Signer[]; days: number; canRemind: boolean; country?: string; template?: string; reload?: () => void | Promise<void>; auto?: boolean }) {
   const rows = useMemo(() => {
     const now = Date.now();
     return docs
@@ -128,13 +130,14 @@ export function OverduePanel({ docs, steps, owners, days, canRemind, country, te
   }, [docs, steps, days]);
 
   if (!rows.length) return null;
+  const queue = rows.flatMap(({ d, age, waiting }) => waiting[0] ? [{ key: `s-${waiting[0].id}`, phone: phoneForStep(waiting[0], owners), text: signMessage(template, { name: waiting[0].signer_name, number: d.document_number, title: d.title, note: `Pengingat: sudah ${age} hari menunggu tanda tangan Anda.`, url: signLink(d.id) }) }] : []);
   return (
     <section className="panel overdue-panel">
-      <div className="panel-head"><div><h3><Clock size={17} className="ico" />Menunggu tanda tangan terlalu lama</h3><p>Dokumen tertunda lebih dari {days} hari.</p></div><NavLink to="/dokumen" className="text-link">Kelola</NavLink></div>
+      <div className="panel-head"><div><h3><Clock size={17} className="ico" />Menunggu tanda tangan terlalu lama</h3><p>Dokumen tertunda lebih dari {days} hari.</p></div>{canRemind && auto && <ReminderQueue items={queue} country={country} />}<NavLink to="/dokumen" className="text-link">Kelola</NavLink></div>
       <ul className="attention-list">
         {rows.map(({ d, age, waiting }) => {
           const who = waiting[0];
-          const owner = who ? owners.find((o) => o.id === who.owner_id) : undefined;
+          const owner = who ? { phone: phoneForStep(who, owners) } : undefined;
           return (
             <li key={d.id}>
               <div><b>{d.title}</b><small>{d.document_number} · menunggu {waiting.map((w) => w.signer_name).join(', ') || d.signer_name || 'penandatangan'} · <b>{age} hari</b></small></div>
@@ -151,7 +154,7 @@ export function OverduePanel({ docs, steps, owners, days, canRemind, country, te
 }
 
 /** Tembusan yang belum ACC lebih lama dari batas pengingat, atau yang meminta revisi. Tombol WhatsApp untuk mengingatkan. */
-export function CcOverduePanel({ docs, docCc, ccRecipients, groups, days, country, template, reload }: { docs: Doc[]; docCc: DocCc[]; ccRecipients: CcRecipient[]; groups: DocGroup[]; days: number; country?: string; template?: string; reload?: () => void | Promise<void> }) {
+export function CcOverduePanel({ docs, docCc, ccRecipients, groups, days, country, template, reload, auto = true }: { docs: Doc[]; docCc: DocCc[]; ccRecipients: CcRecipient[]; groups: DocGroup[]; days: number; country?: string; template?: string; reload?: () => void | Promise<void>; auto?: boolean }) {
   const rows = useMemo(() => {
     const now = Date.now();
     const byId = new Map(docs.map((d) => [d.id, d]));
@@ -166,9 +169,10 @@ export function CcOverduePanel({ docs, docCc, ccRecipients, groups, days, countr
   }, [docs, docCc, days]);
 
   if (!rows.length) return null;
+  const queue = rows.filter(({ c }) => c.status !== 'rejected').map(({ c, d, age }) => ({ key: `c-${c.id}`, phone: ccRecipients.find((r) => r.id === c.recipient_id)?.phone || c.phone, text: ccMessage(template, { name: c.name, number: d.document_number, title: d.title, group: groups.find((g) => g.id === d.group_id)?.name, url: tembusanLink(d.id) }) + `\n\nPengingat: sudah ${age} hari menunggu ACC Anda.` }));
   return (
     <section className="panel overdue-panel">
-      <div className="panel-head"><div><h3><Clock size={17} className="ico" />Tembusan belum ACC</h3><p>Menunggu ACC lebih dari {days} hari, atau meminta revisi.</p></div><NavLink to="/tembusan" className="text-link">Kelola</NavLink></div>
+      <div className="panel-head"><div><h3><Clock size={17} className="ico" />Tembusan belum ACC</h3><p>Menunggu ACC lebih dari {days} hari, atau meminta revisi.</p></div>{auto && <ReminderQueue items={queue} country={country} />}<NavLink to="/tembusan" className="text-link">Kelola</NavLink></div>
       <ul className="attention-list">
         {rows.map(({ c, d, age }) => (
           <li key={c.id}>

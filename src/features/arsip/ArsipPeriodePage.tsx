@@ -3,6 +3,10 @@ import { NavLink } from 'react-router-dom';
 import { Archive, ArrowLeft, CalendarRange, ChevronRight, Download, FileSpreadsheet, Search, Upload, X } from 'lucide-react';
 import GroupIcon from '../../components/GroupIcon';
 import ImportArsipDialog from './ImportArsipDialog';
+import ImportSignersDialog from '../signers/ImportSignersDialog';
+import { peopleForPeriod, roleLabel } from '../../lib/bulkCert';
+import { sortByJabatan } from '../../lib/jabatan';
+import { Award, Users } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useToast } from '../../components/Toast';
 import { EmptyBox } from '../../components/StateBlocks';
@@ -13,16 +17,17 @@ import { jenisLabel } from '../../lib/instansi';
 import { parsePeriods, periodOf, type Periode } from '../../lib/periode';
 import PeriodeEditor from './PeriodeEditor';
 import { Pencil, Plus } from 'lucide-react';
-import type { Doc, DocCc, DocGroup } from '../../types';
+import type { Doc, DocCc, DocGroup, Signer } from '../../types';
 
-type Props = { docs: Doc[]; groups: DocGroup[]; docCc: DocCc[]; periodsRaw: string; user: any; isSuperAdmin: boolean; canImport?: boolean; reload?: () => void | Promise<void> };
+type Props = { signers?: Signer[]; docs: Doc[]; groups: DocGroup[]; docCc: DocCc[]; periodsRaw: string; user: any; isSuperAdmin: boolean; canImport?: boolean; reload?: () => void | Promise<void> };
 const docDate = (d: Doc) => d.issued_at || (d.created_at || '').slice(0, 10);
 const OUT = '__out';
 const MAX_ZIP = 60;
 
 /** Arsip surat lintas periode kabinet: telusuri, ekspor Excel, dan unduh ZIP PDF per periode. */
-export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user, isSuperAdmin, canImport = false, reload }: Props) {
+export default function ArsipPeriodePage({ signers = [], docs, groups, docCc, periodsRaw, user, isSuperAdmin, canImport = false, reload }: Props) {
   const [importing, setImporting] = useState(false);
+  const [importingPeople, setImportingPeople] = useState(false);
   const { notify } = useToast();
   const periods = useMemo(() => parsePeriods(periodsRaw), [periodsRaw]);
   const [editing, setEditing] = useState<Periode | 'new' | null>(null);
@@ -117,6 +122,9 @@ export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user
   const cards = [...periods.map((x, i) => ({ key: x.name, name: x.name, range: `${x.start} s.d. ${x.end}`, color: x.color || palette[i % palette.length], period: x as Periode | undefined })), ...((counts.get(OUT) || 0) > 0 || !periods.length ? [{ period: undefined as Periode | undefined, key: OUT, name: 'Di luar periode', range: periods.length ? 'Tanggal surat tidak masuk periode mana pun' : 'Periode belum diatur', color: '#64748b' }] : [])];
 
   const importBtn = canImport && <button type="button" className="button ghost sm" onClick={() => setImporting(true)}><Upload size={15} />Impor ZIP</button>;
+  const people = curPeriod ? sortByJabatan(peopleForPeriod(signers, curPeriod)) : [];
+  const ended = curPeriod ? curPeriod.end < new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) : false;
+  const peopleDialog = importingPeople && curPeriod && <ImportSignersDialog existing={people} defaultPeriod={curPeriod.name} defaultStatus={ended ? 'archived' : 'active'} title={`Impor pengurus periode ${curPeriod.name}`} onClose={() => setImportingPeople(false)} onDone={async () => { setImportingPeople(false); notify('Pengurus periode diimpor.', 'success'); await reload?.(); }} />;
   const dialog = importing && <ImportArsipDialog groups={groups} periods={periods} docs={docs} userId={user.id} onClose={() => setImporting(false)} onDone={() => { reload?.(); }} />;
 
   // ===== Daftar periode =====
@@ -158,7 +166,7 @@ export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user
   // ===== Folder satu periode =====
   return (
     <section className="panel">
-      {dialog}
+      {dialog}{peopleDialog}
       <div className="panel-head">
         <div>
           <button type="button" className="button ghost sm per-back" onClick={() => setTab(null)}><ArrowLeft size={15} />Semua periode</button>
@@ -173,6 +181,20 @@ export default function ArsipPeriodePage({ docs, groups, docCc, periodsRaw, user
             : <button type="button" className="button primary sm" disabled={!visible.length} onClick={zip}><Archive size={15} />Unduh PDF (ZIP)</button>}
         </div>
       </div>
+
+      {curPeriod && (
+        <details className="inst-section" style={{ ['--gc' as string]: curPeriod.color || '#1d4ed8' }}>
+          <summary><span className="gchip" style={{ ['--gc' as string]: curPeriod.color || '#1d4ed8' }}><Users size={15} />Pengurus periode ini</span><b className="inst-count">{people.length} orang</b></summary>
+          <div className="head-actions" style={{ padding: '8px 4px' }}>
+            {canImport && <button type="button" className="button ghost sm" onClick={() => setImportingPeople(true)}><FileSpreadsheet size={15} />Impor pengurus (Excel)</button>}
+            {canImport && <NavLink className={`button primary sm ${people.length ? '' : 'disabled'}`} to={`/arsip-periode/sertifikat/${encodeURIComponent(curPeriod.name)}`} aria-disabled={!people.length}><Award size={15} />Cetak sertifikat pengurus</NavLink>}
+          </div>
+          {!people.length ? <EmptyBox title="Belum ada pengurus" hint="Impor daftar pengurus periode ini dari Excel (kolom Nama, Jabatan, NIM, Departemen)." /> : (
+            <div className="table-wrap"><table><thead><tr><th>Nama</th><th>NIM</th><th>Jabatan</th><th>Status</th></tr></thead>
+              <tbody>{people.map((s) => <tr key={s.id}><td>{s.full_name}</td><td>{s.student_id || '—'}</td><td>{roleLabel(s.position, s.department)}</td><td>{s.status === 'archived' ? 'Diarsipkan' : 'Aktif'}</td></tr>)}</tbody></table></div>
+          )}
+        </details>
+      )}
 
       <div className="stats arsip-stats">
         <div className="stat"><span>Surat</span><strong>{visible.length}</strong></div>

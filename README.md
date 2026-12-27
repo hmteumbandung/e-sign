@@ -474,3 +474,12 @@ Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; 
 - **Panduan Pengguna**: menu baru `/panduan` (Sekretaris, Penandatangan, Admin); dapat disembunyikan per peran di pengaturan menu.
 - **Notifikasi HP**: surat baru yang perlu ditandatangani **atau di-ACC** kini muncul sebagai kartu di bawah layar HP dan tetap tampil sampai ditutup (sebelumnya disembunyikan di HP).
 - Tes otomatis bertambah (`npm test`). Tidak ada SQL baru.
+
+## v12.68 — Perbaikan WhatsApp & notifikasi, sertifikat kepengurusan per periode
+**Fitur**
+- **Sertifikat kepengurusan 1 periode**: Arsip Lintas Periode → folder periode → *Cetak sertifikat pengurus*. Unggah 1 PDF template (halaman 1 dipakai untuk semua orang); nama dan **jabatan** tiap pengurus ditempel otomatis (urut jabatan), plus nomor & barcode verifikasi. 1 orang = 1 sertifikat; kemajuan dapat dilanjutkan. Perihal dokumen otomatis memuat nama ("… — Nama").
+- **Impor pengurus (Excel) di Arsip Lintas Periode**: bagian "Pengurus periode ini" di folder periode. Kolom: Nama, Jabatan (wajib), NIM, Departemen, Telepon, Status. Periode yang sudah berakhir otomatis berstatus *Diarsipkan*, yang berjalan *Aktif*. NIM yang sama boleh ada di periode berbeda (cek ganda hanya di dalam periode itu). Pengurus dikaitkan ke periode lewat kolom periode (cocok dengan nama periode atau nama kabinetnya).
+**Perbaikan**
+- **WhatsApp TTE berurutan**: (1) tab WhatsApp kini selalu disiapkan saat dokumen bertahap; (2) nomor penerima dicari lewat data pengurus atau akun tertaut; (3) pesan menyebut urutan ("Giliran Anda, urutan ke-2 dari 3. Sudah ditandatangani: …"); (4) setelah WhatsApp terbuka, langkah berikutnya otomatis ditandai *sudah diberi tahu* sehingga Dashboard sekretaris tidak lagi menagih. **Penanda ini butuh `supabase/update-v18-wa-berurutan.sql`** (tambahan, aman dijalankan ulang). Tanpa SQL itu, fitur lain tetap jalan.
+- **Semua pesan WhatsApp otomatis**: "Ditolak/revisi/ACC" (balasan ke sekretaris) dan "Terlambat" kini punya sakelar *Otomatis* di Pengaturan. Balasan tolak/ACC langsung membuka WhatsApp. Pengingat terlambat: tombol **Ingatkan berikutnya (n)** di Dashboard; tiap klik membuka satu penerima (yang sudah diingatkan hari ini dilewati). Peramban tidak mengizinkan kirim tanpa klik, jadi tombol Kirim di WhatsApp tetap ditekan manual.
+- **Pop-up notifikasi**: muncul setiap kali web dibuka/dimuat ulang (selama ada surat perlu ditandatangani atau di-ACC), tidak lagi hanya sekali per surat. Di HP tetap sampai ditutup.

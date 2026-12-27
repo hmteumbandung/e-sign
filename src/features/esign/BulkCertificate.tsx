@@ -14,7 +14,9 @@ import { draftMatches, nameMismatch, namesFromRows, parseDraft, parseNames, type
 const CM = 72 / 2.54;
 const MAX_PAGES = 300;
 type Pos = { x: number; y: number; w: number };
-type Props = { user: any; role: string | null; groups?: { id: string; name: string }[]; qrCm?: number; reload: () => void };
+/** Mode kepengurusan: satu halaman template dipakai untuk semua pengurus satu periode (nama + jabatan). */
+export type BulkPreset = { key: string; label: string; people: { name: string; role: string }[] };
+type Props = { user: any; role: string | null; groups?: { id: string; name: string }[]; qrCm?: number; reload: () => void; preset?: BulkPreset };
 
 /** Teks nomor dijadikan gambar PNG, agar yang terlihat di pratinjau sama dengan yang ditempel. */
 async function textPng(text: string) {
@@ -28,32 +30,34 @@ async function textPng(text: string) {
   return { bytes: new Uint8Array(await blob.arrayBuffer()), width: c.width, height: c.height, url: c.toDataURL() };
 }
 /** Nama peserta dijadikan PNG berlebar tetap (teks di tengah, mengecil bila panjang) agar kotak posisinya konsisten untuk semua nama. */
-async function namePng(text: string) {
+async function namePng(text: string, basePx = 150, weight = 700) {
   const W = 2400, H = 220;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d')!;
-  let px = 150;
-  const font = (n: number) => `700 ${n}px "Times New Roman", Times, serif`;
+  let px = basePx;
+  const font = (n: number) => `${weight} ${n}px "Times New Roman", Times, serif`;
   g.font = font(px);
   while (px > 40 && g.measureText(text).width > W - 80) { px -= 6; g.font = font(px); }
   g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, W / 2, H / 2 + 6);
   const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Gagal membuat teks nama.'))), 'image/png'));
   return { bytes: new Uint8Array(await blob.arrayBuffer()), width: W, height: H, url: c.toDataURL() };
 }
-const draftKey = (uid: string) => `sh-bulkcert-${uid}`;
+const draftKey = (uid: string, key = '') => `sh-bulkcert-${uid}${key ? `-${key}` : ''}`;
+const rolePng = (t: string) => namePng(t, 92, 400);
 function save(bytes: Uint8Array, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
   const a = document.createElement('a'); a.href = url; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-export default function BulkCertificate({ user, role, groups = [], qrCm = 4, reload }: Props) {
+export default function BulkCertificate({ user, role, groups = [], qrCm = 4, reload, preset }: Props) {
+  const rep = Boolean(preset); // satu halaman template diulang untuk tiap pengurus
   const { ask, dialog } = useConfirm();
   const [src, setSrc] = useState<Uint8Array | null>(null);
   const [total, setTotal] = useState(0);
   const [size, setSize] = useState({ w: 842, h: 595 });
   const [page, setPage] = useState(1);
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(preset ? `Sertifikat Pengurus ${preset.label}` : '');
   const [groupId, setGroupId] = useState('');
   const [format, setFormat] = useState(`{no}/SERT/HMTE/${new Date().getFullYear()}`);
   const [start, setStart] = useState(1);
@@ -62,12 +66,15 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
   const [noPos, setNoPos] = useState<Pos>({ x: 0.36, y: 0.2, w: 0.28 });
   const [imgs, setImgs] = useState<{ qr: string; no: string; noAspect: number }>({ qr: '', no: '', noAspect: 0.1 });
   const [namePos, setNamePos] = useState<Pos>({ x: 0.2, y: 0.42, w: 0.6 });
-  const [names, setNames] = useState<string[]>([]);
+  const [names, setNames] = useState<string[]>(() => preset?.people.map((p) => p.name) || []);
+  const roles = preset?.people.map((p) => p.role) || [];
+  const [rolePos, setRolePos] = useState<Pos>({ x: 0.2, y: 0.52, w: 0.6 });
+  const [roleImg, setRoleImg] = useState('');
   const [namesText, setNamesText] = useState('');
   const [nameImg, setNameImg] = useState('');
   const [fileName, setFileName] = useState('');
   const [base, setBase] = useState(0); // jumlah sertifikat yang sudah terbit pada sesi sebelumnya
-  const [draft, setDraft] = useState<BulkDraft | null>(() => { try { return parseDraft(localStorage.getItem(draftKey(user?.id || ''))); } catch { return null; } });
+  const [draft, setDraft] = useState<BulkDraft | null>(() => { try { return parseDraft(localStorage.getItem(draftKey(user?.id || '', preset?.key))); } catch { return null; } });
   const nameInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
@@ -97,17 +104,24 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
     return () => { off = true; };
   }, [names, page]);
 
+  useEffect(() => {
+    let off = false;
+    if (!rep || !roles.length) { setRoleImg(''); return; }
+    void rolePng(roles[page - 1] || roles[0]).then((n) => { if (!off) setRoleImg(n.url); });
+    return () => { off = true; };
+  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Simpan kemajuan agar dapat dilanjutkan bila halaman ditutup (hanya di peramban ini).
   function persist(published: number) {
     if (!user || !src || !fileName) return;
-    const d: BulkDraft = { v: 1, file: fileName, total, title, groupId, format, start, digits, qrPos, noPos, namePos, names, published, savedAt: new Date().toISOString() };
-    try { localStorage.setItem(draftKey(user.id), JSON.stringify(d)); } catch { /* penyimpanan penuh/diblokir: lewati */ }
+    const d: BulkDraft = { v: 1, file: fileName, total, title, groupId, format, start, digits, qrPos, noPos, namePos, ...(rep ? { rolePos } : {}), names, published, savedAt: new Date().toISOString() };
+    try { localStorage.setItem(draftKey(user.id, preset?.key), JSON.stringify(d)); } catch { /* penyimpanan penuh/diblokir: lewati */ }
     setDraft(d);
   }
-  function dropDraft() { try { localStorage.removeItem(draftKey(user?.id || '')); } catch { /* abaikan */ } setDraft(null); setBase(0); }
+  function dropDraft() { try { localStorage.removeItem(draftKey(user?.id || '', preset?.key)); } catch { /* abaikan */ } setDraft(null); setBase(0); }
   function applyDraft(d: BulkDraft) {
     setTitle(d.title); setGroupId(d.groupId); setFormat(d.format); setStart(d.start); setDigits(d.digits);
-    setQrPos(d.qrPos); setNoPos(d.noPos); setNamePos(d.namePos); setNames(d.names); setNamesText(d.names.join('\n'));
+    setQrPos(d.qrPos); setNoPos(d.noPos); setNamePos(d.namePos); if (d.rolePos) setRolePos(d.rolePos); setNames(d.names); setNamesText(d.names.join('\n'));
   }
 
   async function loadNames(file?: File) {
@@ -120,7 +134,8 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
     if (!file) return;
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const n = (await PDFDocument.load(bytes)).getPageCount();
+      const pages = (await PDFDocument.load(bytes)).getPageCount();
+      const n = rep ? preset!.people.length : pages;
       if (n > MAX_PAGES) { setMsg(`Maksimal ${MAX_PAGES} halaman per proses.`); return; }
       setSrc(bytes); setTotal(n); setPage(1); done.current = []; setCount(0); setMsg(''); setFileName(file.name); setBase(0);
       if (draft && draftMatches(draft, file.name, n)) {
@@ -158,7 +173,7 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
       for (let i = base + done.current.length; i < total; i++) {
         setBusy(`Memproses ${i + 1} dari ${total}…`);
         const one = await PDFDocument.create();
-        const [pg] = await one.copyPages(source, [i]);
+        const [pg] = await one.copyPages(source, [rep ? 0 : i]);
         one.addPage(pg);
         let original = await one.save();
         const id = crypto.randomUUID();
@@ -167,6 +182,11 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
           const nm = await namePng(names[i]);
           const pre = await stampPdf(original, nm, null, { page: 1, sig: namePos, qr: qrPos, qrAspect: 1 }, infoFor(id, numbers[i], '0'.repeat(64), at));
           original = pre.bytes;
+        }
+        if (rep && roles[i]) { // jabatan di bawah nama
+          const rl = await rolePng(roles[i]);
+          const pre2 = await stampPdf(original, rl, null, { page: 1, sig: rolePos, qr: qrPos, qrAspect: 1 }, infoFor(id, numbers[i], '0'.repeat(64), at));
+          original = pre2.bytes;
         }
         const info = infoFor(id, numbers[i], await sha256Hex(original), at);
         const no = await textPng(numbers[i]);
@@ -178,7 +198,7 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
         if (up.error) throw up.error;
         const ins = await supabase.from('documents').insert({
           status: 'verified', sha256: out.sha256, original_sha256: info.originalSha256, file_path: path, issued_at: wibDate(at), signed_at: at.toISOString(),
-          signature_position: placement, document_number: numbers[i], title: title.trim(), signer_name: null, verification_id: id, letter_type: '16', ...(groupId ? { group_id: groupId } : {}),
+          signature_position: placement, document_number: numbers[i], title: names[i] ? `${title.trim()} — ${names[i]}` : title.trim(), signer_name: null, verification_id: id, letter_type: '16', ...(groupId ? { group_id: groupId } : {}),
         });
         if (ins.error) { await supabase.storage.from('documents').remove([path]); throw ins.error; }
         done.current.push({ number: numbers[i], bytes: out.bytes });
@@ -202,10 +222,12 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
 
   if (!user || !admin) return <section className="panel"><p className="notice">Sertifikat massal hanya untuk akun Admin, Super Admin, atau Sekretaris yang sudah login.</p></section>;
 
+  const vp = rep ? 1 : page; // halaman PDF yang tampil (mode kepengurusan: selalu halaman template)
   const items: OverlayItem[] = [
-    { id: 'no', page, label: 'Nomor', src: imgs.no, aspect: imgs.noAspect, minW: 0.08, maxW: 0.9, ...noPos },
-    ...(names.length ? [{ id: 'name', page, label: 'Nama', src: nameImg, aspect: 220 / 2400, minW: 0.2, maxW: 0.95, ...namePos }] : []),
-    { id: 'qr', page, label: 'Barcode', src: imgs.qr, aspect: 1, minW: 0.06, maxW: 0.4, ...qrPos },
+    { id: 'no', page: vp, label: 'Nomor', src: imgs.no, aspect: imgs.noAspect, minW: 0.08, maxW: 0.9, ...noPos },
+    ...(names.length ? [{ id: 'name', page: vp, label: 'Nama', src: nameImg, aspect: 220 / 2400, minW: 0.2, maxW: 0.95, ...namePos }] : []),
+    ...(rep && roleImg ? [{ id: 'role', page: vp, label: 'Jabatan', src: roleImg, aspect: 220 / 2400, minW: 0.2, maxW: 0.95, ...rolePos }] : []),
+    { id: 'qr', page: vp, label: 'Barcode', src: imgs.qr, aspect: 1, minW: 0.06, maxW: 0.4, ...qrPos },
   ];
   const locked = Boolean(busy) || count > 0; // setelah mulai, pengaturan dikunci agar hasil seragam
   const valid = src && title.trim() && format.includes('{no}') && start >= 0;
@@ -215,10 +237,11 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
       {dialog}
       <section className="panel esign-stage" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!locked) void open(e.dataTransfer.files?.[0]); }}>
         <div className="panel-head"><div><h3>Pratinjau &amp; posisi</h3>
-          <p>{src ? 'Seret nomor dan barcode ke posisinya. Berlaku untuk semua halaman.' : 'Unggah PDF sertifikat: satu halaman menjadi satu sertifikat.'}</p></div></div>
-        <PdfViewer data={src} page={page} onPageChange={setPage} items={src && !locked ? items : []}
+          <p>{rep ? (src ? 'Seret nama, jabatan, nomor, dan barcode ke posisinya. Berlaku untuk semua pengurus.' : 'Unggah PDF template (halaman pertama dipakai untuk semua pengurus).') : src ? 'Seret nomor dan barcode ke posisinya. Berlaku untuk semua halaman.' : 'Unggah PDF sertifikat: satu halaman menjadi satu sertifikat.'}</p></div></div>
+        {rep && src && <div className="btn-row"><button type="button" className="button ghost sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>‹ Sebelumnya</button><span className="muted small">Pengurus {page} dari {total}: <b>{names[page - 1]}</b></span><button type="button" className="button ghost sm" disabled={page >= total} onClick={() => setPage((p) => Math.min(total, p + 1))}>Berikutnya ›</button></div>}
+        <PdfViewer data={src} page={vp} onPageChange={rep ? () => {} : setPage} items={src && !locked ? items : []}
           onAspect={(_r, w, h) => { if (w !== size.w || h !== size.h) { setSize({ w, h }); const qw = Math.min(0.3, (qrCm * CM) / w); if (!count) setQrPos({ x: 0.95 - qw, y: 0.95 - (qw * w) / h, w: qw }); } }}
-          onItemChange={(id, p) => (id === 'qr' ? setQrPos : id === 'name' ? setNamePos : setNoPos)((o) => ({ ...o, ...p }))} />
+          onItemChange={(id, p) => (id === 'qr' ? setQrPos : id === 'name' ? setNamePos : id === 'role' ? setRolePos : setNoPos)((o) => ({ ...o, ...p }))} />
       </section>
 
       <div className="esign-side">
@@ -228,9 +251,12 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
         <StepCard n={1} title="Dokumen PDF" done={Boolean(src)}>
           <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} />
           <button type="button" className="button primary" disabled={locked} onClick={() => fileInput.current?.click()}><FileUp size={16} />{src ? 'Ganti PDF' : 'Pilih PDF'}</button>
-          {src && <p className="muted small">{total} halaman = {total} sertifikat</p>}
+          {src && <p className="muted small">{rep ? `${total} pengurus = ${total} sertifikat (halaman 1 dipakai sebagai template)` : `${total} halaman = ${total} sertifikat`}</p>}
         </StepCard>
 
+        {rep ? <StepCard n={2} title={`Pengurus ${preset!.label}`} done>
+          <p className="muted small">{names.length} pengurus dengan nama dan jabatannya diambil dari Database Pengurus periode ini. Perubahan data dilakukan di Database Pengurus atau Arsip Lintas Periode.</p>
+        </StepCard> :
         <StepCard n={2} title="Nama peserta (opsional)" done={names.length > 0}>
           <input ref={nameInput} type="file" accept=".xlsx,.csv,.txt,.tsv" hidden onChange={(e) => { void loadNames(e.target.files?.[0]); e.target.value = ''; }} />
           <div className="btn-row">
@@ -240,7 +266,7 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
           <label className="field">Atau tempel nama (satu per baris, urut sesuai halaman)<textarea rows={4} value={namesText} disabled={locked} onChange={(e) => { setNamesText(e.target.value); setNames(parseNames(e.target.value)); }} placeholder={'Ani Wijaya\nBudi Santoso'} /></label>
           {names.length > 0 && <p className="muted small">{names.length} nama. Halaman {page}: <b>{names[page - 1] || '(tanpa nama)'}</b>. Seret kotak “Nama” di pratinjau ke posisinya.</p>}
           {nameMismatch(names, total) && <p className="notice small">{nameMismatch(names, total)}</p>}
-        </StepCard>
+        </StepCard>}
 
         <StepCard n={3} title="Penomoran otomatis" done={format.includes('{no}')}>
           <label className="field">Format nomor ({'{no}'} = urutan)<input value={format} disabled={locked} onChange={(e) => setFormat(e.target.value)} /></label>
@@ -252,7 +278,7 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
         </StepCard>
 
         <StepCard n={4} title="Data sertifikat & terbitkan" done={count > 0 && count === total}>
-          <label className="field">Perihal<input value={title} disabled={locked} onChange={(e) => setTitle(e.target.value)} placeholder="Sertifikat Peserta …" /></label>
+          <label className="field">Perihal<input value={title} disabled={locked} onChange={(e) => setTitle(e.target.value)} placeholder={rep ? `Sertifikat Pengurus ${preset!.label}` : 'Sertifikat Peserta …'} /></label>
           {groups.length > 0 && <label className="field">Badan/Departemen<select value={groupId} disabled={locked} onChange={(e) => setGroupId(e.target.value)}><option value="">Pilih…</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
           {(count < total || !total) && <button type="button" className="button primary" disabled={!valid || Boolean(busy) || (groups.length > 0 && !groupId)} onClick={run}>{busy || (count ? 'Lanjutkan' : 'Terbitkan semua')}</button>}
           {!count && !busy && <p className="muted small">{[!src && 'PDF', !title.trim() && 'perihal', groups.length > 0 && !groupId && 'badan/departemen'].filter(Boolean).join(', ').replace(/^(.+)$/, 'Lengkapi: $1.')}</p>}

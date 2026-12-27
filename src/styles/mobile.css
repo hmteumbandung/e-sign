@@ -369,6 +369,7 @@ body:has(.dlg-backdrop), body:has(.bell-backdrop) { overflow: hidden; }
   .main .icon-btn, .topbar .icon-btn { min-width: 40px; }
   .main .text-link { display: inline-flex; align-items: center; }
 
-  /* Pemberitahuan melayang: cukup angka di lonceng */
-  .toast { display: none; }
+  /* Pemberitahuan surat baru (tanda tangan / ACC): kartu di bawah layar, tetap tampil sampai ditutup */
+  .toast { display: flex; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: none; padding: 14px; font-size: 14px; z-index: 60; }
+  .toast > span { flex: 1; line-height: 1.4; }
 }

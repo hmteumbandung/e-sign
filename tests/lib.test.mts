@@ -117,3 +117,44 @@ test('pencarian global', () => {
   assert.equal(searchAll('surat', docs, sg, [{ label: 'Surat Masuk', path: '/surat-masuk' }]).menu[0].to, '/surat-masuk');
   assert.ok(r.dokumen[0].to.startsWith('/dokumen?q='));
 });
+
+import { parseNames, namesFromRows, parseDraft, draftMatches, nameMismatch } from '../src/lib/bulkCert.ts';
+test('sertifikat massal: nama & draf', () => {
+  assert.deepEqual(parseNames(' Ani  Wijaya \n\n Budi\r\n'), ['Ani Wijaya', 'Budi']);
+  assert.deepEqual(namesFromRows([['No', 'Nama', 'NIM'], ['1', 'Ani', '1'], ['2', ' Budi  S ', '2'], ['', '', '']]), ['Ani', 'Budi S']);
+  assert.deepEqual(namesFromRows([['Ani'], ['Budi']]), ['Ani', 'Budi']);
+  assert.deepEqual(namesFromRows([]), []);
+  const p = { x: 0.1, y: 0.2, w: 0.3 };
+  const d = { v: 1, file: 'a.pdf', total: 3, title: 't', groupId: '', format: '{no}', start: 1, digits: 3, qrPos: p, noPos: p, namePos: p, names: ['a'], published: 2, savedAt: 'x' };
+  const ok = parseDraft(JSON.stringify(d))!;
+  assert.ok(ok && draftMatches(ok, 'a.pdf', 3) && !draftMatches(ok, 'a.pdf', 4) && !draftMatches(ok, 'b.pdf', 3));
+  assert.equal(parseDraft('rusak'), null);
+  assert.equal(parseDraft(JSON.stringify({ ...d, published: 9 })), null);
+  assert.equal(parseDraft(JSON.stringify({ ...d, namePos: { x: 'a' } })), null);
+  assert.ok(nameMismatch(['a'], 3).includes('lebih sedikit'));
+  assert.ok(nameMismatch(['a', 'b'], 1).includes('lebih banyak'));
+  assert.equal(nameMismatch([], 3), '');
+});
+
+import { inRange, docInRange, filePaths, backupName, zipSafe, BACKUP_TABLES } from '../src/lib/backup.ts';
+test('cadangan data', () => {
+  const r = { from: '2023-01-01', to: '2023-12-31' };
+  assert.ok(inRange('2023-05-01T10:00:00Z', r) && !inRange('2024-01-01', r) && !inRange(null, r) && inRange(null, null));
+  assert.ok(docInRange({ issued_at: null, created_at: '2023-02-02T00:00:00Z' }, r));
+  assert.ok(!docInRange({ issued_at: '2024-02-02', created_at: '2023-02-02' }, r));
+  const f = filePaths([{ file_path: 'a.pdf', original_file_path: 'a.pdf' }, { file_path: 'b.pdf' }, { file_path: null }], [{ file_path: 'c.pdf' }, { file_path: 'b.pdf' }]);
+  assert.deepEqual(f.map((x) => x.path), ['a.pdf', 'b.pdf', 'c.pdf']);
+  assert.equal(backupName('Periode 2023/2024', '2026-12-27'), 'cadangan-hmte-periode-2023-2024-2026-12-27.zip');
+  assert.equal(backupName('', '2026-12-27'), 'cadangan-hmte-semua-2026-12-27.zip');
+  assert.equal(zipSafe('../x/../y\\z.pdf'), 'x/y/z.pdf');
+  assert.ok(BACKUP_TABLES.every((t) => t.scope !== 'range' || t.dateCol));
+});
+
+import { PANDUAN, defaultPanduan } from '../src/features/panduan/panduanData.ts';
+test('panduan pengguna', () => {
+  assert.deepEqual(PANDUAN.map((p) => p.id), ['secretary', 'signer', 'admin']);
+  assert.ok(PANDUAN.every((p) => p.steps.length >= 3 && p.tips.length >= 1 && p.steps.every((s) => s.title && s.body)));
+  assert.equal(defaultPanduan('signer'), 'signer');
+  assert.equal(defaultPanduan('super_admin'), 'admin');
+  assert.equal(defaultPanduan(null), 'secretary');
+});

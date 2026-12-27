@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { PDFDocument } from 'pdf-lib';
 import { supabase } from '../../lib/supabase';
-import { FileUp } from 'lucide-react';
+import { FileUp, FileSpreadsheet, Trash2 } from 'lucide-react';
 import StepCard from './StepCard';
 import { useConfirm } from '../../components/useConfirm';
 import { makeZip } from '../../lib/zip';
 import PdfViewer, { type OverlayItem } from './PdfViewer';
 import { buildCertUrl, renderQrBlock, sha256Hex, stampPdf, type StampInfo } from './pdfStamp';
 import { wibDate } from './esignUtils';
+import { readTable } from '../../lib/exporter';
+import { draftMatches, nameMismatch, namesFromRows, parseDraft, parseNames, type BulkDraft } from '../../lib/bulkCert';
 
 const CM = 72 / 2.54;
 const MAX_PAGES = 300;
@@ -25,6 +27,20 @@ async function textPng(text: string) {
   const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Gagal membuat teks nomor.'))), 'image/png'));
   return { bytes: new Uint8Array(await blob.arrayBuffer()), width: c.width, height: c.height, url: c.toDataURL() };
 }
+/** Nama peserta dijadikan PNG berlebar tetap (teks di tengah, mengecil bila panjang) agar kotak posisinya konsisten untuk semua nama. */
+async function namePng(text: string) {
+  const W = 2400, H = 220;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d')!;
+  let px = 150;
+  const font = (n: number) => `700 ${n}px "Times New Roman", Times, serif`;
+  g.font = font(px);
+  while (px > 40 && g.measureText(text).width > W - 80) { px -= 6; g.font = font(px); }
+  g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, W / 2, H / 2 + 6);
+  const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Gagal membuat teks nama.'))), 'image/png'));
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), width: W, height: H, url: c.toDataURL() };
+}
+const draftKey = (uid: string) => `sh-bulkcert-${uid}`;
 function save(bytes: Uint8Array, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
   const a = document.createElement('a'); a.href = url; a.download = name; a.click();
@@ -45,12 +61,21 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
   const [qrPos, setQrPos] = useState<Pos>({ x: 0.82, y: 0.72, w: 0.13 });
   const [noPos, setNoPos] = useState<Pos>({ x: 0.36, y: 0.2, w: 0.28 });
   const [imgs, setImgs] = useState<{ qr: string; no: string; noAspect: number }>({ qr: '', no: '', noAspect: 0.1 });
+  const [namePos, setNamePos] = useState<Pos>({ x: 0.2, y: 0.42, w: 0.6 });
+  const [names, setNames] = useState<string[]>([]);
+  const [namesText, setNamesText] = useState('');
+  const [nameImg, setNameImg] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [base, setBase] = useState(0); // jumlah sertifikat yang sudah terbit pada sesi sebelumnya
+  const [draft, setDraft] = useState<BulkDraft | null>(() => { try { return parseDraft(localStorage.getItem(draftKey(user?.id || ''))); } catch { return null; } });
+  const nameInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
   const done = useRef<{ number: string; bytes: Uint8Array }[]>([]);
-  const [count, setCount] = useState(0);
+  const [sessionCount, setCount] = useState(0);
+  const count = base + sessionCount;
   const fileInput = useRef<HTMLInputElement>(null);
-  const admin = role === 'super_admin' || role === 'admin';
+  const admin = role === 'super_admin' || role === 'admin' || role === 'secretary';
 
   const numberAt = (i: number) => format.replace('{no}', String(start + i).padStart(digits, '0'));
   const infoFor = (id: string, number: string, sha: string, at: Date): StampInfo => ({ verificationId: id, verifyUrl: buildCertUrl(id), signerName: '', signerPosition: '', originalSha256: sha, signedAt: at, documentNumber: number, certificate: true, qrLogo: true, qrLogoPct: 27 });
@@ -65,23 +90,64 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
     return () => { off = true; };
   }, [format, start, digits, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    let off = false;
+    if (!names.length) { setNameImg(''); return; }
+    void namePng(names[page - 1] || names[0]).then((n) => { if (!off) setNameImg(n.url); });
+    return () => { off = true; };
+  }, [names, page]);
+
+  // Simpan kemajuan agar dapat dilanjutkan bila halaman ditutup (hanya di peramban ini).
+  function persist(published: number) {
+    if (!user || !src || !fileName) return;
+    const d: BulkDraft = { v: 1, file: fileName, total, title, groupId, format, start, digits, qrPos, noPos, namePos, names, published, savedAt: new Date().toISOString() };
+    try { localStorage.setItem(draftKey(user.id), JSON.stringify(d)); } catch { /* penyimpanan penuh/diblokir: lewati */ }
+    setDraft(d);
+  }
+  function dropDraft() { try { localStorage.removeItem(draftKey(user?.id || '')); } catch { /* abaikan */ } setDraft(null); setBase(0); }
+  function applyDraft(d: BulkDraft) {
+    setTitle(d.title); setGroupId(d.groupId); setFormat(d.format); setStart(d.start); setDigits(d.digits);
+    setQrPos(d.qrPos); setNoPos(d.noPos); setNamePos(d.namePos); setNames(d.names); setNamesText(d.names.join('\n'));
+  }
+
+  async function loadNames(file?: File) {
+    if (!file) return;
+    try { const n = namesFromRows(await readTable(file)); setNames(n); setNamesText(n.join('\n')); setMsg(n.length ? '' : 'Tidak ada nama yang terbaca di berkas itu.'); }
+    catch (e: any) { setMsg(e?.message || 'Berkas nama tidak dapat dibaca.'); }
+  }
+
   async function open(file?: File) {
     if (!file) return;
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const n = (await PDFDocument.load(bytes)).getPageCount();
       if (n > MAX_PAGES) { setMsg(`Maksimal ${MAX_PAGES} halaman per proses.`); return; }
-      setSrc(bytes); setTotal(n); setPage(1); done.current = []; setCount(0); setMsg('');
+      setSrc(bytes); setTotal(n); setPage(1); done.current = []; setCount(0); setMsg(''); setFileName(file.name); setBase(0);
+      if (draft && draftMatches(draft, file.name, n)) {
+        applyDraft(draft);
+        if (draft.published > 0) {
+          // pastikan nomor yang dianggap terbit memang ada di database
+          const nums = Array.from({ length: draft.published }, (_, i) => draft.format.replace('{no}', String(draft.start + i).padStart(draft.digits, '0')));
+          let found = 0;
+          for (let i = 0; i < nums.length && supabase; i += 50) {
+            const r = await supabase.from('documents').select('document_number').in('document_number', nums.slice(i, i + 50));
+            found += r.data?.length || 0;
+          }
+          if (found === draft.published) { setBase(draft.published); setMsg(`Melanjutkan: ${draft.published} dari ${n} sertifikat sudah terbit sebelumnya. Penerbitan dilanjutkan dari nomor ${nums.length ? draft.format.replace('{no}', String(draft.start + draft.published).padStart(draft.digits, '0')) : ''}.`); }
+          else setMsg(`Draf ditemukan, tetapi hanya ${found} dari ${draft.published} nomor yang ada di database. Periksa Manajemen Dokumen sebelum menerbitkan; pengaturan dipulihkan, kemajuan diulang dari awal.`);
+        } else setMsg('Pengaturan terakhir dipulihkan.');
+      }
     } catch { setMsg('PDF tidak dapat dibaca (mungkin terproteksi).'); }
   }
 
   async function run() {
     if (!supabase || !src) return;
     const numbers = Array.from({ length: total }, (_, i) => numberAt(i));
-    const rest = numbers.slice(done.current.length);
+    const rest = numbers.slice(base + done.current.length);
     const ok = await ask({ title: 'Terbitkan sertifikat massal?', confirmLabel: 'Terbitkan', body: <><b>{rest.length}</b> sertifikat akan diarsipkan dengan nomor <b>{rest[0]}</b> sampai <b>{rest[rest.length - 1]}</b>, masing-masing dengan barcode sendiri.</> });
     if (!ok) return;
     setMsg(''); setBusy('Memeriksa nomor…');
+    persist(base + done.current.length);
     try {
       for (let i = 0; i < rest.length; i += 50) {
         const dup = await supabase.from('documents').select('document_number').in('document_number', rest.slice(i, i + 50)).limit(1);
@@ -89,14 +155,19 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
         if (dup.data.length) throw new Error(`Nomor ${dup.data[0].document_number} sudah dipakai. Ubah nomor awal.`);
       }
       const source = await PDFDocument.load(src);
-      for (let i = done.current.length; i < total; i++) {
+      for (let i = base + done.current.length; i < total; i++) {
         setBusy(`Memproses ${i + 1} dari ${total}…`);
         const one = await PDFDocument.create();
         const [pg] = await one.copyPages(source, [i]);
         one.addPage(pg);
-        const original = await one.save();
+        let original = await one.save();
         const id = crypto.randomUUID();
         const at = new Date();
+        if (names[i]) { // nama peserta ditempel lebih dulu pada halaman
+          const nm = await namePng(names[i]);
+          const pre = await stampPdf(original, nm, null, { page: 1, sig: namePos, qr: qrPos, qrAspect: 1 }, infoFor(id, numbers[i], '0'.repeat(64), at));
+          original = pre.bytes;
+        }
         const info = infoFor(id, numbers[i], await sha256Hex(original), at);
         const no = await textPng(numbers[i]);
         const placement = { page: 1, sig: noPos, qr: qrPos, qrAspect: 1 };
@@ -112,10 +183,12 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
         if (ins.error) { await supabase.storage.from('documents').remove([path]); throw ins.error; }
         done.current.push({ number: numbers[i], bytes: out.bytes });
         setCount(done.current.length);
+        persist(i + 1);
       }
-      setMsg(`${total} sertifikat terbit. Unduh hasilnya di bawah.`);
+      setMsg(`${total} sertifikat terbit.${base ? ` Unduhan hanya memuat ${done.current.length} sertifikat sesi ini; sisanya ada di Manajemen Dokumen.` : ' Unduh hasilnya di bawah.'}`);
+      dropDraft();
     } catch (e: any) {
-      setMsg(`Berhenti setelah ${done.current.length} sertifikat: ${e?.message || e}`);
+      setMsg(`Berhenti setelah ${base + done.current.length} sertifikat (kemajuan tersimpan, pilih PDF yang sama untuk melanjutkan): ${e?.message || e}`);
     }
     setBusy(''); reload();
   }
@@ -127,10 +200,11 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
   }
   const downloadZip = () => save(makeZip(done.current.map((d) => ({ name: `${d.number.replace(/[\\/:*?"<>|]+/g, '-')}.pdf`, data: d.bytes }))), 'sertifikat-massal.zip', 'application/zip');
 
-  if (!user || !admin) return <section className="panel"><p className="notice">Sertifikat massal hanya untuk akun Admin atau Super Admin yang sudah login.</p></section>;
+  if (!user || !admin) return <section className="panel"><p className="notice">Sertifikat massal hanya untuk akun Admin, Super Admin, atau Sekretaris yang sudah login.</p></section>;
 
   const items: OverlayItem[] = [
     { id: 'no', page, label: 'Nomor', src: imgs.no, aspect: imgs.noAspect, minW: 0.08, maxW: 0.9, ...noPos },
+    ...(names.length ? [{ id: 'name', page, label: 'Nama', src: nameImg, aspect: 220 / 2400, minW: 0.2, maxW: 0.95, ...namePos }] : []),
     { id: 'qr', page, label: 'Barcode', src: imgs.qr, aspect: 1, minW: 0.06, maxW: 0.4, ...qrPos },
   ];
   const locked = Boolean(busy) || count > 0; // setelah mulai, pengaturan dikunci agar hasil seragam
@@ -144,17 +218,31 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
           <p>{src ? 'Seret nomor dan barcode ke posisinya. Berlaku untuk semua halaman.' : 'Unggah PDF sertifikat: satu halaman menjadi satu sertifikat.'}</p></div></div>
         <PdfViewer data={src} page={page} onPageChange={setPage} items={src && !locked ? items : []}
           onAspect={(_r, w, h) => { if (w !== size.w || h !== size.h) { setSize({ w, h }); const qw = Math.min(0.3, (qrCm * CM) / w); if (!count) setQrPos({ x: 0.95 - qw, y: 0.95 - (qw * w) / h, w: qw }); } }}
-          onItemChange={(id, p) => (id === 'qr' ? setQrPos : setNoPos)((o) => ({ ...o, ...p }))} />
+          onItemChange={(id, p) => (id === 'qr' ? setQrPos : id === 'name' ? setNamePos : setNoPos)((o) => ({ ...o, ...p }))} />
       </section>
 
       <div className="esign-side">
+        {draft && !src && draft.published > 0 && draft.published < draft.total && (
+          <p className="notice small" role="status">Ada proses yang belum selesai: <b>{draft.published}</b> dari <b>{draft.total}</b> sertifikat sudah terbit (berkas <b>{draft.file}</b>). Pilih PDF yang sama untuk melanjutkan. <button type="button" className="button ghost sm" onClick={dropDraft}>Hapus draf</button></p>
+        )}
         <StepCard n={1} title="Dokumen PDF" done={Boolean(src)}>
           <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} />
           <button type="button" className="button primary" disabled={locked} onClick={() => fileInput.current?.click()}><FileUp size={16} />{src ? 'Ganti PDF' : 'Pilih PDF'}</button>
           {src && <p className="muted small">{total} halaman = {total} sertifikat</p>}
         </StepCard>
 
-        <StepCard n={2} title="Penomoran otomatis" done={format.includes('{no}')}>
+        <StepCard n={2} title="Nama peserta (opsional)" done={names.length > 0}>
+          <input ref={nameInput} type="file" accept=".xlsx,.csv,.txt,.tsv" hidden onChange={(e) => { void loadNames(e.target.files?.[0]); e.target.value = ''; }} />
+          <div className="btn-row">
+            <button type="button" className="button light" disabled={locked} onClick={() => nameInput.current?.click()}><FileSpreadsheet size={16} />Impor dari Excel/CSV</button>
+            {names.length > 0 && <button type="button" className="button ghost" disabled={locked} onClick={() => { setNames([]); setNamesText(''); }}><Trash2 size={15} />Kosongkan</button>}
+          </div>
+          <label className="field">Atau tempel nama (satu per baris, urut sesuai halaman)<textarea rows={4} value={namesText} disabled={locked} onChange={(e) => { setNamesText(e.target.value); setNames(parseNames(e.target.value)); }} placeholder={'Ani Wijaya\nBudi Santoso'} /></label>
+          {names.length > 0 && <p className="muted small">{names.length} nama. Halaman {page}: <b>{names[page - 1] || '(tanpa nama)'}</b>. Seret kotak “Nama” di pratinjau ke posisinya.</p>}
+          {nameMismatch(names, total) && <p className="notice small">{nameMismatch(names, total)}</p>}
+        </StepCard>
+
+        <StepCard n={3} title="Penomoran otomatis" done={format.includes('{no}')}>
           <label className="field">Format nomor ({'{no}'} = urutan)<input value={format} disabled={locked} onChange={(e) => setFormat(e.target.value)} /></label>
           <div className="size-grid">
             <label className="field">Nomor awal<input type="number" min={0} value={start} disabled={locked} onChange={(e) => setStart(Math.max(0, Number(e.target.value) || 0))} /></label>
@@ -163,7 +251,7 @@ export default function BulkCertificate({ user, role, groups = [], qrCm = 4, rel
           <p className="notice small">{numberAt(0)}{total > 1 && ` s.d. ${numberAt(total - 1)}`}</p>
         </StepCard>
 
-        <StepCard n={3} title="Data sertifikat & terbitkan" done={count > 0 && count === total}>
+        <StepCard n={4} title="Data sertifikat & terbitkan" done={count > 0 && count === total}>
           <label className="field">Perihal<input value={title} disabled={locked} onChange={(e) => setTitle(e.target.value)} placeholder="Sertifikat Peserta …" /></label>
           {groups.length > 0 && <label className="field">Badan/Departemen<select value={groupId} disabled={locked} onChange={(e) => setGroupId(e.target.value)}><option value="">Pilih…</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
           {(count < total || !total) && <button type="button" className="button primary" disabled={!valid || Boolean(busy) || (groups.length > 0 && !groupId)} onClick={run}>{busy || (count ? 'Lanjutkan' : 'Terbitkan semua')}</button>}

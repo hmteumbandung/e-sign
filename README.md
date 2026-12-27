@@ -467,3 +467,10 @@ Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; 
 - **Pengujian otomatis**: `npm test` menjalankan `tests/lib.test.mts` (Node bawaan, tanpa paket tambahan) untuk urutan jabatan, batas Sekdep, periode, nama berkas, menu sidebar, pemilihan sekretaris, dan pencarian global.
 - **Pencarian global**: ikon kaca pembesar di bilah atas (atau Ctrl/⌘+K, atau tombol `/`). Mencari nomor surat, perihal, penandatangan, nama/NIM/jabatan pengurus, dan nama halaman. Hasil membuka halaman terkait dengan kotak pencarian terisi (`?q=`).
 - Tidak ada perubahan database.
+
+## v12.67 — Sertifikat massal, cadangan, panduan, notifikasi HP, perapian
+- **Sertifikat massal**: (1) boleh dipakai **Sekretaris** (selain Admin/Super Admin; Sekretaris Departemen tetap dibatasi trigger database ke departemennya); (2) langkah baru **Nama peserta**: impor Excel/CSV (kolom "Nama" atau kolom pertama) atau tempel satu nama per baris; kotak "Nama" dapat digeser di pratinjau dan nama ditempel otomatis di tiap halaman; (3) **dapat dilanjutkan**: kemajuan (pengaturan, nama, jumlah terbit) disimpan di peramban; setelah halaman ditutup, pilih PDF yang sama (nama berkas & jumlah halaman sama) dan penerbitan lanjut dari nomor berikutnya setelah nomor sebelumnya dicek ada di database. Unduhan hanya memuat sertifikat sesi berjalan.
+- **Cadangan data**: Pengaturan → Super Admin → Cadangan data. ZIP berisi JSON per tabel + berkas PDF, semua periode atau satu periode. Hanya membaca data; tidak mengubah database.
+- **Panduan Pengguna**: menu baru `/panduan` (Sekretaris, Penandatangan, Admin); dapat disembunyikan per peran di pengaturan menu.
+- **Notifikasi HP**: surat baru yang perlu ditandatangani **atau di-ACC** kini muncul sebagai kartu di bawah layar HP dan tetap tampil sampai ditutup (sebelumnya disembunyikan di HP).
+- Tes otomatis bertambah (`npm test`). Tidak ada SQL baru.

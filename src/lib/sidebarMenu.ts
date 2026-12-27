@@ -15,6 +15,7 @@ export const MENU_ITEMS: { path: string; label: string; locked?: boolean }[] = [
   { path: '/aktivitas', label: 'Riwayat Aktivitas' },
   { path: '/pedoman-administrasi', label: 'Pedoman Administrasi' },
   { path: '/pedoman-organisasi', label: 'Pedoman Organisasi' },
+  { path: '/panduan', label: 'Panduan Pengguna' },
   { path: '/profil', label: 'Akun Saya', locked: true },
 ];
 export const MENU_ROLES = [{ role: 'secretary', label: 'Sekretaris' }, { role: 'signer', label: 'Penandatangan' }] as const;

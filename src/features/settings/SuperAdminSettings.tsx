@@ -6,6 +6,7 @@ import { Mail, MessageCircle, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { DEFAULT_CC_TEMPLATE, DEFAULT_SIGN_TEMPLATE, signMessage, ccMessage, waLink, waNumber, waValid } from '../../lib/appUrl';
 import WaNotifyPanel from './WaNotifyPanel';
+import BackupPanel from './BackupPanel';
 import { secretaryOf } from '../../lib/secretary';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
@@ -348,6 +349,7 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
           {!ccRecipients.length && <div className="empty-state"><Mail size={26} /><b>Belum ada tembusan</b><p>Tambahkan penerima tembusan agar dokumen bertanda tangan bisa di-ACC sebelum diunduh.</p></div>}
         </div>
       </section>
+      <BackupPanel settings={settings} />
     </>
   );
 }

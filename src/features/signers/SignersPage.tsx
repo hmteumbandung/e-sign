@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useUrlQuery } from '../../lib/useUrlQuery';
 import { Archive, FileSpreadsheet, FileText, FileUp, Pencil, Power, Search, Trash2, Upload } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
@@ -35,6 +36,7 @@ export default function SignersPage({ signers, docs = [], reload, user, isAdmin 
   }, [isAdmin]);
 
   const [q, setQ] = useState('');
+  useUrlQuery(setQ);
   const [statusF, setStatusF] = useState<StatusF>('active');
   const [periodF, setPeriodF] = useState('');
   const [editing, setEditing] = useState<Signer | null>(null);

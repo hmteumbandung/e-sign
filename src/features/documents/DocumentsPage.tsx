@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useUrlQuery } from '../../lib/useUrlQuery';
 import GroupIcon from '../../components/GroupIcon';
 import { X, ChevronDown, Archive, Building2, Eye, FileSpreadsheet, FileText, FileUp, FolderCog, Hash, PenLine, Tag, Type, FolderInput, List, Lock, MessageCircle, Search, Trash2, UploadCloud } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -70,6 +71,7 @@ export default function DocumentsPage({ docs, steps, signers, groups, groupsRead
 
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
+  useUrlQuery(setQ);
   const [statusF, setStatusF] = useState('');
   const [signerF, setSignerF] = useState('');
   const [typeF, setTypeF] = useState('');

@@ -461,3 +461,9 @@ Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; 
 
 ## v12.59 — Arsip Lintas Periode: daftar periode → folder
 - Halaman kini menampilkan **daftar periode** (kartu dengan garis warna, ikon, rentang tanggal, bar jumlah terverifikasi, dan jumlah surat). Klik periode untuk membuka **tampilan folder** seperti Manajemen Dokumen: bagian badan/departemen yang bisa dibuka-tutup dengan jumlah surat, berisi tabel surat. Dari dalam folder: cari, filter status, Ekspor Excel, Unduh PDF (ZIP) khusus periode itu, dan Impor ZIP. Tidak ada perubahan SQL.
+
+## v12.66 — Performa, pengujian otomatis, pencarian global
+- **Pemuatan per halaman**: semua halaman besar kini dimuat dengan `React.lazy` saat dibuka; pustaka berat (pdf-lib, pdfjs, docx-preview, Supabase, React) dipisah menjadi chunk sendiri di `vite.config.ts`. Bundel awal jauh lebih kecil.
+- **Pengujian otomatis**: `npm test` menjalankan `tests/lib.test.mts` (Node bawaan, tanpa paket tambahan) untuk urutan jabatan, batas Sekdep, periode, nama berkas, menu sidebar, pemilihan sekretaris, dan pencarian global.
+- **Pencarian global**: ikon kaca pembesar di bilah atas (atau Ctrl/⌘+K, atau tombol `/`). Mencari nomor surat, perihal, penandatangan, nama/NIM/jabatan pengurus, dan nama halaman. Hasil membuka halaman terkait dengan kotak pencarian terisi (`?q=`).
+- Tidak ada perubahan database.

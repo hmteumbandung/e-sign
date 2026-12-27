@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useUrlQuery } from '../../lib/useUrlQuery';
 import { Eye, FileSpreadsheet, FileText, Inbox, Plus, Search, Trash2, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/ConfirmDialog';
@@ -33,6 +34,7 @@ export default function IncomingPage({ user, role, signers }: Props) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [q, setQ] = useState('');
+  useUrlQuery(setQ);
   const [statusF, setStatusF] = useState('');
   const [priorityF, setPriorityF] = useState('');
   const [adding, setAdding] = useState(false);

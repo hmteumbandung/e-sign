@@ -20,6 +20,7 @@ const preview = (fmt: string, pad: string) => {
 
 /** Pengaturan bersama: format nomor surat, teks footer QR, dan batas pengingat dokumen tertunda. */
 export default function SettingsPage({ groups = [], signers, settings, user, isAdmin, isSuperAdmin = false, ccRecipients = [], onSaved }: Props) {
+  const [scopeTab, setScopeTab] = useState<'umum' | 'super'>('umum');
   const [fmt, setFmt] = useState(settings.number_format);
   const [reset, setReset] = useState(settings.number_reset);
   const [pad, setPad] = useState(settings.number_pad);
@@ -54,8 +55,12 @@ export default function SettingsPage({ groups = [], signers, settings, user, isA
   }
 
   return (
-    <>
-    <section className="panel">
+    <div className="set-page">
+    {isSuperAdmin && <div className="seg set-scope" role="tablist" aria-label="Bagian pengaturan">
+      <button type="button" role="tab" aria-selected={scopeTab === 'umum'} className={scopeTab === 'umum' ? 'on' : ''} onClick={() => setScopeTab('umum')}>Umum</button>
+      <button type="button" role="tab" aria-selected={scopeTab === 'super'} className={scopeTab === 'super' ? 'on' : ''} onClick={() => setScopeTab('super')}>Super Admin</button>
+    </div>}
+    <section className="panel" hidden={isSuperAdmin && scopeTab !== 'umum'}>
       <div className="panel-head"><div><h3>Pengaturan</h3><p>Berlaku untuk seluruh tim.</p></div></div>
       <form className="acc-form wide-form" onSubmit={save}>
         <h4>Penomoran surat otomatis</h4>
@@ -78,7 +83,7 @@ export default function SettingsPage({ groups = [], signers, settings, user, isA
         {msg && <ResultNote kind={msg.kind}>{msg.text}</ResultNote>}
       </form>
     </section>
-    {isSuperAdmin && <SuperAdminSettings groups={groups} signers={signers} settings={settings} ccRecipients={ccRecipients} user={user} onSaved={onSaved} />}
-    </>
+    {isSuperAdmin && <div hidden={scopeTab !== 'super'}><SuperAdminSettings groups={groups} signers={signers} settings={settings} ccRecipients={ccRecipients} user={user} onSaved={onSaved} /></div>}
+    </div>
   );
 }

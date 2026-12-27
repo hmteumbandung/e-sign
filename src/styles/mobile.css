@@ -343,3 +343,32 @@ body:has(.dlg-backdrop), body:has(.bell-backdrop) { overflow: hidden; }
   .gd-viewer { max-height: none; overflow: visible; padding: 8px; }
   .gd-vnav { top: 8px; }
 }
+
+/* ===== Perbaikan ponsel (audit v12.61) ===== */
+@media (max-width: 640px) {
+  .attention-panel .attention-list li { flex-direction: column; align-items: stretch; gap: 10px; }
+  .attention-panel .attention-list li > .button, .attention-panel .attention-list li > a.button { width: 100%; justify-content: center; white-space: nowrap; }
+
+  /* Langkah 1 (Pilih PDF) di atas pratinjau */
+  .esign .esign-side { display: contents; }
+  .esign .esign-side > :first-child { order: -1; }
+
+  /* Keadaan kosong tidak terpotong */
+  .table-wrap table:has(td.empty) { min-width: 0; width: 100%; }
+  .table-wrap table:has(td.empty) thead { display: none; }
+  .table-wrap table td.empty { white-space: normal; }
+
+  /* Pedoman: pencarian di atas, kategori 2 kolom */
+  .gd-page > * { order: 3; } .gd-page > .gd-hero { order: 0; } .gd-page > .gd-toolbar { order: 1; } .gd-page > .gd-cats { order: 2; }
+  .gd-page .gd-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .gd-page .gd-cat-card { padding: 10px; min-width: 0; overflow-wrap: anywhere; }
+  .gd-page .gd-cat-card p, .gd-page .gd-cat-card small { display: none; }
+
+  /* Target sentuh minimal 40px */
+  .main :is(.button, .icon-btn, .text-link, .tabs button, .seg button, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])), .topbar :is(button, a) { min-height: 40px; }
+  .main .icon-btn, .topbar .icon-btn { min-width: 40px; }
+  .main .text-link { display: inline-flex; align-items: center; }
+
+  /* Pemberitahuan melayang: cukup angka di lonceng */
+  .toast { display: none; }
+}

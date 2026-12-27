@@ -640,3 +640,16 @@ table.resp tr.detail-row > td::before { content: none; }
 .gd-cat-card { border-top-width: 1px; border-top-color: #e2e8f0; }
 .gd-item { border-left-width: 1px; border-left-color: #e2e8f0; }
 .gd-cat-card > :first-child:not(b) { color: #1d4ed8; background: #e8f0ff; }
+
+/* ===== Desktop: Pengaturan, filter template, menu dapat dilipat ===== */
+.set-page { display: grid; gap: 14px; min-width: 0; } .set-page [hidden] { display: none !important; }
+.set-scope { justify-self: start; } .set-scope button { min-width: 130px; justify-content: center; }
+.set-page .wide-form { max-width: none; }
+.set-page .acc-form label.check { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.set-page label.check input[type="checkbox"] { width: 18px; height: 18px; flex: none; margin: 0; }
+@media (min-width: 1200px) {
+  .set-page .set-stack { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); align-items: start; }
+}
+.tpl-type-sel select { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid #d5dde9; border-radius: 10px; background: #fff; font: inherit; font-size: 13px; color: #0B1F3A; }
+.sidebar nav button.nav-label { display: flex; align-items: center; justify-content: space-between; width: 100%; background: none; border: 0; cursor: pointer; font-family: inherit; text-align: left; min-height: 30px; }
+.sidebar nav button.nav-label svg { transition: transform .15s; } .sidebar nav button.nav-label[aria-expanded="false"] svg { transform: rotate(-90deg); }

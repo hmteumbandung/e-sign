@@ -324,7 +324,7 @@ td.empty { padding: 10px; }
 .brand small { font-size: 12px; }
 
 /* ===== Template surat: toolbar lengket, cakupan jenis, edit sekaligus ===== */
-.tpl-toolbar { position: sticky; top: 0; z-index: 6; background: #fff; padding: 10px 0; margin-top: 0; border-bottom: 1px solid #edf1f8; }
+.tpl-toolbar { position: sticky; top: 0; z-index: 3; background: #fff; padding: 10px 0; margin-top: 0; border-bottom: 1px solid #edf1f8; }
 .tpl-expand { display: inline-flex; gap: 2px; }
 .tpl-sec > summary { flex-wrap: wrap; }
 .tpl-sec-name { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }

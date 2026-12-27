@@ -373,3 +373,24 @@ body:has(.dlg-backdrop), body:has(.bell-backdrop) { overflow: hidden; }
   .toast { display: flex; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: none; padding: 14px; font-size: 14px; z-index: 60; }
   .toast > span { flex: 1; line-height: 1.4; }
 }
+
+/* ---- Tombol aksi di tabel: selalu satu baris ---- */
+td.cell-actions { white-space: nowrap; }
+td.cell-actions .row-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+td.cell-actions .row-actions > select { flex: 0 1 auto; min-width: 0; max-width: 190px; }
+td.cell-actions .button { white-space: nowrap; flex: none; }
+td.cell-actions > .button + .button { margin-left: 6px; }
+
+/* ---- Perbaikan tata letak (v12.71) ---- */
+/* Panel & isi halaman tidak boleh melebihi lebar layar (tab yang bisa digeser tidak ikut melebarkan halaman). */
+.main, .main > * { min-width: 0; max-width: 100%; }
+.panel { min-width: 0; max-width: 100%; }
+.set-tabs, .tabs { max-width: 100%; min-width: 0; }
+@media (max-width: 700px) { .main { overflow-x: clip; } .tabs { margin-left: 0; margin-right: 0; } }
+/* Bilah/filter lengket tidak boleh menimpa menu samping yang terbuka. */
+@media (max-width: 700px) { .sidebar { z-index: 40; } .sidebar-backdrop { z-index: 39; } }
+/* Sekretaris departemen: nama | pilihan folder dalam 2 kolom, label status di baris sendiri. */
+.sekdep-row { grid-template-columns: minmax(160px, 1.2fr) minmax(180px, 1.4fr); }
+.sekdep-row > :nth-child(3) { grid-column: 1 / -1; justify-self: start; max-width: 100%; white-space: normal; }
+.sekdep-row select { width: 100%; min-width: 0; }
+@media (max-width: 700px) { .sekdep-row { grid-template-columns: 1fr; } }

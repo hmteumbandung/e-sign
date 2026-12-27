@@ -489,3 +489,12 @@ Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; 
 - **Desain tetap**: tab **Desain template** (khusus Super Admin) — unggah PDF template sekali, seret posisi nama, jabatan, nomor, dan barcode, atur format nomor bawaan, lalu *Simpan desain*. Desain tersimpan di pengaturan `cert_pengurus`, berkas PDF di bucket `templates`. Sebelum desain ditetapkan, menu tetap bisa dipakai dengan unggah PDF manual.
 - Tombol "Cetak sertifikat pengurus" di folder periode (Arsip Lintas Periode) kini membuka menu ini dengan periode terpilih.
 - **SQL wajib sekali**: `supabase/update-v19-sertifikat-pengurus.sql` (bucket `templates` menerima PDF; tambahan, aman dijalankan ulang).
+
+## v12.70 — Tombol aksi tabel satu baris
+- Tombol di kolom aksi tabel (Database Pengurus: akun/Edit/Hapus, Ganti/Hapus TTE; Manajemen Dokumen: Detail/Unduh/Cabut/Hapus permanen) kini selalu satu baris; tabel yang lebih lebar dapat digeser mendatar. Hanya CSS.
+
+## v12.71 — Perbaikan tampilan
+- **Pengaturan → Sekretaris departemen**: baris tidak lagi menyempit (nama terpotong per huruf); nama | pilihan folder 2 kolom, label status di baris sendiri.
+- **HP – Pengaturan Super Admin**: halaman tidak lagi lebih lebar dari layar (panel & tab dibatasi lebar layar).
+- **HP – menu samping**: kotak pencarian/filter Template Surat (bilah lengket) tidak lagi menimpa menu samping yang terbuka (urutan tumpukan diperbaiki).
+- Hanya CSS.

@@ -7,6 +7,7 @@ import { supabase } from '../../lib/supabase';
 import { DEFAULT_CC_TEMPLATE, DEFAULT_SIGN_TEMPLATE, signMessage, ccMessage, waLink, waNumber, waValid } from '../../lib/appUrl';
 import WaNotifyPanel from './WaNotifyPanel';
 import BackupPanel from './BackupPanel';
+import { CERT_ROLES, parseCertAccess, type CertAccess } from '../../lib/certAccess';
 import { secretaryOf } from '../../lib/secretary';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/useConfirm';
@@ -45,7 +46,9 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
   useEffect(() => { setWaAuto(settings.wa_auto); }, [settings.wa_auto]);
   const [signTpl, setSignTpl] = useState(settings.wa_sign_template || DEFAULT_SIGN_TEMPLATE);
   const [testPhone, setTestPhone] = useState('');
-  const [tab, setTab] = useState<'footer' | 'wa' | 'cc' | 'menu' | 'sig' | 'sekdep'>('footer');
+  const [tab, setTab] = useState<'footer' | 'wa' | 'cc' | 'menu' | 'sig' | 'sekdep' | 'cert'>('footer');
+  const [certAcc, setCertAcc] = useState<CertAccess>(() => parseCertAccess(settings.cert_access));
+  useEffect(() => { setCertAcc(parseCertAccess(settings.cert_access)); }, [settings.cert_access]);
   const [sigOn, setSigOn] = useState<Tab[]>(() => activeSigMethods(settings.sig_methods));
   const [sekMap, setSekMap] = useState<Record<string, string>>(() => parseSekdepMap(settings.sekdep_map));
   useEffect(() => { setSekMap(parseSekdepMap(settings.sekdep_map)); }, [settings.sekdep_map]);
@@ -106,6 +109,7 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
       { key: 'wa_sign_template', value: signTpl.trim() === DEFAULT_SIGN_TEMPLATE ? '' : signTpl.trim() },
       { key: 'wa_admin_phone', value: adminPhone.trim() },
       { key: 'sekdep_map', value: Object.keys(sekMap).length ? JSON.stringify(sekMap) : '' },
+      { key: 'cert_access', value: JSON.stringify(certAcc) },
       { key: 'sig_methods', value: sigOn.length === SIG_METHODS.length ? '' : sigOn.join(',') },
       { key: 'sidebar_guest', value: guestHidden.length ? JSON.stringify(guestHidden) : '' },
       { key: 'sidebar_menu', value: JSON.stringify({ secretary: hidden.secretary || [], signer: hidden.signer || [] }) },
@@ -149,6 +153,7 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
           <button type="button" role="tab" aria-selected={tab === 'footer'} className={`tab ${tab === 'footer' ? 'on' : ''}`} onClick={() => setTab('footer')}>Footer QR</button>
           <button type="button" role="tab" aria-selected={tab === 'wa'} className={`tab ${tab === 'wa' ? 'on' : ''}`} onClick={() => setTab('wa')}>WhatsApp</button>
           <button type="button" role="tab" aria-selected={tab === 'sekdep'} className={`tab ${tab === 'sekdep' ? 'on' : ''}`} onClick={() => setTab('sekdep')}>Sekretaris departemen</button>
+          <button type="button" role="tab" aria-selected={tab === 'cert'} className={`tab ${tab === 'cert' ? 'on' : ''}`} onClick={() => setTab('cert')}>Sertifikat Pengurus</button>
           <button type="button" role="tab" aria-selected={tab === 'sig'} className={`tab ${tab === 'sig' ? 'on' : ''}`} onClick={() => setTab('sig')}>Tanda tangan</button>
           <button type="button" role="tab" aria-selected={tab === 'menu'} className={`tab ${tab === 'menu' ? 'on' : ''}`} onClick={() => setTab('menu')}>Menu</button>
           <button type="button" role="tab" aria-selected={tab === 'cc'} className={`tab ${tab === 'cc' ? 'on' : ''}`} onClick={() => setTab('cc')}>Tembusan <b>{ccRecipients.length}</b></button>
@@ -220,6 +225,20 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
               );
             })()}
             <p className="muted small">Perubahan berlaku setelah menekan <b>Simpan</b> di bawah. Aturan ini dijaga juga oleh database (jalankan <span className="mono">update-v12-batas-sekdep.sql</span> lalu <span className="mono">update-v12-sekdep-setelan.sql</span>).</p>
+          </div>
+          <div className="set-stack" hidden={tab !== 'cert'}>
+          <section className="set-card">
+            <h4>Izin menu Sertifikat Pengurus</h4>
+            <p className="muted small"><b>Pratinjau</b> dapat dilihat semua pengguna yang login. <b>Cetak</b> (menerbitkan sertifikat) dan <b>Desain template</b> hanya untuk peran yang Anda centang; Super Admin selalu boleh. Izin Desain juga dijaga database (jalankan <span className="mono">update-v20-izin-sertifikat.sql</span>); izin Cetak mengatur tampilan, sedangkan penerbitan tetap mengikuti aturan tabel dokumen.</p>
+            <div className="menu-matrix" role="group" aria-label="Izin sertifikat pengurus">
+              <div className="mm-head"><span>Mode</span>{CERT_ROLES.map((r) => <span key={r.role}>{r.label}</span>)}</div>
+              {(['print', 'design'] as const).map((k) => (
+                <div className="mm-row" key={k}><span>{k === 'print' ? 'Cetak' : 'Desain template'}</span>
+                  {CERT_ROLES.map((r) => <label key={r.role} className="mm-cell"><input type="checkbox" aria-label={`${k === 'print' ? 'Cetak' : 'Desain'} untuk ${r.label}`} checked={certAcc[k].includes(r.role)} onChange={(e) => setCertAcc((a) => ({ ...a, [k]: e.target.checked ? [...a[k], r.role] : a[k].filter((x) => x !== r.role) }))} /></label>)}
+                </div>
+              ))}
+            </div>
+          </section>
           </div>
           <div className="set-stack" hidden={tab !== 'sig'}>
           <section className="set-card">

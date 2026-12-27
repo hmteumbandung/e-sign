@@ -13,7 +13,7 @@ import { EmptyBox } from '../../components/StateBlocks';
 import DocTable, { statusLabel } from '../documents/DocTable';
 import { downloadXlsx, downloadZip, stamp, type Cell } from '../../lib/exporter';
 import { docFileName, safeName } from '../../lib/fileName';
-import { jenisLabel } from '../../lib/instansi';
+import { JENIS_SURAT, jenisLabel, jenisOf } from '../../lib/instansi';
 import { parsePeriods, periodOf, type Periode } from '../../lib/periode';
 import PeriodeEditor from './PeriodeEditor';
 import { Pencil, Plus } from 'lucide-react';
@@ -221,8 +221,18 @@ export default function ArsipPeriodePage({ signers = [], docs, groups, docCc, pe
               {sec.group?.code && <small className="mono code-sm">{sec.group.code}</small>}
               <b className="inst-count">{sec.list.length} surat</b>
             </summary>
-            <DocTable docs={sec.list}
-              actions={(d) => d.file_path ? <button type="button" className="button ghost sm" disabled={locked(d)} title={locked(d) ? 'Menunggu ACC tembusan' : 'Buka PDF'} onClick={() => openFile(d)}><Download size={14} />PDF</button> : null} />
+            <div className="jenis-sections">
+              {[...JENIS_SURAT.map((j) => ({ code: j.code as string, label: `${j.code} · ${j.name} (${j.abbr})` })), { code: '', label: 'Tanpa jenis surat' }]
+                .map((j) => ({ ...j, list: sec.list.filter((d) => (jenisOf(d.letter_type)?.code || '') === j.code) }))
+                .filter((j) => j.list.length > 0)
+                .map((j) => (
+                  <details className="jenis-section" key={`${sec.id}-${j.code || 'none'}-${filtersOn}`} open={filtersOn || undefined}>
+                    <summary><span className="jenis-tag">{j.label}</span><b className="inst-count">{j.list.length} surat</b></summary>
+                    <DocTable docs={j.list}
+                      actions={(d) => d.file_path ? <button type="button" className="button ghost sm" disabled={locked(d)} title={locked(d) ? 'Menunggu ACC tembusan' : 'Buka PDF'} onClick={() => openFile(d)}><Download size={14} />PDF</button> : null} />
+                  </details>
+                ))}
+            </div>
           </details>
         ))}
       </div>

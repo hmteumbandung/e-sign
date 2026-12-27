@@ -205,3 +205,16 @@ test('desain sertifikat pengurus', () => {
   assert.equal(parseDesign(''), null);
   assert.equal(parseDesign('xx'), null);
 });
+
+import { parseCertAccess, canCert } from '../src/lib/certAccess.ts';
+test('izin sertifikat pengurus', () => {
+  const d = parseCertAccess('');
+  assert.deepEqual(d, { print: ['admin', 'secretary'], design: [] });
+  assert.ok(canCert('super_admin', 'design', d) && canCert('admin', 'print', d) && canCert('secretary', 'print', d));
+  assert.ok(!canCert('admin', 'design', d) && !canCert('signer', 'print', d) && !canCert(null, 'print', d));
+  const a = parseCertAccess(JSON.stringify({ print: ['secretary', 'hacker'], design: ['admin'] }));
+  assert.deepEqual(a, { print: ['secretary'], design: ['admin'] });
+  assert.ok(!canCert('admin', 'print', a) && canCert('admin', 'design', a));
+  assert.deepEqual(parseCertAccess('rusak'), d);
+  assert.deepEqual(parseCertAccess(JSON.stringify({ print: [] })).print, []);
+});

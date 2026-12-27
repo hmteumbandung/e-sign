@@ -87,15 +87,29 @@ export default function SertifikatDesain({ raw, qrCm = 4, reload }: { raw: strin
           onItemChange={(id, p) => { setChanged((c) => c); set(id as 'name', p); }} />
       </section>
       <div className="esign-side">
-        <section className="panel">
-          <div className="panel-head"><div><h3>Template &amp; penomoran</h3></div></div>
+        <section className="panel cert-side">
+          <div className="panel-head"><div><h3>Template &amp; penomoran</h3><p>Diatur sekali, dipakai semua periode.</p></div></div>
+          <ol className="cert-steps">
+            <li>Unggah PDF template (1 halaman, tanpa nama/jabatan).</li>
+            <li>Seret nama, jabatan, nomor, dan barcode di pratinjau.</li>
+            <li>Atur format nomor, lalu simpan.</li>
+          </ol>
           <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
-          <button type="button" className="button primary" onClick={() => input.current?.click()}><FileUp size={16} />{pdf ? 'Ganti PDF template' : 'Pilih PDF template'}</button>
-          <label className="field">Format nomor bawaan ({'{no}'} = urutan)<input value={d.format} onChange={(e) => setD((o) => ({ ...o, format: e.target.value }))} /></label>
-          <label className="field">Jumlah digit<input type="number" min={1} max={6} value={d.digits} onChange={(e) => setD((o) => ({ ...o, digits: Math.min(6, Math.max(1, Number(e.target.value) || 1)) }))} /></label>
+          <button type="button" className={pdf ? 'button light' : 'button primary'} onClick={() => input.current?.click()}><FileUp size={16} />{pdf ? 'Ganti PDF template' : 'Pilih PDF template'}</button>
+          <div className="cert-grid">
+            <label className="field">Format nomor bawaan
+              <input value={d.format} onChange={(e) => setD((o) => ({ ...o, format: e.target.value }))} placeholder="{no}/SERT/HMTE/2026" />
+              <small>Tulis <code>{'{no}'}</code> di tempat urutan nomor. Contoh: <code>{'{no}/SERT/HMTE/2026'}</code></small>
+            </label>
+            <label className="field">Digit
+              <input type="number" min={1} max={6} value={d.digits} onChange={(e) => setD((o) => ({ ...o, digits: Math.min(6, Math.max(1, Number(e.target.value) || 1)) }))} />
+              <small>Mis. 3 → 001</small>
+            </label>
+          </div>
+          <div className="cert-preview">Contoh nomor pertama<b>{d.format.includes('{no}') ? d.format.replace('{no}', '1'.padStart(d.digits, '0')) : 'Format harus memuat {no}'}</b></div>
           <button type="button" className="button dark" disabled={!pdf || busy || !d.format.includes('{no}')} onClick={save}><Save size={16} />{busy ? 'Menyimpan…' : 'Simpan desain'}</button>
           {err && <ErrorNote>{err}</ErrorNote>}
-          <p className="muted small">Hanya Super Admin yang dapat mengubah desain. Admin dan Sekretaris memakai desain ini saat mencetak.</p>
+          <p className="muted small" style={{ margin: 0 }}>Hanya Super Admin yang dapat mengubah desain. Admin dan Sekretaris memakai desain ini saat mencetak.</p>
         </section>
       </div>
     </div>

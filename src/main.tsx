@@ -10,6 +10,8 @@ import "./styles/alur.css";
 import "./styles/tema.css";
 import "./styles/lanjutan.css";
 import "./styles/mobile.css";
+import "@fontsource-variable/inter";
+import "./styles/rapi.css";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <HashRouter>

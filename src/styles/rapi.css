@@ -1,0 +1,36 @@
+/* ===== Sistem tata letak seragam (dimuat terakhir) ===== */
+:root { --r-card: 16px; --r-ctl: 10px; --h-ctl: 44px; --gap: 16px; --pad: 24px; --font: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+body, #root :is(h1, h2, h3, h4, h5, p, span, div, a, b, strong, small, li, td, th, label, button, input, select, textarea, summary, em) { font-family: var(--font) !important; }
+#root :is(code, pre, code *, pre *, .mono) { font-family: ui-monospace, SFMono-Regular, Consolas, monospace !important; }
+
+/* Kartu: radius, padding, dan jarak sama */
+.main :is(.panel, .stat, .chart-card, .info-card, .set-card, .per-card, .per-edit, .tpl-card, .gd-hero, .gd-cat-card, .gd-item, .esign-card, .step-card, .pdn-card, .detail-box, .org-doc) { border-radius: var(--r-card) !important; }
+.main .panel { padding: var(--pad); }
+.main :is(.stats, .info-grid, .chart-grid, .account-grid, .cert-grid, .gd-cats, .gd-grid, .org-page, .set-stack, .per-cards) { gap: var(--gap); }
+.main > .panel + .panel, .main > section + section { margin-top: var(--gap); }
+.main .panel-head { gap: 12px var(--gap); margin-bottom: var(--gap); flex-wrap: wrap; }
+
+/* Isian dan tombol: tinggi sama */
+#root .main :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]), select) { height: var(--h-ctl); min-height: var(--h-ctl); box-sizing: border-box; border-radius: var(--r-ctl); font-size: 14px; }
+#root .main textarea { border-radius: var(--r-ctl); font-size: 14px; }
+#root .main .button { min-height: var(--h-ctl); border-radius: var(--r-ctl); }
+#root .main .button.sm { min-height: 40px; }
+
+/* Baris filter: kolom sama lebar */
+.main .filter-row { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px var(--gap); align-items: end; margin-block: 12px var(--gap); }
+.main .filter-row > * { min-width: 0; width: 100%; margin: 0; }
+.main .filter-row :is(input, select) { width: 100%; }
+.main :is(.form-grid, .num-grid, .set-grid, .per-fields) { gap: var(--gap); }
+
+@media (max-width: 640px) {
+  :root { --pad: 16px; --gap: 12px; }
+  .main .filter-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Kartu pendek dua kolom */
+  .main :is(.stats, .info-grid, .gd-cats) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .main .info-grid > * { padding: 14px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+  .main .info-grid > :last-child:nth-child(odd), .main .gd-cats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .main .tpl-toolbar select, .main .tpl-type-sel, .main .tpl-type-sel select, .main .tpl-toolbar > label { width: 100%; }
+  .main .panel > label select { width: 100%; }
+}

@@ -60,7 +60,7 @@ function App(){
  // ---- Notifikasi dokumen yang belum ditandatangani ----
  const active=profile?.status==='active'&&user;
  const isSignerRole=Boolean(active&&profile?.role==='signer');
- const canSignRole=Boolean(active&&(isAdmin||isSignerRole));
+ const canSignRole=Boolean(active&&(isAdmin||isSignerRole||(profile?.role==='secretary'&&docSigners.some(x=>x.status==='pending'&&x.user_id===user?.id))));
   const canInbox=Boolean(active&&(isAdmin||isSignerRole||profile?.role==='secretary'));
   const myPending=useMemo(()=>new Set(docSigners.filter(x=>x.status==='pending'&&user&&x.user_id===user.id).map(x=>x.document_id)),[docSigners,user]);
  const notifDocs=useMemo(()=>{if(!active||!profile)return [] as Doc[];const pend=docs.filter(d=>d.status==='pending');if(isSignerRole)return pend.filter(d=>myPending.has(d.id));if(isAdmin||profile.role==='secretary')return [...pend].sort((a,b)=>Number(myPending.has(b.id))-Number(myPending.has(a.id)));return [] as Doc[];},[docs,active,profile,isAdmin,isSignerRole,user,myPending]);

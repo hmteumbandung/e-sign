@@ -34,3 +34,19 @@ body, #root :is(h1, h2, h3, h4, h5, p, span, div, a, b, strong, small, li, td, t
   .main .tpl-toolbar select, .main .tpl-type-sel, .main .tpl-type-sel select, .main .tpl-toolbar > label { width: 100%; }
   .main .panel > label select { width: 100%; }
 }
+
+/* ===== Ponsel: kartu dokumen tidak melebar, notifikasi tetap di dalam layar ===== */
+@media (max-width: 800px) {
+  #root .main .table-wrap table.resp { display: block; width: 100%; min-width: 0; }
+  #root .main table.resp > tbody { display: block; width: 100%; }
+  #root .main table.resp > tbody > tr { display: block; width: 100%; max-width: 100%; box-sizing: border-box; }
+  #root .main table.resp td { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  #root .main table.resp td select { min-width: 0; max-width: 100%; flex: 0 1 220px; }
+  #root .main table.resp td.cell-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  #root .main table.resp td.cell-actions .row-actions { display: flex; flex-wrap: wrap; width: 100%; gap: 8px; }
+  #root .main table.resp td.cell-actions .button { flex: 1 1 96px; margin: 0; justify-content: center; }
+}
+@media (max-width: 640px) {
+  #root .bell-menu { position: fixed; left: 12px; right: 12px; top: calc(72px + env(safe-area-inset-top, 0px)); width: auto; max-width: none; max-height: 70vh; overflow-y: auto; }
+  #root .menu-pop { max-width: calc(100vw - 32px); }
+}

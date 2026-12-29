@@ -28,6 +28,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
   const isAdmin = role === 'super_admin' || role === 'admin';
   const canShareFooter = isAdmin || role === 'secretary';
   const isSigner = role === 'signer';
+  const secretarySigns = role === 'secretary'; // hanya untuk dokumen yang menugaskannya (dibatasi activeStep)
   const [params, setParams] = useSearchParams();
   const docParam = params.get('doc');
   const [pdf, setPdf] = useState<{ name: string; size: number; bytes: Uint8Array; sha256: string } | null>(null);
@@ -472,7 +473,7 @@ export default function ESignPage({ signers, groups = [], settings, ccRecipients
     : !user ? 'Login untuk menyimpan ke arsip.'
     : sourceDoc && !activeStep ? 'Tidak ada langkah tanda tangan yang menunggu Anda pada dokumen ini.'
     : isSigner && !sourceDoc ? 'Penandatangan hanya dapat menandatangani dokumen yang ditugaskan: pilih sumber “Dari arsip”.'
-    : !isAdmin && !isSigner ? 'Hanya admin atau penandatangan yang ditugaskan yang dapat mengarsipkan dokumen bertanda tangan. Sekretaris dapat mengunggah dokumen dan menugaskan penandatangan di Manajemen Dokumen.'
+    : !isAdmin && !isSigner && !(secretarySigns && sourceDoc) ? 'Hanya admin atau penandatangan yang ditugaskan yang dapat mengarsipkan dokumen bertanda tangan. Sekretaris yang ditugaskan: pilih sumber “Dari arsip”.'
     : '';
 
   async function fillAutoNumber() {

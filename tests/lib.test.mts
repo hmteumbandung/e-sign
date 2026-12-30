@@ -150,13 +150,12 @@ test('cadangan data', () => {
   assert.ok(BACKUP_TABLES.every((t) => t.scope !== 'range' || t.dateCol));
 });
 
-import { PANDUAN, defaultPanduan } from '../src/features/panduan/panduanData.ts';
+import { BAGIAN, hiddenParts } from '../src/features/panduan/panduanData.ts';
 test('panduan pengguna', () => {
-  assert.deepEqual(PANDUAN.map((p) => p.id), ['secretary', 'signer', 'admin']);
-  assert.ok(PANDUAN.every((p) => p.steps.length >= 3 && p.tips.length >= 1 && p.steps.every((s) => s.title && s.body)));
-  assert.equal(defaultPanduan('signer'), 'signer');
-  assert.equal(defaultPanduan('super_admin'), 'admin');
-  assert.equal(defaultPanduan(null), 'secretary');
+  assert.ok(BAGIAN.length >= 10);
+  assert.ok(BAGIAN.every((b) => b[0] && b[4].length >= 3));
+  assert.deepEqual(hiddenParts('[1,2]'), [1, 2]);
+  assert.deepEqual(hiddenParts('rusak'), []);
 });
 
 import { nextPending, phoneForStep, chainNote } from '../src/lib/signFlow.ts';

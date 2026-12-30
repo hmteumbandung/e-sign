@@ -518,4 +518,5 @@ Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; 
 - Tema gelap bernuansa Windows 11 (abu-abu hangat `#202020` / kartu `#2b2b2b`, bukan hitam). Kertas PDF, QR, dan area tanda tangan tetap putih agar terbaca/dipindai.
 - Warna CSS diubah menjadi variabel di `src/styles/tokens.css`; nilai terang sama dengan sebelumnya. Penyesuaian gelap ada di `src/styles/gelap.css`.
 - Bar atas solid (tidak transparan); sidebar navigasi tetap biru di semua tema.
+- Mode gelap: semua teks putih (kecuali warna status merah/hijau/kuning).
 - Tidak ada perubahan database / SQL.

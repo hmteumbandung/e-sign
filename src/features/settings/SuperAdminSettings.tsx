@@ -43,6 +43,8 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [edit, setEdit] = useState<Partial<CcRecipient> | null>(null);
   const [rMsg, setRMsg] = useState('');
+  const [themeOn, setThemeOn] = useState(settings.theme_switch !== '0');
+  useEffect(() => { setThemeOn(settings.theme_switch !== '0'); }, [settings.theme_switch]);
   const [pdnOff, setPdnOff] = useState(() => hiddenParts(settings.panduan_hidden));
   useEffect(() => { setPdnOff(hiddenParts(settings.panduan_hidden)); }, [settings.panduan_hidden]);
   const [waAuto, setWaAuto] = useState(settings.wa_auto);
@@ -107,6 +109,7 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
       { key: 'footer_qr_logo_pct', value: String(logoPct) },
       { key: 'cert_qr_cm', value: String(Math.round(cm * 10) / 10) },
       { key: 'wa_country_code', value: code },
+      { key: 'theme_switch', value: themeOn ? '1' : '0' },
       { key: 'panduan_hidden', value: pdnOff.length ? JSON.stringify(pdnOff) : '' },
       { key: 'wa_auto', value: JSON.stringify(waAuto) },
       { key: 'wa_cc_template', value: tpl.trim() === DEFAULT_CC_TEMPLATE ? '' : tpl.trim() },
@@ -265,6 +268,11 @@ export default function SuperAdminSettings({ groups = [], signers, settings, ccR
             </section>
           </div>
           <div className="set-stack" hidden={tab !== 'menu'}>
+          <section className="set-card">
+            <h4>Tema tampilan</h4>
+            <label><input type="checkbox" checked={themeOn} onChange={(e) => setThemeOn(e.target.checked)} /> Izinkan pengguna mengganti tema (Cerah, Gelap, Bawaan sistem)</label>
+            <p>Jika dimatikan, tombol tema disembunyikan dan aplikasi selalu memakai mode cerah. Tekan Simpan untuk menerapkan.</p>
+          </section>
           <section className="set-card">
             <h4>Menu sidebar per peran</h4>
             <p className="muted small">Centang menu yang ditampilkan di sidebar untuk Sekretaris dan Penandatangan. Admin dan Super Admin selalu melihat semua menu. Dashboard dan Akun Saya selalu tampil. Ini hanya mengatur tampilan sidebar; hak akses data tetap diatur oleh peran.</p>

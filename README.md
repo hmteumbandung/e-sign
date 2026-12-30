@@ -517,4 +517,5 @@ Dikelompokkan menjadi **Identitas surat**, **Berkas**, dan **Penandatanganan**; 
 - Tombol tema (ikon matahari/bulan) di bar atas, tersedia juga untuk tamu: **Cerah**, **Gelap**, **Bawaan sistem** (mengikuti Windows/HP dan berubah otomatis). Pilihan disimpan di peramban (`localStorage: hmte-theme`).
 - Tema gelap bernuansa Windows 11 (abu-abu hangat `#202020` / kartu `#2b2b2b`, bukan hitam). Kertas PDF, QR, dan area tanda tangan tetap putih agar terbaca/dipindai.
 - Warna CSS diubah menjadi variabel di `src/styles/tokens.css`; nilai terang sama dengan sebelumnya. Penyesuaian gelap ada di `src/styles/gelap.css`.
+- Bar atas solid (tidak transparan); sidebar navigasi tetap biru di semua tema.
 - Tidak ada perubahan database / SQL.

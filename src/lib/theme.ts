@@ -11,7 +11,7 @@ export function resolveTheme(mode: ThemeMode): 'light' | 'dark' {
 export function applyTheme(mode: ThemeMode) {
   const t = resolveTheme(mode);
   document.documentElement.setAttribute('data-theme', t);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#272727' : '#14213d');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#14213d');
 }
 export function setThemeMode(mode: ThemeMode) {
   try { localStorage.setItem(KEY, mode); } catch { /* abaikan */ }

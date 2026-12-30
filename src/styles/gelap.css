@@ -56,3 +56,11 @@
 :root[data-theme="dark"] .tpl-sec .tpl-ico, :root[data-theme="dark"] .per-ico { background: color-mix(in srgb, var(--gc, #60A5FA) 22%, #17181B); color: color-mix(in srgb, var(--gc, #60A5FA) 45%, #fff); }
 :root[data-theme="dark"] :is(.tpl-gicon, .gd-ci) { background: color-mix(in srgb, var(--gc, #60A5FA) 22%, #17181B); }
 :root[data-theme="dark"] .gd-ci { color: color-mix(in srgb, var(--gc) 45%, #fff); }
+
+/* tombol menu HP: bentuk sama dengan ikon judul halaman */
+#root .topbar .mobile-menu, #root .topbar .mobile-menu:hover { width: 48px; min-width: 48px; height: 48px; min-height: 48px; padding: 0; border: 0; border-radius: 14px; place-items: center; color:#fff; background:linear-gradient(145deg, #38558c, #172c59); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 8px 14px -4px rgba(23,44,89,.45); }
+@media (max-width: 640px) { #root .topbar .mobile-menu, #root .topbar .mobile-menu:hover { width: 36px; min-width: 36px; height: 36px; min-height: 36px; border-radius: 11px; } }
+@media (max-width: 420px) { #root .topbar .mobile-menu, #root .topbar .mobile-menu:hover { width: 32px; min-width: 32px; height: 32px; min-height: 32px; border-radius: 10px; } }
+#root .topbar .mobile-menu svg { width: 22px; height: 22px; }
+@media (max-width: 700px) { #root .topbar .mobile-menu { display: inline-grid; } }
+@media (max-width: 640px) { #root .topbar .mobile-menu svg { width: 18px; height: 18px; } }
